@@ -5,6 +5,11 @@ the HTTP port, 53080 by default. The web UI is an ordinary client of it.
 Times are in seconds, levels in dB. A show without passcodes is open to
 anyone who can reach the port; see [Passcodes](#passcodes).
 
+Machine-readable descriptions: [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1,
+every HTTP endpoint) and [`websocket.schema.json`](websocket.schema.json)
+(JSON Schema of the WebSocket messages). CI checks that the first lists every
+route of the server.
+
 ## WebSocket: `/ws`
 
 JSON text frames in both directions.

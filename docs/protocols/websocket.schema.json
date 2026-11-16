@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mazzalab.invalid/schemas/websocket.schema.json",
+  "title": "MazzaLab WebSocket messages",
+  "description": "The JSON text frames of /ws. A server message is a ServerMessage, a client message a ClientMessage. Shapes of snapshots, statuses and commands are in openapi.yaml.",
+  "$defs": {
+    "id": { "type": "string", "format": "uuid" },
+    "serverMessage": {
+      "oneOf": [
+        {
+          "title": "snapshot",
+          "description": "The whole show structure: sent on connect and whenever the revision changes.",
+          "type": "object",
+          "required": ["type", "snapshot"],
+          "properties": { "type": { "const": "snapshot" }, "snapshot": { "type": "object" } }
+        },
+        {
+          "title": "status",
+          "description": "Live playback state, sent continuously while cues run.",
+          "type": "object",
+          "required": ["type", "status"],
+          "properties": { "type": { "const": "status" }, "status": { "type": "object" } }
+        },
+        {
+          "title": "events",
+          "description": "Engine events, in order.",
+          "type": "object",
+          "required": ["type", "events"],
+          "properties": {
+            "type": { "const": "events" },
+            "events": { "type": "array", "items": { "$ref": "#/$defs/event" } }
+          }
+        },
+        {
+          "title": "meters",
+          "description": "Peak level in dBFS of every audio output channel, sent while there is signal.",
+          "type": "object",
+          "required": ["type", "peaks"],
+          "properties": {
+            "type": { "const": "meters" },
+            "peaks": { "type": "array", "items": { "type": "number" } }
+          }
+        },
+        {
+          "title": "audio",
+          "description": "The audio output: sent on connect and whenever it changes.",
+          "type": "object",
+          "required": ["type", "audio"],
+          "properties": { "type": { "const": "audio" }, "audio": { "type": "object" } }
+        },
+        {
+          "title": "notice",
+          "description": "A message for the operator.",
+          "type": "object",
+          "required": ["type", "notice"],
+          "properties": {
+            "type": { "const": "notice" },
+            "notice": {
+              "type": "object",
+              "required": ["level", "message"],
+              "properties": {
+                "level": { "enum": ["info", "warning", "error"] },
+                "message": { "type": "string" }
+              }
+            }
+          }
+        },
+        {
+          "title": "dmx",
+          "description": "The DMX slots that are lit, as [universe, address, value]: sent on connect and whenever they change.",
+          "type": "object",
+          "required": ["type", "levels"],
+          "properties": {
+            "type": { "const": "dmx" },
+            "levels": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [{ "type": "integer" }, { "type": "integer" }, { "type": "integer" }],
+                "minItems": 3,
+                "maxItems": 3
+              }
+            }
+          }
+        },
+        {
+          "title": "midi_in",
+          "description": "A MIDI message arrived on an input.",
+          "type": "object",
+          "required": ["type", "event"],
+          "properties": {
+            "type": { "const": "midi_in" },
+            "event": {
+              "type": "object",
+              "required": ["kind", "channel", "number"],
+              "properties": {
+                "kind": { "enum": ["note_on", "note_off", "control_change", "program_change"] },
+                "channel": { "type": "integer", "minimum": 1, "maximum": 16 },
+                "number": { "type": "integer", "minimum": 0, "maximum": 127 },
+                "value": { "type": "integer", "minimum": 0, "maximum": 127 }
+              }
+            }
+          }
+        },
+        {
+          "title": "stage",
+          "description": "What the stages show: now on the server's clock, the stages the show names, and the items that are up.",
+          "type": "object",
+          "required": ["type", "now", "stages", "items"],
+          "properties": {
+            "type": { "const": "stage" },
+            "now": { "type": "number" },
+            "stages": { "type": "array", "items": { "type": "object" } },
+            "items": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        {
+          "title": "timecode",
+          "description": "Timecode came in.",
+          "type": "object",
+          "required": ["type", "timecode", "format"],
+          "properties": {
+            "type": { "const": "timecode" },
+            "timecode": { "type": "string", "description": "HH:MM:SS:FF" },
+            "format": { "type": "string" }
+          }
+        },
+        {
+          "title": "result",
+          "description": "The answer to a client request with the same id; error is absent on success.",
+          "type": "object",
+          "required": ["type", "id"],
+          "properties": {
+            "type": { "const": "result" },
+            "id": { "type": "integer", "minimum": 0 },
+            "error": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "clientMessage": {
+      "oneOf": [
+        {
+          "title": "command",
+          "description": "Runs a command (see Command in openapi.yaml).",
+          "type": "object",
+          "required": ["type", "id", "command"],
+          "properties": {
+            "type": { "const": "command" },
+            "id": { "type": "integer", "minimum": 0 },
+            "command": { "type": "object", "required": ["command"], "properties": { "command": { "type": "string" } } }
+          }
+        },
+        {
+          "title": "save",
+          "description": "Saves the show to its file.",
+          "type": "object",
+          "required": ["type", "id"],
+          "properties": { "type": { "const": "save" }, "id": { "type": "integer", "minimum": 0 } }
+        },
+        {
+          "title": "audition",
+          "description": "Plays a cue by itself on the audition output; without a cue, stops what is being auditioned.",
+          "type": "object",
+          "required": ["type", "id"],
+          "properties": {
+            "type": { "const": "audition" },
+            "id": { "type": "integer", "minimum": 0 },
+            "cue": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }
+          }
+        },
+        {
+          "title": "stage_ended",
+          "description": "From a stage: it played the file of cue to its end.",
+          "type": "object",
+          "required": ["type", "id", "cue"],
+          "properties": {
+            "type": { "const": "stage_ended" },
+            "id": { "type": "integer", "minimum": 0 },
+            "cue": { "$ref": "#/$defs/id" }
+          }
+        }
+      ]
+    },
+    "event": {
+      "description": "An engine event; at is in seconds on the server's clock.",
+      "type": "object",
+      "required": ["at", "kind"],
+      "properties": {
+        "at": { "type": "number" },
+        "kind": {
+          "enum": [
+            "triggered", "skipped", "action_started", "action_completed", "stopped", "paused", "resumed",
+            "panicking", "playhead_moved", "loaded", "unloaded", "devamped", "fading_out", "ducked", "unducked"
+          ]
+        },
+        "cue": { "$ref": "#/$defs/id" },
+        "list": { "$ref": "#/$defs/id" },
+        "armed": { "type": "boolean" },
+        "fade": { "type": "number" },
+        "time": { "type": "number" },
+        "by_db": { "type": "number" }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "action_started" } } }, "then": { "required": ["cue", "armed"] } },
+        { "if": { "properties": { "kind": { "const": "panicking" } } }, "then": { "required": ["cue", "fade"] } },
+        { "if": { "properties": { "kind": { "const": "playhead_moved" } } }, "then": { "required": ["list"] } },
+        { "if": { "properties": { "kind": { "const": "loaded" } } }, "then": { "required": ["cue", "time"] } },
+        { "if": { "properties": { "kind": { "const": "fading_out" } } }, "then": { "required": ["cue", "fade"] } },
+        { "if": { "properties": { "kind": { "const": "ducked" } } }, "then": { "required": ["cue", "by_db", "fade"] } },
+        { "if": { "properties": { "kind": { "const": "unducked" } } }, "then": { "required": ["cue", "fade"] } }
+      ]
+    }
+  },
+  "oneOf": [{ "$ref": "#/$defs/serverMessage" }, { "$ref": "#/$defs/clientMessage" }]
+}

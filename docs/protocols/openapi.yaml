@@ -1,0 +1,950 @@
+openapi: 3.1.0
+info:
+  title: MazzaLab client API
+  version: 0.1.0
+  summary: The HTTP API of mazzalab-server, used by the web UI, tablets and scripts.
+  description: |
+    The HTTP side of the client API; the live side is a WebSocket described in
+    `websocket.schema.json`, and the prose is in `client-api.md`. Times are in
+    seconds, levels in dB. Errors are `{ "error": "..." }`.
+
+    A show without passcodes is open to everyone. Once it has some, a client on
+    another machine sends one (see the `passcode` schemes); clients on the
+    server's own machine always have full access. `GET /api/access` tells what a
+    passcode grants and never needs one.
+servers:
+  - url: http://localhost:53080
+    description: A server on its default HTTP port.
+security:
+  - bearer: []
+  - header: []
+  - query: []
+tags:
+  - name: show
+    description: The open show and its files.
+  - name: state
+    description: What the show contains and is doing now.
+  - name: control
+    description: Running and changing the show.
+  - name: media
+    description: The show's media folder.
+  - name: devices
+    description: The machine's audio, MIDI and displays.
+  - name: testing
+    description: Feeding the show inputs by hand.
+  - name: websocket
+    description: Upgrades to a WebSocket.
+paths:
+  /api/access:
+    get:
+      tags: [state]
+      summary: What the passcode of this request grants.
+      description: Never needs a passcode. Without one it says what an anonymous client may do.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/passcodeQuery"
+      responses:
+        "200":
+          description: The access.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Access" }
+  /api/snapshot:
+    get:
+      tags: [state]
+      summary: "The show's structure: cue lists, cues and settings."
+      description: Needs `view`. `settings.passcodes` is only present for clients with `edit`.
+      responses:
+        "200":
+          description: The snapshot.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Snapshot" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { description: The show is not running. }
+  /api/status:
+    get:
+      tags: [state]
+      summary: Live playback state.
+      description: Needs `view`.
+      responses:
+        "200":
+          description: The status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { description: The show is not running. }
+  /api/diagnostics:
+    get:
+      tags: [state]
+      summary: How the server is doing.
+      description: |
+        Needs `view`. The audio load and its peak are measured since the previous
+        reading, so reading resets them.
+      responses:
+        "200":
+          description: The diagnostics.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Diagnostics" }
+        "503": { description: The show is not running. }
+  /api/preflight:
+    get:
+      tags: [state]
+      summary: The pre-show check.
+      description: What would not work if GO were pressed now. Needs `view`. Media is looked for next to the show file.
+      responses:
+        "200":
+          description: The issues, errors first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issues]
+                properties:
+                  issues:
+                    type: array
+                    items: { $ref: "#/components/schemas/PreflightIssue" }
+        "503": { description: The show is not running. }
+  /api/command:
+    post:
+      tags: [control]
+      summary: Runs a command.
+      description: |
+        Needs `view` to reach it; each command needs `control` (running the show)
+        or `edit` (changing it), and is refused with 403 otherwise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Command" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Failure" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/save:
+    post:
+      tags: [show]
+      summary: Saves the show to its file.
+      description: Needs `edit`.
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Failure" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/show:
+    get:
+      tags: [show]
+      summary: Where the open show is.
+      responses:
+        "200":
+          description: The file and its folder; null for a show that has not been saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, folder]
+                properties:
+                  path: { type: [string, "null"] }
+                  folder: { type: [string, "null"] }
+  /api/show/files:
+    get:
+      tags: [show]
+      summary: A folder of the server's machine, to pick a show in.
+      parameters:
+        - name: dir
+          in: query
+          description: An absolute path. Without it, the open show's folder.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The folder's subfolders and `*.mazzalab` files, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dir, parent, separator, folders, shows]
+                properties:
+                  dir: { type: string }
+                  parent: { type: [string, "null"] }
+                  separator: { type: string }
+                  folders: { type: array, items: { type: string } }
+                  shows: { type: array, items: { type: string } }
+        "404": { $ref: "#/components/responses/Failure" }
+  /api/show/open:
+    post:
+      tags: [show]
+      summary: Opens another show in place of the running one.
+      description: Needs `edit`. Every WebSocket client then gets the new snapshot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { description: There is no such file., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { $ref: "#/components/responses/Unsaved" }
+  /api/show/new:
+    post:
+      tags: [show]
+      summary: Creates an empty show file and opens it.
+      description: Needs `edit`. The `.mazzalab` extension is added when missing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "409": { $ref: "#/components/responses/Unsaved" }
+  /api/show/save-as:
+    post:
+      tags: [show]
+      summary: Saves the show to another file, which becomes its file.
+      description: Needs `edit`. The `.mazzalab` extension is added when missing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Failure" }
+  /api/audio:
+    get:
+      tags: [devices]
+      summary: The audio output in use and the devices there are.
+      responses:
+        "200":
+          description: The output status (null without an audio backend), and the devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, devices, inputs]
+                properties:
+                  status:
+                    oneOf:
+                      - { $ref: "#/components/schemas/AudioStatus" }
+                      - { type: "null" }
+                  devices:
+                    type: array
+                    items: { $ref: "#/components/schemas/OutputDevice" }
+                  inputs:
+                    type: array
+                    items: { $ref: "#/components/schemas/InputDevice" }
+  /api/midi:
+    get:
+      tags: [devices]
+      summary: The MIDI ports of the server's machine.
+      responses:
+        "200":
+          description: Port names.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [outputs, inputs]
+                properties:
+                  outputs: { type: array, items: { type: string } }
+                  inputs: { type: array, items: { type: string } }
+  /api/midi/in:
+    post:
+      tags: [testing]
+      summary: Feeds the show a MIDI message as if it had arrived on an input.
+      description: Needs `control`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MidiEvent" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/timecode/in:
+    post:
+      tags: [testing]
+      summary: Feeds the show timecode as if it had come in.
+      description: Needs `control`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [timecode]
+              properties:
+                timecode: { type: string, examples: ["01:00:00:00"], description: "HH:MM:SS:FF" }
+                format: { $ref: "#/components/schemas/SmpteFormat" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Failure" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/screens:
+    get:
+      tags: [devices]
+      summary: The machine's displays and whether stages are up on them.
+      responses:
+        "200":
+          description: '`available` is false on a server with no displays (headless).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available, screens, shown]
+                properties:
+                  available: { type: boolean }
+                  shown: { type: boolean }
+                  screens:
+                    type: array
+                    items: { $ref: "#/components/schemas/Screen" }
+    post:
+      tags: [devices]
+      summary: Puts the stages up on the screens they name, or takes them down.
+      description: Needs `control`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shown]
+              properties:
+                shown: { type: boolean }
+      responses:
+        "200":
+          description: Whether the stages are shown now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  shown: { type: boolean }
+        "404": { description: The server has no displays. }
+  /api/waveform:
+    get:
+      tags: [media]
+      summary: The outline of an audio cue's file.
+      parameters:
+        - $ref: "#/components/parameters/cue"
+        - name: buckets
+          in: query
+          description: How many slices; clamped to 16–8192, 1200 by default.
+          schema: { type: integer }
+      responses:
+        "200":
+          description: A minimum and a maximum (-127 to 127) for each slice.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [duration, channels, sample_rate, peaks]
+                properties:
+                  duration: { type: number }
+                  channels: { type: integer }
+                  sample_rate: { type: integer }
+                  peaks:
+                    type: array
+                    items: { type: integer, minimum: -127, maximum: 127 }
+                    description: Pairs, `[min, max, min, max, ...]`.
+        "404": { $ref: "#/components/responses/Failure" }
+        "422": { $ref: "#/components/responses/Failure" }
+  /api/cue-media:
+    get:
+      tags: [media]
+      summary: The media file of a cue, for stages to play.
+      description: Supports range requests. A browser sends the passcode as `?passcode=`.
+      parameters:
+        - $ref: "#/components/parameters/cue"
+      responses:
+        "200":
+          description: The file.
+          content:
+            "*/*":
+              schema: { type: string, format: binary }
+        "206": { description: Part of the file. }
+        "404": { $ref: "#/components/responses/Failure" }
+  /api/media:
+    get:
+      tags: [media]
+      summary: The files in the show's media folder.
+      responses:
+        "200":
+          description: Files, with their path relative to the show.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files]
+                properties:
+                  files:
+                    type: array
+                    items:
+                      type: object
+                      required: [file, name, size]
+                      properties:
+                        file: { type: string, examples: ["media/Rain.wav"] }
+                        name: { type: string }
+                        size: { type: integer }
+        "409": { $ref: "#/components/responses/Failure" }
+    post:
+      tags: [media]
+      summary: Stores the request body as a file in the media folder.
+      description: |
+        Needs `edit`. The same bytes uploaded again reuse the file; different
+        bytes under the same name get `NAME (2).ext`. Answers 409 for a show that
+        has no file yet.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The file as a cue's `file` can name it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [file, name]
+                properties:
+                  file: { type: string, examples: ["media/Rain.wav"] }
+                  name: { type: string }
+        "400": { $ref: "#/components/responses/Failure" }
+        "409": { $ref: "#/components/responses/Failure" }
+  /api/media/missing:
+    get:
+      tags: [media]
+      summary: The cues whose media files are not there.
+      responses:
+        "200":
+          description: The cues and the files they name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [missing]
+                properties:
+                  missing:
+                    type: array
+                    items: { $ref: "#/components/schemas/CueFile" }
+        "409": { $ref: "#/components/responses/Failure" }
+  /api/media/consolidate:
+    post:
+      tags: [media]
+      summary: Copies media that lives outside the media folder into it.
+      description: |
+        Needs `edit`. Names that are taken get a number; nothing is overwritten.
+        The cues are changed in one undoable batch.
+      responses:
+        "200":
+          description: What was copied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [copied]
+                properties:
+                  copied:
+                    type: array
+                    items: { $ref: "#/components/schemas/CueFileMove" }
+        "409": { $ref: "#/components/responses/Failure" }
+  /api/media/relink:
+    post:
+      tags: [media]
+      summary: Looks for missing files by name under a folder and points the cues at them.
+      description: Needs `edit`. The search goes six levels down and skips hidden folders. The cues are changed in one undoable batch.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [search_dir]
+              properties:
+                search_dir:
+                  type: string
+                  description: A folder of the server's machine. `from_dir` is accepted as well.
+      responses:
+        "200":
+          description: What was found, and what was not.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [relinked, not_found]
+                properties:
+                  relinked:
+                    type: array
+                    items: { $ref: "#/components/schemas/CueFileMove" }
+                  not_found:
+                    type: array
+                    items: { $ref: "#/components/schemas/CueFile" }
+        "404": { $ref: "#/components/responses/Failure" }
+        "409": { $ref: "#/components/responses/Failure" }
+  /api/follow:
+    get:
+      tags: [websocket]
+      summary: The input record of the running show, for a hot backup.
+      description: |
+        A WebSocket upgrade. Each text frame is one JSON line: the record's header,
+        every entry recorded so far, each new entry as it is written, and a tick
+        `{"tick": <ns>, "hash": <u64>}` every 250 ms. Needs `view`.
+      responses:
+        "101": { description: Switching protocols. }
+  /ws:
+    get:
+      tags: [websocket]
+      summary: The live connection of a client.
+      description: |
+        A WebSocket upgrade. JSON text frames both ways; the messages are in
+        `websocket.schema.json`. A browser sends the passcode as `?passcode=`. The
+        upgrade fails with 401 without `view`.
+      responses:
+        "101": { description: Switching protocols. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: "The passcode, as `Authorization: Bearer <code>`."
+    header:
+      type: apiKey
+      in: header
+      name: X-MazzaLab-Passcode
+    query:
+      type: apiKey
+      in: query
+      name: passcode
+      description: For requests that cannot carry a header (a browser's WebSocket, `<video src>`).
+  parameters:
+    passcodeQuery:
+      name: passcode
+      in: query
+      schema: { type: string }
+    cue:
+      name: cue
+      in: query
+      required: true
+      schema: { $ref: "#/components/schemas/Id" }
+  responses:
+    Ok:
+      description: Done.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok]
+            properties:
+              ok: { const: true }
+    Failure:
+      description: The request could not be carried out.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: A passcode is needed, or the one sent is wrong.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The passcode does not allow this.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unsaved:
+      description: |
+        The file exists (`new`), or the open show has unsaved changes and
+        `discard` was not set (`unsaved` is then true).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+              unsaved: { type: boolean }
+  schemas:
+    Id:
+      type: string
+      format: uuid
+      description: A cue, cue list or show id.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Access:
+      type: object
+      required: [required, following, view, control, edit]
+      properties:
+        required: { type: boolean, description: The show has passcodes. }
+        following: { type: boolean, description: This server is a hot backup following another; everyone only watches. }
+        view: { type: boolean }
+        control: { type: boolean }
+        edit: { type: boolean }
+    OpenRequest:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string }
+        discard: { type: boolean, default: false, description: Throw the open show's unsaved changes away. }
+    Snapshot:
+      type: object
+      required: [revision, dirty, can_undo, can_redo, current_list, workspace]
+      properties:
+        revision: { type: integer }
+        dirty: { type: boolean }
+        recovered: { type: boolean, description: The unsaved changes come from an autosave of an earlier session. }
+        can_undo: { type: boolean }
+        can_redo: { type: boolean }
+        current_list: { $ref: "#/components/schemas/Id" }
+        selection: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        workspace: { $ref: "#/components/schemas/Workspace" }
+    Workspace:
+      type: object
+      required: [id, name, settings, cue_lists]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        settings:
+          type: object
+          description: |
+            The show's settings: `audio`, `network_patches`, `midi_patches`,
+            `dmx_outputs`, `fixtures`, `fixture_groups`, `stages`, `midi_controls`,
+            `ltc_input`, `msc_device_id`, `cue_templates`, `passcodes`, and the
+            panic and double GO times. See `client-api.md`.
+          additionalProperties: true
+        cue_lists:
+          type: array
+          items: { $ref: "#/components/schemas/CueList" }
+    CueList:
+      type: object
+      required: [id, name, cues]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        cart: { type: boolean }
+        cues:
+          type: array
+          items: { $ref: "#/components/schemas/Cue" }
+    Cue:
+      type: object
+      required: [id, type]
+      description: |
+        A cue: its common fields, then those of its `type`. Fields at their
+        defaults are left out. A group holds `children`.
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        type:
+          enum: [audio, video, text, mic, camera, light, fade, network, midi, midi_file, timecode, group, start, stop, pause, load, reset, devamp, goto, arm, disarm, target, wait, memo, script]
+        number: { type: string }
+        name: { type: string }
+        notes: { type: string }
+        color: { enum: [red, orange, yellow, green, blue, purple, grey] }
+        pre_wait: { type: number }
+        post_wait: { type: number }
+        continue_mode: { enum: [do_not_continue, auto_continue, auto_follow] }
+        armed: { type: boolean }
+        skip_if_disarmed: { type: boolean }
+        flagged: { type: boolean }
+        target: { $ref: "#/components/schemas/Id" }
+        triggers: { type: object, additionalProperties: true }
+        others: { type: object, additionalProperties: true }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/Cue" }
+      additionalProperties: true
+    Status:
+      type: object
+      required: [now, panicking, playheads, running]
+      properties:
+        now: { type: number, description: The server's clock, in seconds. }
+        panicking: { type: boolean }
+        playheads:
+          type: array
+          items:
+            type: object
+            required: [list, cue]
+            properties:
+              list: { $ref: "#/components/schemas/Id" }
+              cue: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        running:
+          type: array
+          items:
+            type: object
+            required: [cue, phase, elapsed]
+            properties:
+              cue: { $ref: "#/components/schemas/Id" }
+              phase: { enum: [pre_wait, action] }
+              elapsed: { type: number }
+              length: { type: [number, "null"] }
+              paused: { type: boolean }
+        loaded:
+          type: array
+          items:
+            type: object
+            required: [cue, time]
+            properties:
+              cue: { $ref: "#/components/schemas/Id" }
+              time: { type: number }
+    Command:
+      description: |
+        Something a client asks the show to do, as `{"command": "...", ...}`.
+        Running the show needs `control`; changing it, `edit`.
+      oneOf:
+        - { $ref: "#/components/schemas/CommandGo" }
+        - { $ref: "#/components/schemas/CommandCue" }
+        - { $ref: "#/components/schemas/CommandLoad" }
+        - { $ref: "#/components/schemas/CommandPlain" }
+        - { $ref: "#/components/schemas/CommandSetPlayhead" }
+        - { $ref: "#/components/schemas/CommandPlayhead" }
+        - { $ref: "#/components/schemas/CommandSelect" }
+        - { $ref: "#/components/schemas/CommandSetCurrentList" }
+        - { $ref: "#/components/schemas/CommandUpdateCue" }
+        - { $ref: "#/components/schemas/CommandInsertCue" }
+        - { $ref: "#/components/schemas/CommandMoveCue" }
+        - { $ref: "#/components/schemas/CommandDeleteCue" }
+        - { $ref: "#/components/schemas/CommandAddCueList" }
+        - { $ref: "#/components/schemas/CommandRenameCueList" }
+        - { $ref: "#/components/schemas/CommandDeleteCueList" }
+        - { $ref: "#/components/schemas/CommandRenameWorkspace" }
+        - { $ref: "#/components/schemas/CommandUpdateSettings" }
+        - { $ref: "#/components/schemas/CommandSetNumbers" }
+        - { $ref: "#/components/schemas/CommandBatch" }
+    CommandGo:
+      type: object
+      required: [command]
+      properties:
+        command: { const: go }
+        list: { $ref: "#/components/schemas/Id" }
+    CommandCue:
+      type: object
+      required: [command, cue]
+      properties:
+        command: { enum: [start, stop, pause, resume] }
+        cue: { $ref: "#/components/schemas/Id" }
+    CommandLoad:
+      type: object
+      required: [command, cue]
+      properties:
+        command: { const: load }
+        cue: { $ref: "#/components/schemas/Id" }
+        time: { type: number, default: 0, description: Seconds from the start of the cue's pre-wait. }
+    CommandPlain:
+      type: object
+      required: [command]
+      properties:
+        command: { enum: [stop_all, pause_all, resume_all, panic, reset, undo, redo] }
+    CommandSetPlayhead:
+      type: object
+      required: [command, cue]
+      properties:
+        command: { const: set_playhead }
+        list: { $ref: "#/components/schemas/Id" }
+        cue: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+    CommandPlayhead:
+      type: object
+      required: [command]
+      properties:
+        command: { enum: [playhead_next, playhead_previous] }
+        list: { $ref: "#/components/schemas/Id" }
+    CommandSelect:
+      type: object
+      required: [command, cue]
+      properties:
+        command: { const: select }
+        cue: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+    CommandSetCurrentList:
+      type: object
+      required: [command, list]
+      properties:
+        command: { const: set_current_list }
+        list: { $ref: "#/components/schemas/Id" }
+    CommandUpdateCue:
+      type: object
+      required: [command, cue]
+      properties:
+        command: { const: update_cue }
+        cue: { $ref: "#/components/schemas/Cue" }
+    Container:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { enum: [list, group] }
+        id: { $ref: "#/components/schemas/Id" }
+    CommandInsertCue:
+      type: object
+      required: [command, container, cue]
+      properties:
+        command: { const: insert_cue }
+        container: { $ref: "#/components/schemas/Container" }
+        index: { type: integer, minimum: 0, description: Appended when absent. }
+        cue: { $ref: "#/components/schemas/Cue" }
+    CommandMoveCue:
+      type: object
+      required: [command, cue, container]
+      properties:
+        command: { const: move_cue }
+        cue: { $ref: "#/components/schemas/Id" }
+        container: { $ref: "#/components/schemas/Container" }
+        index: { type: integer, minimum: 0 }
+    CommandDeleteCue:
+      type: object
+      required: [command, cue]
+      properties:
+        command: { const: delete_cue }
+        cue: { $ref: "#/components/schemas/Id" }
+    CommandAddCueList:
+      type: object
+      required: [command, name]
+      properties:
+        command: { const: add_cue_list }
+        name: { type: string }
+        cart: { type: boolean, default: false }
+    CommandRenameCueList:
+      type: object
+      required: [command, list, name]
+      properties:
+        command: { const: rename_cue_list }
+        list: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+    CommandDeleteCueList:
+      type: object
+      required: [command, list]
+      properties:
+        command: { const: delete_cue_list }
+        list: { $ref: "#/components/schemas/Id" }
+    CommandRenameWorkspace:
+      type: object
+      required: [command, name]
+      properties:
+        command: { const: rename_workspace }
+        name: { type: string }
+    CommandUpdateSettings:
+      type: object
+      required: [command, settings]
+      properties:
+        command: { const: update_settings }
+        settings: { type: object, additionalProperties: true }
+    CommandSetNumbers:
+      type: object
+      required: [command, numbers]
+      properties:
+        command: { const: set_numbers }
+        numbers:
+          type: array
+          items:
+            type: array
+            prefixItems:
+              - { $ref: "#/components/schemas/Id" }
+              - { type: [string, "null"] }
+            minItems: 2
+            maxItems: 2
+    CommandBatch:
+      type: object
+      required: [command, commands]
+      properties:
+        command: { const: batch }
+        commands:
+          type: array
+          description: Editing commands only; one undo reverts them all.
+          items: { $ref: "#/components/schemas/Command" }
+    Diagnostics:
+      type: object
+      required: [uptime, clients, running]
+      properties:
+        uptime: { type: number, description: Seconds since the server started. }
+        clients: { type: integer, description: WebSocket clients connected now. }
+        running: { type: integer, description: Cues running now. }
+        audio_load: { type: number, minimum: 0, maximum: 1 }
+        audio_peak_load: { type: number, minimum: 0, maximum: 1 }
+        audio_late: { type: integer, description: Audio callbacks that came late since the device opened. }
+        audio_callbacks: { type: integer }
+        record: { type: string, description: Where this show's inputs are recorded. }
+        record_error: { type: string }
+    PreflightIssue:
+      type: object
+      required: [severity, key, detail]
+      properties:
+        severity: { enum: [error, warning, info] }
+        cue: { $ref: "#/components/schemas/Id" }
+        key:
+          enum: [missing_media, no_file, no_target, missing_target, targets_itself, wrong_target, unknown_patch, no_patches, no_message, no_commands, bad_light_command, unknown_stage, empty_group, not_supported, duplicate_number, hotkey_collision, midi_collision, osc_collision]
+        detail: { type: string }
+    CueFile:
+      type: object
+      required: [cue, file]
+      properties:
+        cue: { $ref: "#/components/schemas/Id" }
+        file: { type: string }
+    CueFileMove:
+      type: object
+      required: [cue, from, file]
+      properties:
+        cue: { $ref: "#/components/schemas/Id" }
+        from: { type: string }
+        file: { type: string }
+    AudioStatus:
+      type: object
+      required: [running, sample_rate, channels, fallback]
+      properties:
+        running: { type: boolean }
+        device_id: { type: string }
+        device_name: { type: string }
+        sample_rate: { type: integer }
+        channels: { type: integer }
+        buffer_size: { type: integer }
+        fallback: { type: boolean, description: The device asked for is missing and the default one is used. }
+        error: { type: string }
+        audition: { $ref: "#/components/schemas/Id" }
+    OutputDevice:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        host: { type: string }
+        is_default: { type: boolean }
+        max_channels: { type: integer }
+        sample_rates: { type: array, items: { type: integer } }
+        default_sample_rate: { type: integer }
+    InputDevice:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        host: { type: string }
+        is_default: { type: boolean }
+        max_channels: { type: integer }
+    Screen:
+      type: object
+      properties:
+        name: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        x: { type: integer }
+        y: { type: integer }
+        main: { type: boolean }
+    MidiEvent:
+      type: object
+      required: [kind, channel, number]
+      properties:
+        kind: { enum: [note_on, note_off, control_change, program_change] }
+        channel: { type: integer, minimum: 1, maximum: 16 }
+        number: { type: integer, minimum: 0, maximum: 127 }
+        value: { type: integer, minimum: 0, maximum: 127, default: 0 }
+    SmpteFormat:
+      enum: [fps24, fps25, fps30_non_drop, fps30_drop, fps23_976, fps29_97_non_drop, fps29_97_drop]
+      default: fps30_non_drop
