@@ -248,8 +248,9 @@ Parità con QLab e poi oltre.
       `/workspace/{id o nome}`, `/alwaysReply`.
 - [x] Password e permessi (view, edit, control) per OSC e web, con la
       schermata del codice e i comandi disattivati nell'interfaccia.
-- [ ] **API pubblica documentata** (OpenAPI per HTTP, schema dei messaggi
-      WebSocket) e piccoli SDK per JavaScript e Python.
+- [x] **API pubblica documentata**: OpenAPI 3.1 per l'HTTP e JSON Schema dei
+      messaggi WebSocket (`docs/protocols`, controllati in CI), e piccoli SDK per
+      JavaScript (`sdk/js`) e Python (`sdk/python`), non pubblicati.
 - [ ] Superfici di controllo: Stream Deck e controller MIDI con
       apprendimento ("learn") dei comandi.
 - [x] Annuncio del server sulla rete (mDNS: `_mazzalab._tcp` e `_osc._udp`),
