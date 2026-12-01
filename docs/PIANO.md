@@ -354,7 +354,9 @@ Parità con QLab e poi oltre.
       backup entra non si sentono fino ai cue successivi.
 - [ ] Sincronizzazione dei media tra macchine principale, backup e render
       node.
-- [ ] `mazzalab diff` e merge degli show per lavorare con git.
+- [ ] `mazzalab diff` e merge degli show per lavorare con git. Il diff c'è
+      (`mazzalab diff a b [--json]`: cue aggiunti, tolti, spostati e cambiati
+      per id, liste e impostazioni; esce con 1 se differiscono); manca il merge.
 
 ## Fase 8 — Script e plugin (L)
 

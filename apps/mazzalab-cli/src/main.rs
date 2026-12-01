@@ -5,6 +5,7 @@
 //! simulate playback on the real engine and print the resulting timeline.
 
 mod demo;
+mod diff;
 mod theatre;
 
 use std::path::{Path, PathBuf};
@@ -54,6 +55,16 @@ enum Command {
         /// Stop simulating after this many seconds.
         #[arg(long, default_value_t = 600.0)]
         until: f64,
+    },
+    /// Show what differs between two versions of a show: cues added,
+    /// removed, moved or changed (matched by id), lists and settings.
+    /// Exits with 0 when they are the same and 1 when they differ.
+    Diff {
+        a: PathBuf,
+        b: PathBuf,
+        /// Print the differences as JSON.
+        #[arg(long)]
+        json: bool,
     },
     /// Replay a recorded performance (a `.jsonl` from the show's `logs`
     /// folder) and print its timeline.
@@ -142,6 +153,26 @@ fn run(command: Command) -> Result<ExitCode, String> {
             let until = seconds(until)?;
             simulate(workspace, list_id, gos, interval, until);
             Ok(ExitCode::SUCCESS)
+        }
+        Command::Diff { a, b, json } => {
+            let difference = diff::diff(&load(&a)?, &load(&b)?);
+            if json {
+                let text = serde_json::to_string_pretty(&diff::to_json(&difference))
+                    .map_err(|e| e.to_string())?;
+                println!("{text}");
+            } else if difference.is_empty() {
+                println!("{} and {} are the same.", a.display(), b.display());
+            } else {
+                println!("--- {}\n+++ {}", a.display(), b.display());
+                for line in &difference.lines {
+                    println!("{line}");
+                }
+            }
+            Ok(if difference.is_empty() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
         }
         Command::Replay { path, until } => {
             let until = until.map(seconds).transpose()?;
