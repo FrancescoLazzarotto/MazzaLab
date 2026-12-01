@@ -722,12 +722,40 @@ impl Default for TextCue {
     }
 }
 
+/// A live input (a microphone, a line from the band) through the show's
+/// outputs while the cue runs.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct MicCue {
+    /// Input device identifier as the audio backend lists it; `None` is
+    /// the system default input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub input_patch: Option<String>,
+    pub device: Option<String>,
+    /// The input channels taken, from 1; empty takes the first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub channels: Vec<u16>,
+    #[serde(default)]
+    pub level_db: f64,
+    /// Crosspoint levels in dB, `matrix[taken channel][output channel]`;
+    /// without one, as an audio cue with that many channels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output_patch: Option<String>,
+    pub matrix: Option<Vec<Vec<Option<f64>>>>,
+    /// Fade from silence when the cue starts.
+    #[serde(default, with = "seconds", skip_serializing_if = "Duration::is_zero")]
+    pub fade_in: Duration,
+}
+
+impl MicCue {
+    /// The input channels taken, counted from 0.
+    pub fn taken(&self) -> Vec<usize> {
+        if self.channels.is_empty() {
+            vec![0]
+        } else {
+            self.channels
+                .iter()
+                .map(|channel| usize::from(channel.saturating_sub(1)))
+                .collect()
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
