@@ -180,7 +180,9 @@ Parità con QLab e poi oltre.
       multi-altoparlante, con editor grafico della sala.
 
 ### Ingressi
-- [ ] Mic cue: ingressi dal vivo con routing ed effetti, a bassa latenza.
+- [ ] Mic cue: un ingresso dal vivo (dispositivo, canali, livello, fade in,
+      matrice) attraverso le uscite dello show. Mancano gli effetti e una misura
+      della latenza.
 
 ### Prove
 - [ ] Benchmark del mixer e test di carico (128 voci).

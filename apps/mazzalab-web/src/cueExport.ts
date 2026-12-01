@@ -1,12 +1,14 @@
 import type { ContinueMode, Cue, CueColor, CueType } from "./api/types";
 import { CUE_TYPES, actionLength, displayName, fileName, findCue, flatten, formatNumber, midiSummary, needsTarget, newCue, typeLabel } from "./cues";
 import { parseTime } from "./format";
+import { micSummary } from "./micCue";
 import { FORMAT_LABELS } from "./timecode";
 
 /** What a cue's Target column says: the file, the message, or the cue it aims at. */
 export function targetLabel(cue: Cue, allCues: Cue[]): string {
   if (cue.type === "audio" || cue.type === "video") return cue.file ? fileName(cue.file) : "";
   if (cue.type === "midi") return midiSummary(cue.message);
+  if (cue.type === "mic") return micSummary(cue);
   if (cue.type === "timecode") return `${(cue.signal ?? "mtc").toUpperCase()} ${cue.start} · ${FORMAT_LABELS[cue.format ?? "fps30_non_drop"]}`;
   if (cue.type === "network") return cue.message.split(/\r?\n/)[0];
   if (cue.type === "light") {

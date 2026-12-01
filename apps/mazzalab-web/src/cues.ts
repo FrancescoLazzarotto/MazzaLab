@@ -101,6 +101,7 @@ export const TOOLBOX: CueType[][] = [
 /** Cue types whose action this build really performs. */
 export const WORKING_TYPES: ReadonlySet<CueType> = new Set<CueType>([
   "audio",
+  "mic",
   "video",
   "text",
   "light",

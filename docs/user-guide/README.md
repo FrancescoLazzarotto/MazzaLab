@@ -156,7 +156,7 @@ does not know are ignored and the type defaults to Memo.
 | **Wait** | does nothing for its duration (useful with auto-follow) |
 | **Memo** | a note in the list; does nothing |
 
-Mic, Camera, MIDI File and Script cues can be added but do not do anything yet.
+A **Mic** cue plays a live input through the show's outputs while it runs: pick the input and the channels (`1, 2` or `1-4`), a level, a fade in, and optionally the routing, as for an audio cue. Camera, MIDI File and Script cues can be added but do not do anything yet.
 
 **Groups** run their children in one of five modes: *Timeline (start all)*
 starts every child together, each delayed by its own pre-wait; *Start first*,

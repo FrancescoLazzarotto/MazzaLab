@@ -251,7 +251,7 @@ export type Cue = CueBase &
         geometry?: Geometry;
       }
     | { type: "text"; text: string; stage?: string; layer?: number; opacity?: number; style?: TextStyle; geometry?: Geometry }
-    | { type: "mic"; input_patch?: string; output_patch?: string }
+    | { type: "mic"; device?: string; channels?: number[]; level_db?: number; matrix?: Matrix; fade_in?: number }
     | { type: "camera"; input_patch?: string; stage?: string }
     | { type: "light"; commands?: string[]; duration?: number }
     | { type: "fade"; duration?: number; curve?: FadeCurve; level_db?: number; relative?: boolean; matrix?: Matrix; opacity?: number; geometry?: Geometry; stop_target_when_done?: boolean }

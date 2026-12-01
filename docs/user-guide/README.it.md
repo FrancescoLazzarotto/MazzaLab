@@ -158,7 +158,7 @@ ignorate e il tipo di default è Memo.
 | **Wait** | non fa nulla per la sua durata (utile con l'auto-follow) |
 | **Memo** | una nota nella lista; non fa nulla |
 
-I cue Mic, Camera, MIDI File e Script si possono aggiungere ma per ora non
+Un cue **Mic** porta un ingresso dal vivo sulle uscite dello show finché va: scegli l'ingresso e i canali (`1, 2` o `1-4`), un livello, un fade in e, se vuoi, l'instradamento, come per un cue audio. I cue Camera, MIDI File e Script si possono aggiungere ma per ora non
 fanno nulla.
 
 I **Group** fanno partire i figli in uno di cinque modi: *Timeline (avvia
