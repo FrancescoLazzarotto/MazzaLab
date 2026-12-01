@@ -406,12 +406,14 @@ mod tests {
         artnet
             .set_read_timeout(Some(Duration::from_millis(500)))
             .unwrap();
-        let (length, _) = artnet.recv_from(&mut buffer).unwrap();
-        assert_eq!(length, 530);
-        assert!(
-            artnet.recv_from(&mut buffer).is_err(),
-            "something more came"
-        );
+        // The frames: an unlit one and the lit one may both come, depending on
+        // whether the worker saw the outputs before the look. None is a sync packet.
+        let mut frames = 0;
+        while let Ok((length, _)) = artnet.recv_from(&mut buffer) {
+            assert_eq!(length, 530, "something that is not a frame came");
+            frames += 1;
+        }
+        assert!(frames >= 1);
     }
 
     #[test]

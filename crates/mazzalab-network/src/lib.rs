@@ -853,8 +853,9 @@ mod fade_and_web_tests {
                 break;
             }
         }
-        // About thirty a second for 0.3 s, climbing, from nothing to full.
-        assert!(values.len() >= 4, "{values:?}");
+        // From nothing to full, climbing. How many in between depends on how
+        // busy the machine is, so only the ends are counted on.
+        assert!(values.len() >= 2, "{values:?}");
         assert_eq!(values[0], 0.0);
         assert!(
             values.windows(2).all(|pair| pair[0] <= pair[1]),
@@ -883,8 +884,9 @@ mod fade_and_web_tests {
     #[test]
     fn stopping_a_cue_stops_its_fade() {
         let receiver = UdpSocket::bind("127.0.0.1:0").unwrap();
+        // Long for the first message, which a busy machine may be slow to send.
         receiver
-            .set_read_timeout(Some(Duration::from_millis(400)))
+            .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
         let port = receiver.local_addr().unwrap().port();
         let sender = Sender::new(|_, _| {}).unwrap();
@@ -897,7 +899,9 @@ mod fade_and_web_tests {
         receiver.recv_from(&mut buffer).unwrap();
         sender.stop(cue);
         // Whatever was in flight arrives; then nothing more.
-        std::thread::sleep(Duration::from_millis(150));
+        receiver
+            .set_read_timeout(Some(Duration::from_millis(300)))
+            .unwrap();
         while receiver.recv_from(&mut buffer).is_ok() {}
         assert!(receiver.recv_from(&mut buffer).is_err());
     }

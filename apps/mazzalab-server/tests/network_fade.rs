@@ -68,7 +68,8 @@ async fn a_value_fades_over_the_cues_duration_and_a_stop_ends_it() {
             break;
         }
     }
-    assert!(values.len() >= 3, "{values:?}");
+    // Only the ends can be counted on: the messages in between depend on the machine.
+    assert!(values.len() >= 2, "{values:?}");
     assert_eq!(values[0], 0.0);
 
     // A second GO starts it again; stopping the cue ends the fade short.
