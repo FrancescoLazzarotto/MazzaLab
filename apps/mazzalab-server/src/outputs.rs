@@ -204,6 +204,9 @@ impl Output for AudioBackend {
             return;
         };
         output.handle_events(workspace, events);
+        for problem in output.take_problems() {
+            self.completion.notify(NoticeLevel::Warning, problem);
+        }
         let moved = events.iter().any(|event| {
             matches!(
                 event.kind,

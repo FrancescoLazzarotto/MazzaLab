@@ -105,8 +105,14 @@ impl LtcInput {
         // on a thread of its own.
         let stream_thread = std::thread::Builder::new()
             .name("mazzalab-ltc-input".into())
-            .spawn(move || match open(device_id.as_deref(), channel) {
-                Ok((info, stream, consumer)) => {
+            .spawn(move || match open(device_id.as_deref(), &[channel], 0.5) {
+                Ok((opened, stream, consumer)) => {
+                    let info = LtcInputInfo {
+                        name: opened.name,
+                        sample_rate: opened.sample_rate,
+                        channel: opened.taken[0],
+                        fallback: opened.fallback,
+                    };
                     let _ = ready_tx.send(Ok((info, consumer)));
                     let _ = shutdown_rx.recv();
                     drop(stream);
@@ -159,6 +165,67 @@ impl std::fmt::Debug for LtcInput {
     }
 }
 
+/// A live input feeding the mix: the stream lives on a thread of its own
+/// and leaves its samples for a mixer voice. Dropping it closes the input.
+pub(crate) struct MicInput {
+    stream: Option<mpsc::Sender<()>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl MicInput {
+    /// Opens `taken` channels of `device` with `seconds` of room; returns
+    /// the input, what it opened and where its samples arrive.
+    pub(crate) fn start(
+        device: Option<&str>,
+        taken: &[usize],
+        seconds: f64,
+    ) -> Result<(Self, OpenedInput, Consumer<f32>), AudioError> {
+        let device_id = device.map(str::to_owned);
+        let taken = taken.to_vec();
+        let (ready_tx, ready_rx) = mpsc::channel();
+        let (shutdown_tx, shutdown_rx) = mpsc::channel::<()>();
+        let thread = std::thread::Builder::new()
+            .name("mazzalab-mic-input".into())
+            .spawn(move || match open(device_id.as_deref(), &taken, seconds) {
+                Ok((opened, stream, consumer)) => {
+                    let _ = ready_tx.send(Ok((opened, consumer)));
+                    let _ = shutdown_rx.recv();
+                    drop(stream);
+                }
+                Err(error) => {
+                    let _ = ready_tx.send(Err(error));
+                }
+            })
+            .map_err(|error| AudioError::Device(error.to_string()))?;
+        let (opened, consumer) = ready_rx
+            .recv()
+            .map_err(|_| AudioError::Device("audio input thread exited".into()))??;
+        Ok((
+            Self {
+                stream: Some(shutdown_tx),
+                thread: Some(thread),
+            },
+            opened,
+            consumer,
+        ))
+    }
+}
+
+impl Drop for MicInput {
+    fn drop(&mut self) {
+        drop(self.stream.take());
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+impl std::fmt::Debug for MicInput {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("MicInput")
+    }
+}
+
 /// Reads timecode out of the samples the stream leaves, until told to stop.
 fn read(
     mut consumer: Consumer<f32>,
@@ -186,10 +253,25 @@ fn read(
     }
 }
 
+/// What an input stream was opened on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenedInput {
+    pub name: String,
+    pub sample_rate: u32,
+    /// The channels read, from 0, within the device's.
+    pub taken: Vec<usize>,
+    /// The requested device was not found and the default input is in use.
+    pub fallback: bool,
+}
+
+/// Opens an input stream that leaves the `taken` channels, interleaved, in
+/// a ring buffer holding `seconds` of them. A full buffer drops whole
+/// frames, so a reader that falls behind loses audio, not alignment.
 fn open(
     device_id: Option<&str>,
-    channel: usize,
-) -> Result<(LtcInputInfo, cpal::Stream, Consumer<f32>), AudioError> {
+    taken: &[usize],
+    seconds: f64,
+) -> Result<(OpenedInput, cpal::Stream, Consumer<f32>), AudioError> {
     let error = |error: &dyn std::fmt::Display| AudioError::Device(error.to_string());
     let wanted = device_id.and_then(|id| {
         let id = cpal::DeviceId::from_str(id).ok()?;
@@ -206,23 +288,26 @@ fn open(
     let sample_format = supported.sample_format();
     let config: StreamConfig = supported.into();
     let channels = usize::from(config.channels).max(1);
-    let channel = channel.min(channels - 1);
-    // Half a second of samples is plenty for a reader that looks every 5 ms.
-    let (producer, consumer) = RingBuffer::new(config.sample_rate as usize / 2);
-    let info = LtcInputInfo {
+    let taken: Vec<usize> = if taken.is_empty() { &[0][..] } else { taken }
+        .iter()
+        .map(|channel| (*channel).min(channels - 1))
+        .collect();
+    let capacity = ((f64::from(config.sample_rate) * seconds) as usize).max(64) * taken.len();
+    let (producer, consumer) = RingBuffer::new(capacity);
+    let info = OpenedInput {
         name: device
             .description()
             .map(|description| description.name().to_owned())
             .unwrap_or_else(|_| device.to_string()),
         sample_rate: config.sample_rate,
-        channel,
+        taken: taken.clone(),
         fallback,
     };
     let stream = match sample_format {
-        SampleFormat::F32 => build::<f32>(&device, &config, channels, channel, producer),
-        SampleFormat::I16 => build::<i16>(&device, &config, channels, channel, producer),
-        SampleFormat::I32 => build::<i32>(&device, &config, channels, channel, producer),
-        SampleFormat::U16 => build::<u16>(&device, &config, channels, channel, producer),
+        SampleFormat::F32 => build::<f32>(&device, &config, channels, taken, producer),
+        SampleFormat::I16 => build::<i16>(&device, &config, channels, taken, producer),
+        SampleFormat::I32 => build::<i32>(&device, &config, channels, taken, producer),
+        SampleFormat::U16 => build::<u16>(&device, &config, channels, taken, producer),
         other => Err(AudioError::Device(format!(
             "unsupported input sample format {other}"
         ))),
@@ -235,7 +320,7 @@ fn build<T>(
     device: &cpal::Device,
     config: &StreamConfig,
     channels: usize,
-    channel: usize,
+    taken: Vec<usize>,
     mut producer: Producer<f32>,
 ) -> Result<cpal::Stream, AudioError>
 where
@@ -246,10 +331,13 @@ where
         .build_input_stream(
             *config,
             move |data: &[T], _: &cpal::InputCallbackInfo| {
-                // A reader that fell behind loses samples, not the stream.
-                for frame in data.chunks(channels) {
-                    if let Some(sample) = frame.get(channel) {
-                        let _ = producer.push(cpal::Sample::to_sample::<f32>(*sample));
+                // A reader that fell behind loses whole frames, not the stream.
+                for frame in data.chunks_exact(channels) {
+                    if producer.slots() < taken.len() {
+                        break;
+                    }
+                    for channel in &taken {
+                        let _ = producer.push(cpal::Sample::to_sample::<f32>(frame[*channel]));
                     }
                 }
             },
@@ -263,6 +351,29 @@ where
 mod tests {
     use super::*;
     use mazzalab_timecode::ltc::Encoder;
+
+    #[test]
+    fn a_mic_input_leaves_the_channels_it_takes_interleaved() {
+        if input_devices().is_empty() {
+            return; // No input on this machine (CI runners).
+        }
+        // The same channel twice: every pair of samples is equal.
+        let Ok((input, opened, mut consumer)) = MicInput::start(None, &[0, 0], 0.1) else {
+            return; // An input that cannot be opened (in use, no permission).
+        };
+        assert_eq!(opened.taken, [0, 0]);
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while consumer.slots() < 960 && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(consumer.slots() >= 960, "no input arrived");
+        // The buffer may have dropped whole frames, never half of one.
+        for _ in 0..480 {
+            let (left, right) = (consumer.pop().unwrap(), consumer.pop().unwrap());
+            assert_eq!(left.to_bits(), right.to_bits());
+        }
+        drop(input);
+    }
 
     #[test]
     fn the_reading_thread_hands_on_every_frame_with_its_rate() {

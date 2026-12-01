@@ -122,7 +122,7 @@ pub fn check_with(workspace: &Workspace, exists: &dyn Fn(&Path) -> bool) -> Vec<
             CueKind::Group(group) if group.children.is_empty() => {
                 add(Severity::Warning, "empty_group", String::new());
             }
-            CueKind::Mic(_) | CueKind::Camera(_) | CueKind::MidiFile(_) | CueKind::Script(_) => {
+            CueKind::Camera(_) | CueKind::MidiFile(_) | CueKind::Script(_) => {
                 add(Severity::Info, "not_supported", cue.type_name().to_owned());
             }
             _ => {}

@@ -34,7 +34,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use mazzalab_core::{
-    ActionLength, AudioCue, Cue, CueId, CueKind, FadeCurve, TimecodeCue, TimecodeSignal, Workspace,
+    ActionLength, AudioCue, Cue, CueId, CueKind, FadeCurve, MicCue, TimecodeCue, TimecodeSignal,
+    Workspace,
 };
 use mazzalab_engine::{Event, EventKind};
 use rtrb::{Producer, RingBuffer};
@@ -140,6 +141,11 @@ fn sounds_in(workspace: &Workspace, cue: CueId) -> Vec<CueId> {
     out
 }
 
+/// Room for a Mic cue's input ahead of the mix: the most it can lag.
+const MIC_ROOM_SECONDS: f64 = 0.08;
+/// How much of a Mic cue's input gathers before it sounds.
+const MIC_PREFILL_MS: usize = 20;
+
 /// Plays audio cues on an output device.
 pub struct AudioOutput {
     commands: Producer<MixerCommand>,
@@ -154,6 +160,10 @@ pub struct AudioOutput {
     next_serial: u64,
     /// The show's audio settings as last synced: loudness normalization.
     audio_settings: mazzalab_core::AudioSettings,
+    /// The live inputs of running Mic cues.
+    mics: HashMap<CueId, input::MicInput>,
+    /// What went wrong, for [`take_problems`](Self::take_problems).
+    problems: Vec<String>,
     _device: device::DeviceThread,
     _housekeeping: JoinHandle<()>,
 }
@@ -243,6 +253,8 @@ impl AudioOutput {
             loaded: HashMap::new(),
             next_serial: 0,
             audio_settings: mazzalab_core::AudioSettings::default(),
+            mics: HashMap::new(),
+            problems: Vec::new(),
             _device: device,
             _housekeeping: housekeeping,
         })
@@ -304,6 +316,7 @@ impl AudioOutput {
                             });
                             self.play(cue, audio, into);
                         }
+                        CueKind::Mic(mic) => self.play_mic(cue, mic),
                         CueKind::Timecode(timecode) if timecode.signal == TimecodeSignal::Ltc => {
                             let into = self.loaded.remove(&cue).map_or(Duration::ZERO, |time| {
                                 time.saturating_sub(definition.pre_wait)
@@ -364,7 +377,11 @@ impl AudioOutput {
                     self.loaded.remove(&cue);
                 }
                 EventKind::Devamped(cue) => self.send(MixerCommand::Devamp(cue)),
-                EventKind::Stopped(cue) => self.send(MixerCommand::Stop(cue)),
+                EventKind::Stopped(cue) => {
+                    self.send(MixerCommand::Stop(cue));
+                    // A live input closes with its cue.
+                    self.mics.remove(&cue);
+                }
                 EventKind::Paused(cue) => self.send(MixerCommand::Pause(cue)),
                 EventKind::Resumed(cue) => self.send(MixerCommand::Resume(cue)),
                 EventKind::FadingOut { cue, fade } => self.send(MixerCommand::Fade {
@@ -636,6 +653,57 @@ impl AudioOutput {
             },
         );
         self.send(MixerCommand::Add(Box::new(voice)));
+    }
+
+    /// Opens a Mic cue's input and puts it in the mix. The input fills a
+    /// little before it sounds, so that the voice does not run dry between
+    /// two input blocks; what arrives faster than it is played is dropped,
+    /// which keeps the delay short.
+    fn play_mic(&mut self, cue: CueId, mic: &MicCue) {
+        let taken = mic.taken();
+        let (input, opened, consumer) =
+            match input::MicInput::start(mic.device.as_deref(), &taken, MIC_ROOM_SECONDS) {
+                Ok(started) => started,
+                Err(error) => {
+                    self.problems.push(format!("Mic cue: {error}"));
+                    return;
+                }
+            };
+        let channels = opened.taken.len();
+        let wanted = (opened.sample_rate as usize * MIC_PREFILL_MS / 1000) * channels;
+        let deadline = std::time::Instant::now() + Duration::from_millis(200);
+        while consumer.slots() < wanted && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        self.next_serial += 1;
+        let routes = match &mic.matrix {
+            Some(matrix) => Routes::from_matrix(matrix, channels, self.info.channels),
+            None => Routes::default_for(channels, self.info.channels),
+        };
+        let voice = Voice::new(
+            VoiceConfig {
+                cue,
+                serial: self.next_serial,
+                channels,
+                source_rate: opened.sample_rate,
+                output_rate: self.info.sample_rate,
+                rate: 1.0,
+                level_db: mic.level_db as f32,
+                routes,
+                fade_in_frames: self.frames(mic.fade_in),
+                fade_out: None,
+            },
+            consumer,
+            Arc::new(AtomicBool::new(false)),
+            Arc::default(),
+        );
+        self.send(MixerCommand::Add(Box::new(voice)));
+        self.mics.insert(cue, input);
+    }
+
+    /// What went wrong since the previous call, for the operators.
+    pub fn take_problems(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.problems)
     }
 
     fn play(&mut self, cue: CueId, audio: &AudioCue, into: Duration) {
