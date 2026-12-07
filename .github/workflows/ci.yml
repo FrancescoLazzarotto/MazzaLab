@@ -46,8 +46,7 @@ jobs:
           cargo clippy -p mazzalab-audio -p mazzalab-server --features mazzalab-audio/asio --all-targets --locked -- -D warnings 2>&1 | tee clippy.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            summary=$(grep -E '^(error|warning)|^ +-->|panicked|Unable|failed' clippy.log | head -12 | cut -c1-220 | sed ':a;N;$!ba;s/
-/%0A/g')
+            summary=$(grep -E '^(error|warning)|^ +-->|panicked|Unable|failed' clippy.log | head -12 | cut -c1-220 | awk 'BEGIN { ORS = "%0A" } { print }')
             echo "::error title=asio clippy::$summary"
           fi
           exit $status
