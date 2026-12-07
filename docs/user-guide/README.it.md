@@ -442,8 +442,9 @@ prima Consolida sulla macchina principale.
    manda un avviso (ha preso il controllo), la riga sparisce e lo si può
    comandare. Da quel momento girano i suoi trigger e le sue uscite.
 
-Conosci i limiti: i suoni già in riproduzione quando il backup è entrato non si
-sentono lì fino ai cue successivi; il backup non registra il registro degli
+Conosci i limiti: un backup che entra in uno show già avviato fa partire suoni,
+video e testi da dove sono, ma non i cue in pausa né quello che gli altri cue
+hanno mandato fuori (MIDI, rete, luci); il backup non registra il registro degli
 input finché non subentra; e un media aggiunto sulla macchina principale arriva
 sul backup qualche secondo dopo la modifica. Provalo prima della replica.
 

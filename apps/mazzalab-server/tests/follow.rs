@@ -176,3 +176,61 @@ async fn a_server_can_start_and_stop_following_while_it_runs() {
     main.stop().await;
     let _ = std::fs::remove_dir_all(media);
 }
+
+/// Remembers which cues were told to start.
+struct Starts(std::sync::Arc<std::sync::Mutex<Vec<(mazzalab_core::CueId, Duration)>>>);
+
+impl mazzalab_server::Output for Starts {
+    fn handle(&mut self, _show: &mazzalab_show::Show, events: &[mazzalab_engine::Event]) {
+        use mazzalab_engine::EventKind;
+        let mut started = self.0.lock().unwrap();
+        let mut loaded = std::collections::HashMap::new();
+        for event in events {
+            match event.kind {
+                EventKind::Loaded { cue, time } => {
+                    loaded.insert(cue, time);
+                }
+                EventKind::ActionStarted { cue, armed: true } => {
+                    started.push((cue, loaded.remove(&cue).unwrap_or_default()));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_backup_that_joins_late_starts_the_sounds_already_playing() {
+    use mazzalab_core::{AudioCue, Cue, CueKind};
+    let sound = Cue::new(CueKind::Audio(AudioCue::default())).with_number("1");
+    let id = sound.id;
+    let mut workspace = Workspace::new("Playing");
+    workspace.cue_lists = vec![CueList::new("Main").with_cues(vec![sound])];
+    let main = mazzalab_server::start(config(None), workspace, |_| Vec::new())
+        .await
+        .unwrap();
+    main.handle
+        .execute(Command::Go { list: None })
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+
+    let starts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&starts);
+    let backup = mazzalab_server::start(
+        config(Some(format!("http://{}", main.http))),
+        Workspace::new("Backup's own"),
+        move |_| vec![Box::new(Starts(seen)) as Box<dyn mazzalab_server::Output>],
+    )
+    .await
+    .unwrap();
+    until("the backup never started the sound", async || {
+        starts.lock().unwrap().iter().any(|(cue, _)| *cue == id)
+    })
+    .await;
+    // It starts where the main server's sound is, not from the top.
+    let (_, into) = starts.lock().unwrap()[0];
+    assert!(into >= Duration::from_millis(300), "{into:?}");
+    backup.shutdown();
+    main.stop().await;
+}

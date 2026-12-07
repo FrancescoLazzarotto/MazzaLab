@@ -1005,6 +1005,52 @@ impl Actor {
         tracing::info!(show = %name, "following the main server");
     }
 
+    /// Having caught up, the sounds and pictures that were already playing
+    /// on the main server start here too, from where they are. What other
+    /// cues set off (MIDI, network, lights) is not done again: the main
+    /// server did it once.
+    fn resume_running(&mut self) {
+        let at = self.show.now();
+        let status = self.show.status();
+        let workspace = self.show.workspace();
+        let mut events = Vec::new();
+        for run in &status.running {
+            if run.phase != mazzalab_show::Phase::Action || run.paused {
+                continue;
+            }
+            let Some(cue) = workspace.find_cue(run.cue) else {
+                continue;
+            };
+            if !matches!(
+                cue.kind,
+                CueKind::Audio(_) | CueKind::Video(_) | CueKind::Text(_)
+            ) {
+                continue;
+            }
+            let into = Duration::from_secs_f64(run.elapsed.max(0.0));
+            events.push(Event {
+                at,
+                kind: EventKind::Loaded {
+                    cue: cue.id,
+                    time: into + cue.pre_wait,
+                },
+            });
+            events.push(Event {
+                at,
+                kind: EventKind::ActionStarted {
+                    cue: cue.id,
+                    armed: cue.armed,
+                },
+            });
+        }
+        if events.is_empty() {
+            return;
+        }
+        for output in &mut self.outputs {
+            output.handle(&self.show, &events);
+        }
+    }
+
     /// Following: the main server is at `tick`. This server's clock is set
     /// to the same time, and the states compared.
     fn follow_tick(&mut self, tick: Tick) {
@@ -1017,6 +1063,7 @@ impl Actor {
             // What happened before now is history: nothing of it sounds.
             self.show.take_events();
             self.catching_up = false;
+            self.resume_running();
         }
         // Engine time only moves forward, so a late tick just holds it.
         self.start = Instant::now().checked_sub(at).unwrap_or(self.start);

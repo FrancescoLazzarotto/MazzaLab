@@ -363,9 +363,10 @@ Parità con QLab e poi oltre.
       continuo dello stato tramite hash (ogni 250 ms). Il backup scarica da solo i
       media dal server principale (`--follow-media` sceglie la cartella) e li
       riguarda dopo ogni modifica; il menu Server dell'app desktop
-      (e la pagina `/backup`) avvia e ferma il seguire; i suoni
-      già in corso quando il backup entra non si sentono fino ai cue
-      successivi.
+      (e la pagina `/backup`) avvia e ferma il seguire. Se il backup entra a
+      show avviato, i suoni, i video e i testi già in corso partono anche
+      lì, da dove sono (non si ripetono MIDI, rete e luci, che il principale
+      ha già fatto); i cue in pausa no.
 - [ ] Sincronizzazione dei media tra macchine principale e render node (tra
       principale e backup c'è). Oggi si copiano solo i percorsi relativi
       alla cartella dello show: gli altri vanno prima consolidati.

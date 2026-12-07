@@ -422,8 +422,9 @@ some media lives elsewhere.
    it sends a warning (it has taken over), the line goes away, and it can be
    operated. From then on its own triggers and outputs run.
 
-Know the limits: sounds already playing when the backup joined are not heard
-there until the next cues; the backup records no input log until it takes over;
+Know the limits: a backup that joins a running show starts its sounds, videos
+and texts from where they are, but not paused cues and not what other cues sent
+out (MIDI, network, lights); the backup records no input log until it takes over;
 and a media file added on the main machine reaches the backup a few seconds
 after the edit. Try it before the show.
 

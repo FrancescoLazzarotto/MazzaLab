@@ -325,8 +325,9 @@ takes over.
 
 Limits:
 
-- cues already running when the backup joins are not heard there until the
-  next ones start;
+- when the backup joins a show that is running, its sounds, videos and texts
+  start there from where they are; what other cues set off (MIDI, network,
+  lights) is not repeated, and paused cues are not resumed;
 - the backup records nothing until it takes over;
 - media is fetched only for paths inside the show's folder (`media/…`);
   absolute paths must already exist on the backup.
