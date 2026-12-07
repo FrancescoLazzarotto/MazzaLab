@@ -24,7 +24,19 @@ jobs:
       - name: Install toolchain from rust-toolchain.toml
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace --locked
+      - name: Test
+        shell: bash
+        # The log of a failed job needs a login to read; the lines that say
+        # what failed, as an annotation, do not.
+        run: |
+          set +e
+          cargo test --workspace --locked 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            summary=$(grep -E '^test .*FAILED|panicked at|^error|STATUS_|SIGSEGV|SIGABRT|process didn.t exit|Running ' test.log | grep -B1 -E 'FAILED|panicked|^error|STATUS_|SIG|process didn' | grep -v '^--' | head -14 | cut -c1-200 | awk 'BEGIN { ORS = "%0A" } { print }')
+            echo "::error title=tests (${{ matrix.os }})::$summary"
+          fi
+          exit $status
 
   asio:
     # ASIO drivers are a build option: cpal fetches the SDK, bindgen needs
