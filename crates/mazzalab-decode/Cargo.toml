@@ -1,0 +1,15 @@
+[package]
+name = "mazzalab-decode"
+description = "Video decoding for MazzaLab's native stages, through an FFmpeg process."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true

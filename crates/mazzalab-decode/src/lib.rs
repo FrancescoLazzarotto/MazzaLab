@@ -1,0 +1,175 @@
+//! mazzalab-decode
+//!
+//! Decodes video into pictures by running FFmpeg as a separate process and
+//! reading raw frames from its output. Nothing is linked: a machine that
+//! shows video natively needs an `ffmpeg` it can run, found by
+//! [`find_ffmpeg`], and the licence of FFmpeg stays out of this program.
+//!
+//! [`Player`] is what stages use: it follows a clock, keeping the frame that
+//! belongs to the moment and restarting the decoder where the clock jumps.
+
+mod player;
+mod probe;
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdout, Command, Stdio};
+
+use thiserror::Error;
+
+pub use player::{Player, Region};
+pub use probe::{Probe, probe};
+
+#[derive(Debug, Error)]
+pub enum DecodeError {
+    #[error("FFmpeg could not be run: {0}")]
+    Spawn(String),
+    #[error("FFmpeg does not understand \"{0}\"")]
+    Unreadable(String),
+    #[error("\"{0}\" has no video")]
+    NoVideo(String),
+}
+
+/// An FFmpeg that runs: the one `MAZZALAB_FFMPEG` names, else the first
+/// `ffmpeg` on the path that answers `-version`. A file by that name that
+/// does not run (a stub, a broken install) is passed over.
+pub fn find_ffmpeg() -> Option<PathBuf> {
+    let from_env = std::env::var_os("MAZZALAB_FFMPEG").map(PathBuf::from);
+    let from_path = std::env::var_os("PATH").into_iter().flat_map(|paths| {
+        std::env::split_paths(&paths)
+            .flat_map(|dir| [dir.join("ffmpeg"), dir.join("ffmpeg.exe")])
+            .collect::<Vec<_>>()
+    });
+    from_env
+        .into_iter()
+        .chain(from_path)
+        .find(|candidate| candidate.is_file() && runs(candidate))
+}
+
+fn runs(ffmpeg: &Path) -> bool {
+    Command::new(ffmpeg)
+        .arg("-version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// One decoded picture: 8-bit RGBA, rows from the top, with the moment of
+/// the file it belongs to.
+#[derive(Debug, Clone)]
+pub struct Frame {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+    /// Seconds into the file.
+    pub time: f64,
+}
+
+/// FFmpeg decoding a file from a time, one frame after the other.
+#[derive(Debug)]
+pub struct Decoder {
+    child: Child,
+    output: ChildStdout,
+    width: u32,
+    height: u32,
+    rate: f64,
+    next: u64,
+    start: f64,
+}
+
+impl Decoder {
+    /// Starts decoding `source` (a path or a URL) at `start` seconds, as
+    /// frames of `width`×`height` at `rate` frames a second.
+    pub fn start(
+        ffmpeg: &Path,
+        source: &str,
+        start: f64,
+        width: u32,
+        height: u32,
+        rate: f64,
+    ) -> Result<Self, DecodeError> {
+        let mut child = Command::new(ffmpeg)
+            .args(["-v", "error", "-nostdin", "-ss"])
+            .arg(format!("{:.3}", start.max(0.0)))
+            .arg("-i")
+            .arg(source)
+            .args(["-an", "-sn", "-vf"])
+            .arg(format!("fps={rate:.3},scale={width}:{height}"))
+            .args(["-f", "rawvideo", "-pix_fmt", "rgba", "-"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|error| DecodeError::Spawn(error.to_string()))?;
+        let output = child
+            .stdout
+            .take()
+            .ok_or_else(|| DecodeError::Spawn("no output".into()))?;
+        Ok(Self {
+            child,
+            output,
+            width,
+            height,
+            rate,
+            next: 0,
+            start,
+        })
+    }
+
+    /// The next frame, or `None` at the end of the file.
+    pub fn next_frame(&mut self) -> Option<Frame> {
+        let mut rgba = vec![0; self.width as usize * self.height as usize * 4];
+        self.output.read_exact(&mut rgba).ok()?;
+        let time = self.start + self.next as f64 / self.rate;
+        self.next += 1;
+        Some(Frame {
+            width: self.width,
+            height: self.height,
+            rgba,
+            time,
+        })
+    }
+}
+
+impl Drop for Decoder {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod testing {
+    use std::path::PathBuf;
+    use std::process::{Command, Stdio};
+
+    /// A one second 64×48 test video made by FFmpeg, or `None` where there
+    /// is no FFmpeg to make it (the tests that need one are skipped).
+    pub fn sample(name: &str, seconds: u32) -> Option<(PathBuf, PathBuf)> {
+        let Some(ffmpeg) = super::find_ffmpeg() else {
+            // CI says where FFmpeg is installed: there a skip is a failure.
+            assert!(
+                std::env::var_os("MAZZALAB_REQUIRE_FFMPEG").is_none_or(|value| value.is_empty()),
+                "MAZZALAB_REQUIRE_FFMPEG is set but no FFmpeg runs"
+            );
+            return None;
+        };
+        let dir = std::env::temp_dir().join(format!("mazzalab-decode-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).ok()?;
+        let file = dir.join(name);
+        let made = Command::new(&ffmpeg)
+            .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+            .arg("testsrc=size=64x48:rate=10")
+            .arg("-t")
+            .arg(seconds.to_string())
+            .args(["-pix_fmt", "yuv420p"])
+            .arg(&file)
+            .stdin(Stdio::null())
+            .status()
+            .ok()?
+            .success();
+        made.then_some((ffmpeg, file))
+    }
+}
