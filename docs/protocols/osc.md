@@ -67,6 +67,16 @@ undoable like any other edit.
 
 ## Not yet supported
 
-`load` and `preview` on cues, passcodes, the plain-text port 53535,
-`/udpReplyPort`, and `/live` values that differ from the saved show (a
-`/live` write currently edits the show).
+`load` and `preview` on cues, passcodes, the plain-text port 53535 and
+`/udpReplyPort`.
+
+## `/live` values
+
+A write that ends in `/live` changes the cue for the run: clients and the
+running show see the new value, but it is not an edit. It is not undone with
+Undo, it does not make the show unsaved, and neither the show file, an autosave
+nor a backup copy has it. The cue is as saved the next time the show is opened.
+Editing that same cue for real (from the UI, or a write without `/live`) makes
+the cue as it is then part of the show, live changes included; other cues keep
+theirs. Undo and Redo make every live change part of the show in the same way;
+opening another show drops them with the rest.

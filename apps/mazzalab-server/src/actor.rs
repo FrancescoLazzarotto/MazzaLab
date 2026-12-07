@@ -2,7 +2,7 @@
 //! clock and serializes every request. Everything else talks to it through a
 //! cloneable [`ShowHandle`] and listens to [`Update`] broadcasts.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
@@ -789,6 +789,8 @@ pub fn spawn(
         measurer,
         measuring: HashSet::new(),
         unmeasurable: HashSet::new(),
+        media_stamps: HashMap::new(),
+        media_checked: None,
     };
     let task = tokio::spawn(actor.run(
         receiver,
@@ -853,6 +855,10 @@ struct Actor {
     measuring: HashSet<(CueId, PathBuf)>,
     /// Files without a loudness (silent, too short, unreadable).
     unmeasurable: HashSet<(CueId, PathBuf)>,
+    /// What the media files looked like when last looked at (changed time
+    /// and size), to tell the operator when one changes under the show.
+    media_stamps: HashMap<PathBuf, (std::time::SystemTime, u64)>,
+    media_checked: Option<Instant>,
 }
 
 /// Starts the thread that measures the loudness of audio files, one at a
@@ -1143,7 +1149,7 @@ impl Actor {
                     Some(path) => {
                         mazzalab_project::save_with_backups(
                             path,
-                            self.show.workspace(),
+                            &self.show.saved_workspace(),
                             self.backups,
                         )
                         .map(|()| {
@@ -1159,7 +1165,7 @@ impl Actor {
                 let _ = reply.send(result);
             }
             Request::SaveCopy { path, reply } => {
-                let mut workspace = self.show.workspace().clone();
+                let mut workspace = self.show.saved_workspace().into_owned();
                 let from = self
                     .path
                     .as_deref()
@@ -1496,6 +1502,8 @@ impl Actor {
         self.last_timecode = None;
         self.unreadable.clear();
         self.unmeasurable.clear();
+        self.media_stamps.clear();
+        self.media_checked = None;
         let base = self.media_base();
         for output in &mut self.outputs {
             output.rebase(&base);
@@ -1512,7 +1520,7 @@ impl Actor {
     fn save_as(&mut self, path: PathBuf) -> Result<(), String> {
         let to = folder(&path).ok_or_else(|| format!("no folder for {}", path.display()))?;
         let from = absolute(&self.media_base()).unwrap_or_else(|| self.media_base());
-        let mut workspace = self.show.workspace().clone();
+        let mut workspace = self.show.saved_workspace().into_owned();
         mazzalab_project::rebase_media(&mut workspace, &from, &to);
         mazzalab_project::save_with_backups(&path, &workspace, self.backups)
             .map_err(|error| error.to_string())?;
@@ -1611,6 +1619,78 @@ impl Actor {
         }
     }
 
+    /// Tells the operator when the file of an audio or video cue changes on
+    /// disk, and reads it again: its length and loudness may have changed. A
+    /// cue that is playing keeps what it already loaded.
+    fn watch_media(&mut self) {
+        const EVERY: Duration = Duration::from_secs(2);
+        if self.following()
+            || self
+                .media_checked
+                .is_some_and(|checked| checked.elapsed() < EVERY)
+        {
+            return;
+        }
+        self.media_checked = Some(Instant::now());
+        let base = self.media_base();
+        let files: Vec<(CueId, PathBuf, bool)> = self
+            .show
+            .workspace()
+            .cues()
+            .filter_map(|cue| match &cue.kind {
+                CueKind::Audio(AudioCue {
+                    file: Some(file), ..
+                }) => Some((cue.id, file.clone(), true)),
+                CueKind::Video(video) => Some((cue.id, video.file.clone()?, false)),
+                _ => None,
+            })
+            .collect();
+        let mut stamps = HashMap::new();
+        let mut changed = Vec::new();
+        for (cue, file, audio) in files {
+            let path = base.join(&file);
+            let Ok(meta) = std::fs::metadata(&path) else {
+                continue;
+            };
+            let Ok(modified) = meta.modified() else {
+                continue;
+            };
+            let stamp = (modified, meta.len());
+            if let Some(known) = self.media_stamps.get(&path)
+                && *known != stamp
+            {
+                changed.push((cue, file, path.clone(), audio));
+            }
+            stamps.insert(path, stamp);
+        }
+        self.media_stamps = stamps;
+        for (cue, file, path, audio) in changed {
+            let name = self.show.workspace().find_cue(cue).map_or_else(
+                || file.display().to_string(),
+                |cue| cue.number.clone().unwrap_or_else(|| cue.name.clone()),
+            );
+            let _ = self.updates.send(Update::Notice(Arc::new(Notice {
+                level: NoticeLevel::Warning,
+                message: format!(
+                    "The file of cue {name} changed on disk: {}. A cue that is playing keeps what it loaded.",
+                    file.display()
+                ),
+            })));
+            if audio {
+                self.unreadable.remove(&(cue, file.clone()));
+                self.unmeasurable.remove(&(cue, file.clone()));
+                if let Ok(info) = mazzalab_audio::probe(&path) {
+                    self.show.forget_media_loudness(cue);
+                    // The length of the new file, not the old one.
+                    if let Some(duration) = info.duration {
+                        self.show
+                            .set_media_info(cue, Some(duration), Some(info.channels as u8));
+                    }
+                }
+            }
+        }
+    }
+
     /// Reads the length and channel count of audio files that do not have
     /// them yet: new cues, cues whose file was changed, restored edits.
     fn probe_media(&mut self) {
@@ -1672,7 +1752,7 @@ impl Actor {
         }
         self.autosave_due = None;
         self.autosaved = self.show.revision();
-        if let Err(error) = mazzalab_project::autosave(path, self.show.workspace()) {
+        if let Err(error) = mazzalab_project::autosave(path, &self.show.saved_workspace()) {
             tracing::warn!(%error, "autosave failed");
             let _ = self.updates.send(Update::Notice(Arc::new(Notice {
                 level: NoticeLevel::Warning,
@@ -1703,6 +1783,7 @@ impl Actor {
             }
         }
 
+        self.watch_media();
         // Following, the main server says what it found out about media.
         if self.last_revision != Some(self.show.revision()) && !self.following() {
             self.probe_media();

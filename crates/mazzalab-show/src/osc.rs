@@ -275,8 +275,8 @@ impl Show {
             CueMethod::Resume => Some(Command::Resume { cue }),
             CueMethod::Load | CueMethod::Preview | CueMethod::Property { .. } => None,
         };
-        if let CueMethod::Property { name, op, .. } = method {
-            return self.property(&cues, name, op);
+        if let CueMethod::Property { name, op, live } = method {
+            return self.property(&cues, name, op, *live);
         }
         if action(cues[0]).is_none() {
             return OscOutcome::error("not supported yet");
@@ -291,7 +291,7 @@ impl Show {
         OscOutcome::ok()
     }
 
-    fn property(&mut self, cues: &[CueId], name: &str, op: &PropertyOp) -> OscOutcome {
+    fn property(&mut self, cues: &[CueId], name: &str, op: &PropertyOp, live: bool) -> OscOutcome {
         if *op == PropertyOp::Get {
             let values: Option<Vec<Value>> = cues
                 .iter()
@@ -313,6 +313,10 @@ impl Show {
                 return OscOutcome::error(message);
             }
             updated.push(cue);
+        }
+        // `/live` changes the run and leaves the show as it is.
+        if live {
+            return self.edit_live(updated).into();
         }
         let result = self.edit(|workspace| {
             for cue in updated {

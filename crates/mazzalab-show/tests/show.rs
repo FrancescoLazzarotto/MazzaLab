@@ -223,6 +223,61 @@ fn osc_transport_and_cue_actions() {
 }
 
 #[test]
+fn live_properties_change_the_run_and_not_the_saved_show() {
+    let mut show = show();
+    osc(&mut show, "/cue/1/preWait", &[Arg::Float(1.0)]);
+    osc(&mut show, "/cue/2/name", &[Arg::String("Saved".into())]);
+    assert!(show.is_dirty());
+    show.mark_saved();
+    let revision = show.revision();
+
+    // A live change is seen by the run and by clients, but it is not an
+    // edit: the show is not unsaved, and the file would not have it.
+    osc(&mut show, "/cue/1/preWait/live", &[Arg::Float(7.0)]);
+    osc(&mut show, "/cue/2/name/live", &[Arg::String("Live".into())]);
+    assert_eq!(
+        show.workspace().find_cue(id(1)).unwrap().pre_wait,
+        Duration::from_secs(7)
+    );
+    assert_eq!(show.workspace().find_cue(id(2)).unwrap().name, "Live");
+    assert!(!show.is_dirty());
+    assert!(show.revision() > revision);
+    assert!(show.has_live_changes());
+    let saved = show.saved_workspace();
+    assert_eq!(
+        saved.find_cue(id(1)).unwrap().pre_wait,
+        Duration::from_secs(1)
+    );
+    assert_eq!(saved.find_cue(id(2)).unwrap().name, "Saved");
+    drop(saved);
+
+    // Live changes are not undone, and a second one keeps the first original.
+    osc(&mut show, "/cue/1/preWait/live", &[Arg::Float(9.0)]);
+    assert_eq!(
+        show.saved_workspace().find_cue(id(1)).unwrap().pre_wait,
+        Duration::from_secs(1)
+    );
+
+    // Editing a cue for real makes what it has the show's own; the others
+    // stay live.
+    osc(&mut show, "/cue/1/name", &[Arg::String("Edited".into())]);
+    assert!(show.is_dirty());
+    let saved = show.saved_workspace();
+    assert_eq!(saved.find_cue(id(1)).unwrap().name, "Edited");
+    assert_eq!(
+        saved.find_cue(id(1)).unwrap().pre_wait,
+        Duration::from_secs(9)
+    );
+    assert_eq!(saved.find_cue(id(2)).unwrap().name, "Saved");
+    assert!(show.has_live_changes());
+    drop(saved);
+
+    // A cue that is not there is an error, and changes nothing.
+    let outcome = osc(&mut show, "/cue/99/name/live", &[Arg::String("x".into())]);
+    assert_ne!(outcome.status, ReplyStatus::Ok);
+}
+
+#[test]
 fn osc_properties_read_and_write() {
     let mut show = show();
     let outcome = osc(&mut show, "/cue/1/preWait", &[]);

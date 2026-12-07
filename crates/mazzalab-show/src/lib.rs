@@ -11,6 +11,8 @@ pub mod preflight;
 mod record;
 mod scripts;
 
+use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use mazzalab_core::{
@@ -244,6 +246,18 @@ pub struct Show {
     /// Script cues: how much of the engine's pending events was looked at,
     /// and what the scripts said.
     scripts: scripts::Scripts,
+    /// Cues changed for the run only (`/live`): what they were is kept so
+    /// the saved show does not have them.
+    live: Option<Live>,
+}
+
+/// The cues a run has changed without editing the show.
+#[derive(Debug)]
+struct Live {
+    /// The show as it was when each of them was first changed; only the
+    /// cues in `cues` are taken from it.
+    base: Workspace,
+    cues: BTreeSet<CueId>,
 }
 
 impl Show {
@@ -265,6 +279,7 @@ impl Show {
             record_error: None,
             nesting: 0,
             scripts: scripts::Scripts::default(),
+            live: None,
         }
     }
 
@@ -280,6 +295,76 @@ impl Show {
 
     pub fn workspace(&self) -> &Workspace {
         self.engine.workspace()
+    }
+
+    /// The show as it goes in a file: without what `/live` messages changed
+    /// for the run.
+    pub fn saved_workspace(&self) -> Cow<'_, Workspace> {
+        let Some(live) = &self.live else {
+            return Cow::Borrowed(self.workspace());
+        };
+        let mut saved = self.workspace().clone();
+        for id in &live.cues {
+            if let Some(original) = live.base.find_cue(*id) {
+                let _ = update_cue(&mut saved, original.clone());
+            }
+        }
+        Cow::Owned(saved)
+    }
+
+    /// Whether `/live` messages have changed cues that the saved show does
+    /// not have.
+    pub fn has_live_changes(&self) -> bool {
+        self.live.is_some()
+    }
+
+    /// Changes cues for the run only. This is not an edit: it is not undone,
+    /// it does not make the show unsaved, and the saved show keeps the
+    /// cues as they were. Editing one of these cues afterwards makes the
+    /// change part of the show.
+    pub fn edit_live(&mut self, cues: Vec<Cue>) -> Result<(), ShowError> {
+        for cue in &cues {
+            if self.workspace().find_cue(cue.id).is_none() {
+                return Err(ShowError::UnknownCue(cue.id));
+            }
+        }
+        let current = self.workspace().clone();
+        let before = current.clone();
+        let result = self.engine.edit_workspace(|workspace| {
+            for cue in &cues {
+                update_cue(workspace, cue.clone()).inspect_err(|_| *workspace = before.clone())?;
+            }
+            Ok::<(), ShowError>(())
+        });
+        result?;
+        let live = self.live.get_or_insert_with(|| Live {
+            base: current.clone(),
+            cues: BTreeSet::new(),
+        });
+        for cue in &cues {
+            if live.cues.insert(cue.id)
+                && let Some(original) = current.find_cue(cue.id)
+            {
+                // From here on this is the cue the saved show has.
+                let _ = update_cue(&mut live.base, original.clone());
+            }
+        }
+        self.revision += 1;
+        Ok(())
+    }
+
+    /// Takes cues that an edit has changed out of what `/live` changed:
+    /// the edit made them part of the show.
+    fn forget_live_of_edited(&mut self, before: &Workspace) {
+        let Some(live) = &mut self.live else {
+            return;
+        };
+        let workspace = self.engine.workspace();
+        live.cues
+            .retain(|id| before.find_cue(*id) == workspace.find_cue(*id));
+        if live.cues.is_empty() {
+            self.live = None;
+        }
     }
 
     pub fn engine(&self) -> &Engine {
@@ -539,13 +624,34 @@ impl Show {
         changed
     }
 
+    /// Forgets the measured loudness of an audio cue's file, because the
+    /// file changed. Like [`set_media_loudness`](Self::set_media_loudness),
+    /// not an edit.
+    pub fn forget_media_loudness(&mut self, cue: CueId) {
+        let changed = self.engine.edit_workspace(|workspace| {
+            let Some(CueKind::Audio(audio)) = workspace.find_cue_mut(cue).map(|cue| &mut cue.kind)
+            else {
+                return false;
+            };
+            audio.media_lufs.take().is_some()
+        });
+        if changed {
+            self.revision += 1;
+        }
+    }
+
     /// Rewrites the workspace, and every version undo and redo would bring
     /// back, the same way: for media paths that must start from another
     /// folder once the show is saved somewhere else. This is not an edit:
     /// it leaves undo history and the saved state alone.
     pub fn rewrite_all(&mut self, rewrite: impl Fn(&mut Workspace)) {
         self.engine.edit_workspace(&rewrite);
-        for workspace in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+        for workspace in self
+            .undo
+            .iter_mut()
+            .chain(self.redo.iter_mut())
+            .chain(self.live.iter_mut().map(|live| &mut live.base))
+        {
             rewrite(workspace);
         }
         self.revision += 1;
@@ -572,6 +678,7 @@ impl Show {
             result
         });
         if result.is_ok() {
+            self.forget_live_of_edited(&before);
             self.undo.push(before);
             if self.undo.len() > UNDO_LIMIT {
                 self.undo.remove(0);
@@ -583,6 +690,8 @@ impl Show {
     }
 
     fn replace_workspace(&mut self, workspace: Workspace) -> Workspace {
+        // Undo and redo go by what was edited, which a live change was not.
+        self.live = None;
         let current = self
             .engine
             .edit_workspace(|current| std::mem::replace(current, workspace));
