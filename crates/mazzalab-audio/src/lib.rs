@@ -164,6 +164,9 @@ pub struct AudioOutput {
     mics: HashMap<CueId, input::MicInput>,
     /// What went wrong, for [`take_problems`](Self::take_problems).
     problems: Vec<String>,
+    /// While a batch of events is handled, the commands it gives, held back
+    /// so they reach the audio thread together.
+    batch: Option<Vec<MixerCommand>>,
     _device: device::DeviceThread,
     _housekeeping: JoinHandle<()>,
 }
@@ -255,6 +258,7 @@ impl AudioOutput {
             audio_settings: mazzalab_core::AudioSettings::default(),
             mics: HashMap::new(),
             problems: Vec::new(),
+            batch: None,
             _device: device,
             _housekeeping: housekeeping,
         })
@@ -308,7 +312,16 @@ impl AudioOutput {
     }
 
     /// Reacts to a batch of engine events.
+    ///
+    /// What they set off reaches the audio thread in one piece, so cues
+    /// that start together begin on the same sample, not one callback apart.
     pub fn handle_events(&mut self, workspace: &Workspace, events: &[Event]) {
+        self.batch = Some(Vec::new());
+        self.handle_batch(workspace, events);
+        self.flush();
+    }
+
+    fn handle_batch(&mut self, workspace: &Workspace, events: &[Event]) {
         for event in events {
             match event.kind {
                 EventKind::ActionStarted { cue, armed: true } => {
@@ -525,8 +538,17 @@ impl AudioOutput {
     }
 
     fn send(&mut self, command: MixerCommand) {
-        if self.commands.push(command).is_err() {
+        if let Some(batch) = &mut self.batch {
+            batch.push(command);
+        } else if self.commands.push(command).is_err() {
             tracing::warn!("audio command queue full; command dropped");
+        }
+    }
+
+    /// Sends what [`send`](Self::send) held back, all at once.
+    fn flush(&mut self) {
+        if let Some(batch) = self.batch.take() {
+            send_together(&mut self.commands, batch);
         }
     }
 
@@ -782,5 +804,69 @@ mod tests {
             sounds_in(&workspace, CueId::from_u128(4)),
             [CueId::from_u128(4)]
         );
+    }
+}
+
+/// Puts `commands` in the queue so that the audio thread sees all of them
+/// or none: a callback never takes some of a batch and leaves the rest for
+/// the next one. A batch larger than the room left is sent as it fits.
+fn send_together(queue: &mut Producer<MixerCommand>, commands: Vec<MixerCommand>) {
+    if commands.is_empty() {
+        return;
+    }
+    let count = commands.len();
+    match queue.write_chunk_uninit(count) {
+        Ok(chunk) => {
+            chunk.fill_from_iter(commands);
+        }
+        Err(_) => {
+            for command in commands {
+                if queue.push(command).is_err() {
+                    tracing::warn!("audio command queue full; command dropped");
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+
+    #[test]
+    fn a_batch_is_never_seen_in_part() {
+        const BATCH: usize = 3;
+        let (mut producer, mut consumer) = RingBuffer::<MixerCommand>::new(64);
+        let sender = std::thread::spawn(move || {
+            for _ in 0..20_000 {
+                while producer.slots() < BATCH {
+                    std::hint::spin_loop();
+                }
+                send_together(
+                    &mut producer,
+                    (0..BATCH).map(|_| MixerCommand::StopAll).collect(),
+                );
+            }
+        });
+        let mut taken = 0;
+        while taken < 20_000 * BATCH {
+            let ready = consumer.slots();
+            assert_eq!(ready % BATCH, 0, "a callback saw {ready} commands");
+            for _ in 0..ready {
+                consumer.pop().unwrap();
+            }
+            taken += ready;
+        }
+        sender.join().unwrap();
+    }
+
+    #[test]
+    fn a_batch_larger_than_the_room_goes_as_it_fits() {
+        let (mut producer, consumer) = RingBuffer::<MixerCommand>::new(4);
+        send_together(
+            &mut producer,
+            (0..6).map(|_| MixerCommand::StopAll).collect(),
+        );
+        assert_eq!(consumer.slots(), 4);
     }
 }

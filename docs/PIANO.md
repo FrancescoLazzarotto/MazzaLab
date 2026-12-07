@@ -152,8 +152,9 @@ Parità con QLab e poi oltre.
 ### Riproduzione
 - [x] Precaricamento (autoload): i cue audio al playhead sono decodificati
       prima del GO.
-- [ ] Partenze allineate al campione per i cue che partono nello stesso
-      istante (gruppi timeline).
+- [x] Partenze allineate al campione per i cue che partono nello stesso
+      istante (gruppi timeline): i comandi di un GO arrivano al thread audio
+      tutti insieme, quindi cominciano nello stesso buffer.
 - [x] Slice e loop per slice; il cue Devamp funziona davvero.
 - [ ] Cambio di velocità con intonazione mantenuta (time-stretch; verificare
       la licenza della libreria scelta).
