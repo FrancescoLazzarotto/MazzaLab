@@ -303,7 +303,12 @@ Parità con QLab e poi oltre.
 
 ### Motore
 - [ ] Renderer `wgpu` (Vulkan, Metal, DirectX 12) a schermo intero su più
-      monitor.
+      monitor. C'è il compositore (`mazzalab-render`): mette le immagini sullo
+      stage con la stessa geometria del browser (adattamento, posizione,
+      scala, rotazione, ritaglio), le fonde per opacità e ordine di layer su
+      una texture della dimensione dello stage e la rilegge, testato sulla GPU
+      (si salta senza scheda). Mancano la finestra a schermo intero per
+      monitor, la decodifica dei video e il testo.
 - [ ] Stage composti da superfici, con layer, opacità, metodi di fusione e
       geometria (posizione, scala, rotazione 3D, ancoraggio).
 - [ ] Decodifica con FFmpeg (licenza LGPL, linking dinamico), HAP

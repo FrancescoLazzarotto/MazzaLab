@@ -1,0 +1,20 @@
+[package]
+name = "mazzalab-render"
+description = "Native video compositor for MazzaLab: places pictures on a stage and blends them on the GPU."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+mazzalab-core.workspace = true
+mazzalab-video.workspace = true
+pollster = "1.0"
+thiserror.workspace = true
+wgpu = { version = "31.0.1", default-features = false, features = ["wgsl", "vulkan", "metal", "dx12", "gles"] }
+
+[lints]
+workspace = true
