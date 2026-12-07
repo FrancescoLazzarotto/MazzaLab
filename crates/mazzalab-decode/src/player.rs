@@ -72,6 +72,10 @@ struct Stream {
     _thread: Option<JoinHandle<()>>,
     /// Where the decoder was started, in the file.
     from: f64,
+    /// The moment of the last frame taken from it.
+    last: Option<f64>,
+    /// It has no more frames: the file is over.
+    finished: bool,
 }
 
 impl Player {
@@ -116,26 +120,39 @@ impl Player {
             return self.current.as_ref();
         };
         let half = 0.5 / self.info.rate;
-        let seen = self.current.as_ref().map(|frame| frame.time);
-        let restart = match (&self.stream, seen) {
-            (None, _) => true,
-            (Some(_), Some(seen)) => wanted < seen - JUMP_BACK || wanted > seen + JUMP_AHEAD,
-            // Nothing has arrived yet: wait, unless the clock has left the
-            // place the decoder started at.
-            (Some(stream), None) => {
-                wanted < stream.from - JUMP_BACK || wanted > stream.from + JUMP_AHEAD + 3.0
+        let restart = match &self.stream {
+            None => true,
+            Some(stream) => {
+                // Judged by where the decoder is, not by what is on show:
+                // after a jump the old picture stays until the first new one
+                // comes, and the decoder must be left to deliver it.
+                let at = stream.last.unwrap_or(stream.from);
+                let ahead = if stream.last.is_some() {
+                    JUMP_AHEAD
+                } else {
+                    JUMP_AHEAD + 3.0
+                };
+                // A decoder at the end of the file has nothing more to give.
+                wanted < at - JUMP_BACK || (wanted > at + ahead && !stream.finished)
             }
         };
         if restart {
             self.restart(wanted);
         }
-        if let Some(stream) = &self.stream {
+        if let Some(stream) = &mut self.stream {
             loop {
                 let frame = match self.pending.take() {
                     Some(frame) => frame,
                     None => match stream.frames.try_recv() {
-                        Ok(frame) => frame,
-                        Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
+                        Ok(frame) => {
+                            stream.last = Some(frame.time);
+                            frame
+                        }
+                        Err(TryRecvError::Empty) => break,
+                        Err(TryRecvError::Disconnected) => {
+                            stream.finished = true;
+                            break;
+                        }
                     },
                 };
                 if frame.time <= wanted + half {
@@ -179,6 +196,8 @@ impl Player {
             frames,
             _thread: thread,
             from,
+            last: None,
+            finished: false,
         });
     }
 }
