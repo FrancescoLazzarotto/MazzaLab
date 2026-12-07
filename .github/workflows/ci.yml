@@ -99,6 +99,31 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  e2e:
+    # The built UI in a real browser against a real server.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries for audio
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p mazzalab-server --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/mazzalab-web/package-lock.json
+      - name: Build the UI and run the browser test
+        working-directory: apps/mazzalab-web
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npm ci
+          npm run build
+          npm run e2e
+
   sdk:
     runs-on: ubuntu-latest
     steps:

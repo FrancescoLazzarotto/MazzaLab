@@ -1,0 +1,117 @@
+// End-to-end check of the web UI: a real server, the built UI and a real
+// browser. Run `npm run build` first, then `npm run e2e`.
+//
+//   MAZZALAB_SERVER_BIN  the server binary   (default: ../../target/debug/mazzalab-server)
+//   CHROME_PATH          a Chrome or Edge     (default: the usual places)
+//
+// What it does: opens the UI, adds a Script cue and a Light cue from the
+// toolbox, edits them in the inspector the way an operator would, and reads
+// the show back from the server to see that what was typed is what is kept.
+
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../../..");
+const windows = process.platform === "win32";
+const serverBin = process.env.MAZZALAB_SERVER_BIN ?? join(root, "target/debug", windows ? "mazzalab-server.exe" : "mazzalab-server");
+const chrome = [
+  process.env.CHROME_PATH,
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+].find((path) => path && existsSync(path));
+const uiDir = resolve(here, "../dist");
+const port = Number(process.env.MAZZALAB_E2E_PORT ?? 53981);
+
+function fail(message) {
+  console.error(`e2e: ${message}`);
+  process.exitCode = 1;
+}
+
+if (!existsSync(serverBin)) throw new Error(`no server at ${serverBin}: build it, or set MAZZALAB_SERVER_BIN`);
+if (!existsSync(join(uiDir, "index.html"))) throw new Error("the UI is not built: run `npm run build`");
+if (!chrome) throw new Error("no Chrome found: set CHROME_PATH");
+
+const show = join(mkdtempSync(join(tmpdir(), "mazzalab-e2e-")), "Show.mazzalab");
+const server = spawn(
+  serverBin,
+  [show, "--bind", "127.0.0.1", "--osc-port", String(port + 1), "--udp-reply-port", String(port + 2), "--http-port", String(port), "--ui-dir", uiDir, "--no-audio", "--no-announce"],
+  { stdio: "ignore" },
+);
+const base = `http://127.0.0.1:${port}`;
+
+async function ready() {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try {
+      if ((await fetch(`${base}/api/access`)).ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("the server did not come up");
+}
+
+/** Every cue of the show as the server has it. */
+async function cues() {
+  const snapshot = await (await fetch(`${base}/api/snapshot`)).json();
+  const lists = snapshot.workspace?.cue_lists ?? snapshot.cue_lists ?? [];
+  return lists.flatMap((list) => list.cues ?? []);
+}
+
+async function eventually(check, what) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const found = await check();
+    if (found) return found;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  fail(`never saw ${what}`);
+  return null;
+}
+
+let browser;
+try {
+  await ready();
+  browser = await chromium.launch({ executablePath: chrome, headless: true });
+  const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, locale: "en-US" });
+  const problems = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  await page.goto(base);
+  await page.waitForSelector('button[data-type="script"]');
+
+  // A Script cue: type a script, and it is kept.
+  await page.click('button[data-type="script"]');
+  await page.getByRole("tab", { name: "Script", exact: true }).click();
+  const editor = page.locator("textarea.code");
+  await editor.waitFor({ timeout: 5000 }).catch(async (error) => {
+    if (process.env.MAZZALAB_E2E_SHOT) await page.screenshot({ path: process.env.MAZZALAB_E2E_SHOT });
+    throw error;
+  });
+  const source = "if mazzalab.running('1') then\n  mazzalab.stop('1')\nend\nmazzalab.start('2')";
+  await editor.fill(source);
+  await editor.blur();
+  const script = await eventually(async () => (await cues()).find((cue) => cue.type === "script" && cue.source === source), "the script in the show");
+  if (script && script.language !== "lua") fail(`the script's language is ${script.language}`);
+
+  // A Light cue: hold the look.
+  await page.click('button[data-type="light"]');
+  await page.getByRole("tab", { name: "Light", exact: true }).click();
+  await page.getByLabel("Hold the look").click();
+  await eventually(async () => (await cues()).find((cue) => cue.type === "light" && cue.hold === true), "the held light cue in the show");
+
+  if (problems.length > 0) fail(`the page reported errors:\n${problems.join("\n")}`);
+  if (process.exitCode !== 1) console.log("e2e: ok");
+} catch (error) {
+  fail(error.stack ?? String(error));
+} finally {
+  await browser?.close();
+  server.kill();
+}

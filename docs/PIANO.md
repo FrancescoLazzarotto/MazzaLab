@@ -239,7 +239,9 @@ Parità con QLab e poi oltre.
 - [x] Temi chiaro, scuro, "buio di sala" a luminosità minima e alto contrasto.
 - [x] Sistema di traduzioni aperto oltre a IT/EN: un JSON per lingua, inglese
       come riferimento, test sulle chiavi (`docs/translating.md`).
-- [ ] Test end-to-end dell'interfaccia (Playwright) e test visivi.
+- [x] Test end-to-end dell'interfaccia: `npm run e2e` apre la UI compilata
+      in un Chrome vero contro un server vero (cue Script e Luci con "mantieni
+      la scena"), in CI nel job `e2e`. Mancano i test visivi (screenshot).
 
 ## Fase 3 — Trigger, OSC e API (L)
 
