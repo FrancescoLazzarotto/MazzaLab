@@ -86,12 +86,14 @@ impl Show {
         self.log(|| crate::Input::OscTrigger {
             address: address.to_owned(),
         });
-        self.nested(|show| {
+        let started = self.nested(|show| {
             starts
                 .into_iter()
                 .filter(|&cue| show.execute(Command::Start { cue }).is_ok())
                 .count()
-        })
+        });
+        self.run_scripts();
+        started
     }
 
     /// The cues whose OSC trigger matches `address`.
@@ -115,10 +117,12 @@ impl Show {
         self.log(|| crate::Input::Osc {
             request: request.clone(),
         });
-        self.nested(|show| show.answer_osc(request))
+        let outcome = self.nested(|show| show.answer_osc(request));
+        self.run_scripts();
+        outcome
     }
 
-    fn answer_osc(&mut self, request: &Request) -> Option<OscOutcome> {
+    pub(crate) fn answer_osc(&mut self, request: &Request) -> Option<OscOutcome> {
         if let Some(target) = &request.workspace {
             let workspace = self.workspace();
             let matches =

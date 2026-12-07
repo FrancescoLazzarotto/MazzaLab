@@ -1005,6 +1005,36 @@ impl Actor {
         tracing::info!(show = %name, "following the main server");
     }
 
+    /// What Script cues said since the last look goes to the operators.
+    fn script_notices(&mut self) {
+        for message in self.show.take_script_messages() {
+            let name = self
+                .show
+                .workspace()
+                .find_cue(message.cue)
+                .map(|cue| {
+                    let number = cue.number.as_deref().unwrap_or_default();
+                    format!("{number} {}", cue.name).trim().to_owned()
+                })
+                .unwrap_or_default();
+            let (level, shown) = match message.kind {
+                mazzalab_show::ScriptMessageKind::Log => {
+                    tracing::info!(script = %name, "{}", message.text);
+                    continue;
+                }
+                mazzalab_show::ScriptMessageKind::Notice => (NoticeLevel::Info, message.text),
+                mazzalab_show::ScriptMessageKind::Error => (
+                    NoticeLevel::Warning,
+                    format!("Script “{name}” did not run: {}", message.text),
+                ),
+            };
+            let _ = self.updates.send(Update::Notice(Arc::new(Notice {
+                level,
+                message: shown,
+            })));
+        }
+    }
+
     /// Having caught up, the sounds and pictures that were already playing
     /// on the main server start here too, from where they are. What other
     /// cues set off (MIDI, network, lights) is not done again: the main
@@ -1657,6 +1687,7 @@ impl Actor {
         self.advance();
         self.autosave();
         let events = self.show.take_events();
+        self.script_notices();
         // Catching up, past inputs make no sound.
         let events = if self.catching_up { Vec::new() } else { events };
         if !events.is_empty() {

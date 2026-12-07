@@ -1,0 +1,18 @@
+[package]
+name = "mazzalab-script"
+description = "Script cues for MazzaLab: Lua in a sandbox, with a budget of work and memory, that asks the show to do things."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+mazzalab-core.workspace = true
+mazzalab-osc.workspace = true
+mlua = { version = "0.12", features = ["lua54", "vendored"] }
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -9,6 +9,7 @@
 mod osc;
 pub mod preflight;
 mod record;
+mod scripts;
 
 use std::time::Duration;
 
@@ -21,6 +22,7 @@ use thiserror::Error;
 
 pub use osc::{OscOutcome, SessionRequest};
 pub use record::{Entry, Header, Input, RECORD_FORMAT, ReplayError, replay};
+pub use scripts::{ScriptMessage, ScriptMessageKind};
 
 /// Maximum number of undo steps kept in memory.
 const UNDO_LIMIT: usize = 200;
@@ -239,6 +241,9 @@ pub struct Show {
     /// Above zero while an input is being carried out, so what it sets off
     /// is not recorded as an input of its own.
     nesting: u32,
+    /// Script cues: how much of the engine's pending events was looked at,
+    /// and what the scripts said.
+    scripts: scripts::Scripts,
 }
 
 impl Show {
@@ -259,6 +264,7 @@ impl Show {
             recorder: None,
             record_error: None,
             nesting: 0,
+            scripts: scripts::Scripts::default(),
         }
     }
 
@@ -311,6 +317,7 @@ impl Show {
 
     pub fn advance_to(&mut self, now: Duration) {
         self.engine.advance_to(now);
+        self.run_scripts();
     }
 
     pub fn next_deadline(&self) -> Option<Duration> {
@@ -318,20 +325,26 @@ impl Show {
     }
 
     pub fn take_events(&mut self) -> Vec<Event> {
+        self.run_scripts();
+        self.scripts.drained();
         self.engine.take_events()
     }
 
     /// Forwards a media backend's "this open-ended action has ended".
     pub fn action_finished(&mut self, cue: CueId) -> Result<bool, ShowError> {
         self.log(|| record::Input::ActionFinished { cue });
-        Ok(self.engine.action_finished(cue)?)
+        let result = self.engine.action_finished(cue);
+        self.run_scripts();
+        Ok(result?)
     }
 
     pub fn execute(&mut self, command: Command) -> Result<(), ShowError> {
         self.log(|| record::Input::Command {
             command: Box::new(command.clone()),
         });
-        self.nested(|show| show.carry_out(command))
+        let result = self.nested(|show| show.carry_out(command));
+        self.run_scripts();
+        result
     }
 
     fn carry_out(&mut self, command: Command) -> Result<(), ShowError> {

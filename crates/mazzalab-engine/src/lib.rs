@@ -353,6 +353,11 @@ impl Engine {
             .min()
     }
 
+    /// The events produced since the last [`take_events`](Self::take_events).
+    pub fn pending_events(&self) -> &[Event] {
+        &self.events
+    }
+
     /// Returns and clears the events produced since the last call.
     pub fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.events)

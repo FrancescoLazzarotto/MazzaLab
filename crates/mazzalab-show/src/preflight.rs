@@ -122,7 +122,15 @@ pub fn check_with(workspace: &Workspace, exists: &dyn Fn(&Path) -> bool) -> Vec<
             CueKind::Group(group) if group.children.is_empty() => {
                 add(Severity::Warning, "empty_group", String::new());
             }
-            CueKind::Camera(_) | CueKind::MidiFile(_) | CueKind::Script(_) => {
+            CueKind::Script(script) => {
+                if script.source.trim().is_empty() {
+                    add(Severity::Error, "no_script", String::new());
+                } else if let Err(error) = mazzalab_script::check(&script.language, &script.source)
+                {
+                    add(Severity::Error, "bad_script", error.to_string());
+                }
+            }
+            CueKind::Camera(_) | CueKind::MidiFile(_) => {
                 add(Severity::Info, "not_supported", cue.type_name().to_owned());
             }
             _ => {}
@@ -524,7 +532,7 @@ mod tests {
                 children: vec![Cue::new(CueKind::Memo)],
                 ..GroupCue::default()
             })),
-            Cue::new(CueKind::Script(Default::default())),
+            Cue::new(CueKind::Camera(Default::default())),
         ]);
         let keys: Vec<_> = found(&workspace, &[])
             .into_iter()
@@ -537,6 +545,26 @@ mod tests {
                 (Severity::Info, "not_supported")
             ]
         );
+    }
+
+    #[test]
+    fn scripts_that_cannot_run_are_errors() {
+        let script = |language: &str, source: &str| {
+            Cue::new(CueKind::Script(mazzalab_core::ScriptCue {
+                language: language.into(),
+                source: source.into(),
+            }))
+        };
+        let workspace = show(vec![
+            script("lua", ""),
+            script("lua", "x = = 1"),
+            script("python", "x = 1"),
+            script("lua", "mazzalab.go()"),
+        ]);
+        let issues = found(&workspace, &[]);
+        let keys: Vec<_> = issues.iter().map(|(_, key, _)| *key).collect();
+        assert_eq!(keys, vec!["no_script", "bad_script", "bad_script"]);
+        assert!(issues[1].2.starts_with("line 1:"), "{:?}", issues[1]);
     }
 
     #[test]
@@ -610,7 +638,7 @@ mod tests {
     #[test]
     fn errors_come_before_warnings_before_notes() {
         let workspace = show(vec![
-            Cue::new(CueKind::Script(Default::default())),
+            Cue::new(CueKind::Camera(Default::default())),
             Cue::new(CueKind::Group(GroupCue::default())),
             audio(None),
         ]);
