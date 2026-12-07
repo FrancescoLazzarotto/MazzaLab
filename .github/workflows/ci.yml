@@ -37,7 +37,20 @@ jobs:
       - name: Install toolchain from rust-toolchain.toml
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -p mazzalab-audio -p mazzalab-server --features mazzalab-audio/asio --all-targets --locked -- -D warnings
+      - name: Clippy
+        shell: bash
+        # The log of a failed job needs a login to read; its first errors as
+        # an annotation do not.
+        run: |
+          set +e
+          cargo clippy -p mazzalab-audio -p mazzalab-server --features mazzalab-audio/asio --all-targets --locked -- -D warnings 2>&1 | tee clippy.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            summary=$(grep -E '^(error|warning)|^ +-->|panicked|Unable|failed' clippy.log | head -12 | cut -c1-220 | sed ':a;N;$!ba;s/
+/%0A/g')
+            echo "::error title=asio clippy::$summary"
+          fi
+          exit $status
       - run: cargo test -p mazzalab-audio --features asio --locked
 
   lint:
