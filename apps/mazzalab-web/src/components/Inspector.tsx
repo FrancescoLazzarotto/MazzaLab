@@ -44,7 +44,7 @@ type Patch = Record<string, unknown>;
 function tabsFor(cue: Cue): Tab[] {
   if (cue.type === "audio") return ["basics", "time", "levels", "triggers"];
   if (cue.type === "video" || cue.type === "text") return ["basics", "settings", "geometry", "triggers"];
-  const plain = ["start", "stop", "pause", "reset", "devamp", "goto", "arm", "disarm", "memo", "camera", "midi_file", "script"];
+  const plain = ["start", "stop", "pause", "reset", "devamp", "goto", "arm", "disarm", "memo", "camera", "midi_file"];
   return plain.includes(cue.type) ? ["basics", "triggers"] : ["basics", "settings", "triggers"];
 }
 
@@ -409,6 +409,15 @@ function TypeSettings({
   switch (cue.type) {
     case "video":
       return <VideoFields connection={connection} cue={cue} settings={settings} set={set} />;
+    case "script":
+      return (
+        <div className="form-columns">
+          <div className="form-column grow">
+            <TextField label={t("inspector.script")} value={cue.source} multiline code onCommit={(source) => set({ source, language: "lua" })} />
+            <p className="hint">{t("inspector.scriptHint")}</p>
+          </div>
+        </div>
+      );
     case "mic":
       return <MicFields connection={connection} cue={cue} outputs={outputs} set={set} />;
     case "wait":

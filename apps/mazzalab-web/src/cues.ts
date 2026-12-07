@@ -122,6 +122,7 @@ export const WORKING_TYPES: ReadonlySet<CueType> = new Set<CueType>([
   "disarm",
   "wait",
   "memo",
+  "script",
 ]);
 
 const TYPE_LABELS: Record<CueType, string> = {
@@ -236,7 +237,7 @@ export function isAudioFile(name: string): boolean {
 }
 
 /** What stops a cue from doing anything when it runs, if something does. */
-export type Problem = "no_file" | "no_target" | "missing_target" | "no_message" | "no_commands" | "bad_timecode" | "not_supported";
+export type Problem = "no_file" | "no_target" | "missing_target" | "no_message" | "no_commands" | "no_script" | "bad_timecode" | "not_supported";
 
 export function problemOf(cue: Cue, exists: (id: Id) => boolean): Problem | null {
   if (needsTarget(cue.type)) {
@@ -246,6 +247,7 @@ export function problemOf(cue: Cue, exists: (id: Id) => boolean): Problem | null
   if ((cue.type === "audio" || cue.type === "video") && !cue.file) return "no_file";
   if (cue.type === "network" && cue.message.trim() === "") return "no_message";
   if (cue.type === "light" && (cue.commands ?? []).length === 0) return "no_commands";
+  if (cue.type === "script" && cue.source.trim() === "") return "no_script";
   if (cue.type === "timecode" && normalizeTimecode(cue.start) === null) return "bad_timecode";
   if (!WORKING_TYPES.has(cue.type)) return "not_supported";
   return null;

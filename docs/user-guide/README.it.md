@@ -158,8 +158,22 @@ ignorate e il tipo di default è Memo.
 | **Wait** | non fa nulla per la sua durata (utile con l'auto-follow) |
 | **Memo** | una nota nella lista; non fa nulla |
 
-Un cue **Mic** porta un ingresso dal vivo sulle uscite dello show finché va: scegli l'ingresso e i canali (`1, 2` o `1-4`), un livello, un fade in e, se vuoi, l'instradamento, come per un cue audio. I cue Camera, MIDI File e Script si possono aggiungere ma per ora non
+Un cue **Mic** porta un ingresso dal vivo sulle uscite dello show finché va: scegli l'ingresso e i canali (`1, 2` o `1-4`), un livello, un fade in e, se vuoi, l'instradamento, come per un cue audio. I cue Camera e MIDI File si possono aggiungere ma per ora non
 fanno nulla.
+
+Un cue **Script** esegue uno script [Lua](https://www.lua.org/manual/5.4/) breve quando parte. Lo script chiede allo show di fare delle cose e lo show le fa quando lo script è finito, nell'ordine:
+
+```lua
+-- finita l'intro, entra la scena
+if mazzalab.running("1") then
+  mazzalab.stop("1")
+end
+mazzalab.start("2")
+mazzalab.osc("/cue/3/preWait", 2)      -- qualunque messaggio OSC che lo show capisce
+mazzalab.notify("la scena 2 è su")     -- mostrato agli operatori
+```
+
+Un cue si indica col numero, l'id o il nome. Le funzioni sono `go()`, `start(cue)`, `stop(cue)`, `pause(cue)`, `resume(cue)`, `load(cue, secondi)`, `stop_all()`, `pause_all()`, `resume_all()`, `panic()` e `osc(indirizzo, …)`; per chiedere `exists(cue)`, `running(cue)`, `armed(cue)`, `name(cue)`, `number(cue)` e `now()`; per dire qualcosa `log(…)` (anche `print`) e `notify(testo)`. Uno script non raggiunge file, rete, orologio o numeri casuali e non può caricare altro codice, così un backup e un replay lo eseguono allo stesso risultato. Uno script che lavora troppo (circa cinque milioni di istruzioni) o usa troppa memoria viene fermato, e uno script che fallisce non fa niente di ciò che chiedeva: gli operatori ricevono un avviso che nomina la riga. Il controllo preliminare segnala uno script vuoto, un linguaggio sbagliato e un errore di sintassi.
 
 I **Group** fanno partire i figli in uno di cinque modi: *Timeline (avvia
 tutti)* avvia tutti i figli insieme, ognuno ritardato dal proprio pre-wait;

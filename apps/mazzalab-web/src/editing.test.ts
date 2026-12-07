@@ -233,3 +233,11 @@ describe("audio routing and display", () => {
     expect(playbackPosition({ id: "a", type: "audio" as const }, 4, 10)).toBe(4);
   });
 });
+
+describe("script cues", () => {
+  it("have a problem until they hold a script", () => {
+    const exists = () => true;
+    expect(problemOf({ id: "a", type: "script", language: "lua", source: "  " }, exists)).toBe("no_script");
+    expect(problemOf({ id: "a", type: "script", language: "lua", source: "mazzalab.go()" }, exists)).toBeNull();
+  });
+});

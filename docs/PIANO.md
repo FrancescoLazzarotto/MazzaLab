@@ -376,8 +376,12 @@ Parità con QLab e poi oltre.
 
 ## Fase 8 — Script e plugin (L)
 
-- [ ] Script cue in un linguaggio integrato e isolato (Lua con `mlua`
-      oppure WASM con `wasmtime`), con limiti di tempo e permessi.
+- [x] Script cue in Lua (`mlua`, Lua 5.4) isolato: niente file, rete, orologio
+      né numeri casuali; i limiti sono di istruzioni e di memoria, non di
+      tempo, così backup e replay arrivano allo stesso stato. Lo script
+      chiede azioni (GO, start, stop, OSC…) che lo show esegue alla fine;
+      se fallisce non ne esegue nessuna. Manca un modo di leggere più stato
+      (livelli, tempi) e di aspettare dentro lo script.
 - [ ] API per i plugin: nuovi tipi di cue, nuovi backend di uscita, nuovi
       dispositivi, pannelli dell'interfaccia.
 - [ ] Versionamento dell'API dei plugin e firma dei pacchetti.

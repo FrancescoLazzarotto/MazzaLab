@@ -383,6 +383,8 @@ export type PreflightKey =
   | "no_message"
   | "no_commands"
   | "bad_light_command"
+  | "no_script"
+  | "bad_script"
   | "unknown_stage"
   | "empty_group"
   | "not_supported"

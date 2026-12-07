@@ -340,6 +340,19 @@ textarea {
   border-radius: var(--radius);
 }
 
+/* A source code editor: tall, monospaced, not wrapped. */
+textarea.code {
+  height: auto;
+  min-height: 12rem;
+  padding: 6px 7px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+  resize: vertical;
+}
+
 input:hover,
 select:hover,
 textarea:hover {

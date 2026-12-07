@@ -22,6 +22,7 @@ export function TextField({
   value,
   onCommit,
   multiline = false,
+  code = false,
   placeholder,
   list,
 }: {
@@ -29,6 +30,8 @@ export function TextField({
   value: string;
   onCommit: (value: string) => void;
   multiline?: boolean;
+  /** A tall, monospaced editor, for source code. */
+  code?: boolean;
   placeholder?: string;
   /** The id of a datalist to suggest from. */
   list?: string;
@@ -48,7 +51,9 @@ export function TextField({
       {multiline ? (
         <textarea
           {...common}
-          rows={3}
+          rows={code ? 14 : 3}
+          className={code ? "code" : undefined}
+          spellCheck={code ? false : undefined}
           onKeyDown={(event) => {
             if (event.key === "Escape") revert();
           }}

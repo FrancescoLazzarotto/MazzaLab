@@ -940,7 +940,7 @@ components:
         severity: { enum: [error, warning, info] }
         cue: { $ref: "#/components/schemas/Id" }
         key:
-          enum: [missing_media, no_file, no_target, missing_target, targets_itself, wrong_target, unknown_patch, no_patches, no_message, no_commands, bad_light_command, unknown_stage, empty_group, not_supported, duplicate_number, hotkey_collision, midi_collision, osc_collision]
+          enum: [missing_media, no_file, no_target, missing_target, targets_itself, wrong_target, unknown_patch, no_patches, no_message, no_commands, bad_light_command, no_script, bad_script, unknown_stage, empty_group, not_supported, duplicate_number, hotkey_collision, midi_collision, osc_collision]
         detail: { type: string }
     CueFile:
       type: object
