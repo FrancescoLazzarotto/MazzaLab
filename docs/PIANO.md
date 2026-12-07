@@ -357,7 +357,8 @@ Parità con QLab e poi oltre.
       deterministico e subentra dopo un secondo di silenzio. Confronto
       continuo dello stato tramite hash (ogni 250 ms). Il backup scarica da solo i
       media dal server principale (`--follow-media` sceglie la cartella) e li
-      riguarda dopo ogni modifica; manca il menu nell'app desktop e i suoni
+      riguarda dopo ogni modifica; il menu Server dell'app desktop
+      (e la pagina `/backup`) avvia e ferma il seguire; i suoni
       già in corso quando il backup entra non si sentono fino ai cue
       successivi.
 - [ ] Sincronizzazione dei media tra macchine principale e render node (tra

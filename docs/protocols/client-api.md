@@ -328,8 +328,19 @@ Limits:
 - cues already running when the backup joins are not heard there until the
   next ones start;
 - the backup records nothing until it takes over;
-- the media is not copied: both machines need the same files at the same
-  paths (the show's `media` folder, and any absolute paths).
+- media is fetched only for paths inside the show's folder (`media/…`);
+  absolute paths must already exist on the backup.
+
+The backup fetches each media file the show names from the main server's
+`GET /api/cue-media?cue=ID` into a folder of its own (`--follow-media`, by
+default `media-from-main` next to its show file), skips files of the same
+length, and looks again 3 s after the main server edits the show.
+
+A running server also becomes a backup, or stops being one, through
+`/api/backup` (only from the machine itself): `GET` answers
+`{"url": …, "following": …}`, `POST {"url": "http://main:53080"}` starts
+following, `DELETE` takes over. The page `/backup` is a form for it, which the
+desktop app's Server menu opens.
 
 ## Safety copies
 

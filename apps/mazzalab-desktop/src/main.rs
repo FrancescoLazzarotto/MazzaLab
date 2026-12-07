@@ -5,7 +5,8 @@
 //! operator UI in a native window pointed at that server. The File menu
 //! creates, opens and saves shows; another show opens inside the running
 //! server, so tablets stay connected and the ports stay the same. The Video
-//! menu puts the show's stages full screen on the displays they name.
+//! menu puts the show's stages full screen on the displays they name. The
+//! Server menu makes the machine the hot backup of another, or takes over.
 //!
 //! Usage: `mazzalab-desktop [show.mazzalab]`. Without a path the show is
 //! `Documents/MazzaLab/Untitled.mazzalab`.
@@ -44,6 +45,10 @@ const MENU_OPEN: &str = "open";
 const MENU_SAVE: &str = "save";
 const MENU_SAVE_AS: &str = "save_as";
 const MENU_QUIT: &str = "quit";
+const MENU_BACKUP: &str = "backup";
+const MENU_TAKE_OVER: &str = "take_over";
+
+const BACKUP_WINDOW: &str = "backup";
 
 /// App-wide state.
 struct Desktop {
@@ -130,6 +135,8 @@ fn main() {
                 MENU_SAVE => spawn(save_show(app)),
                 MENU_SAVE_AS => spawn(save_show_as(app)),
                 MENU_SCREENS => app.state::<Arc<DesktopScreens>>().toggle(),
+                MENU_BACKUP => backup_window(&app),
+                MENU_TAKE_OVER => spawn(take_over(app)),
                 MENU_QUIT => {
                     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                         let _ = window.close();
@@ -221,6 +228,27 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
         )
         .build()?;
 
+    let server = SubmenuBuilder::new(app, lang.t("Server", "Server"))
+        .item(&item(
+            MENU_BACKUP,
+            lang.t(
+                "Follow Another Server as Backup…",
+                "Segui un altro server come backup…",
+            ),
+            "CmdOrCtrl+Shift+B",
+        )?)
+        .item(
+            &MenuItemBuilder::with_id(
+                MENU_TAKE_OVER,
+                lang.t(
+                    "Take Over from the Main Server",
+                    "Subentra al server principale",
+                ),
+            )
+            .build(app)?,
+        )
+        .build()?;
+
     let file = SubmenuBuilder::new(app, lang.t("File", "File"))
         .item(&item(
             MENU_NEW,
@@ -260,13 +288,60 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
             .item(&PredefinedMenuItem::select_all(app, None)?)
             .build()?;
         MenuBuilder::new(app)
-            .items(&[&application, &file.build()?, &edit, &video])
+            .items(&[&application, &file.build()?, &edit, &video, &server])
             .build()
     }
     #[cfg(not(target_os = "macos"))]
     {
         let file = file.separator().item(&quit).build()?;
-        MenuBuilder::new(app).items(&[&file, &video]).build()
+        MenuBuilder::new(app)
+            .items(&[&file, &video, &server])
+            .build()
+    }
+}
+
+/// Server > Follow Another Server as Backup: the server's own page for it,
+/// in a small window.
+fn backup_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(BACKUP_WINDOW) {
+        let _ = window.set_focus();
+        return;
+    }
+    let Some(url) = backup_url(app) else {
+        return;
+    };
+    let builder = WebviewWindowBuilder::new(app, BACKUP_WINDOW, WebviewUrl::External(url))
+        .title("MazzaLab · Backup")
+        .inner_size(520.0, 470.0)
+        .min_inner_size(420.0, 400.0);
+    // Every webview of the app must be started with the same arguments.
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(screens::BROWSER_ARGS);
+    if let Err(error) = builder.build() {
+        tracing::warn!(%error, "backup window not opened");
+    }
+}
+
+fn backup_url(app: &AppHandle) -> Option<tauri::Url> {
+    let desktop = app.state::<Desktop>();
+    let session = desktop.session.try_lock().ok()?;
+    let url = format!("{}backup", session.as_ref()?.url());
+    url.parse().ok()
+}
+
+/// Server > Take Over: stops following and runs the show here.
+async fn take_over(app: AppHandle) {
+    let desktop = app.state::<Desktop>();
+    let handle = {
+        let Ok(session) = desktop.session.try_lock() else {
+            return;
+        };
+        session
+            .as_ref()
+            .map(|session| session.server.handle.clone())
+    };
+    if let Some(handle) = handle {
+        handle.stop_following().await;
     }
 }
 

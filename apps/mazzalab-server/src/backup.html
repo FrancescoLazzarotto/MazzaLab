@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MazzaLab · Backup</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f4f4f2; --fg: #1b1b1a; --muted: #6b6b66; --line: #d8d8d3; --card: #fff; --accent: #2b59c3; --warn: #a15c00; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #ececea; --muted: #9a9a94; --line: #343432; --card: #1f1f1e; --accent: #7aa2f7; --warn: #e0a24a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { width: min(30rem, calc(100vw - 2rem)); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.75rem; }
+  h1 { margin: 0 0 .25rem; font-size: 1.15rem; font-weight: 600; }
+  p { margin: .25rem 0 1rem; color: var(--muted); }
+  label { display: block; margin: 1rem 0 .35rem; font-weight: 500; }
+  input { width: 100%; padding: .55rem .65rem; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: .6rem; margin-top: 1.25rem; }
+  button { font: inherit; padding: .5rem .95rem; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .warn { color: var(--warn); font-size: .9rem; }
+  #state { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); min-height: 1.5rem; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-en="Hot backup" data-it="Backup caldo">Hot backup</h1>
+  <p data-en="This machine follows another server input by input and takes over within a second if it goes silent."
+     data-it="Questa macchina segue un altro server input per input e subentra entro un secondo se tace.">This machine follows another server input by input and takes over within a second if it goes silent.</p>
+  <form id="form">
+    <label for="url" data-en="Main server address" data-it="Indirizzo del server principale">Main server address</label>
+    <input id="url" name="url" placeholder="http://10.0.0.2:53080" autocomplete="off" spellcheck="false" required>
+    <p class="warn" data-en="The show open here is replaced by the main server's." data-it="Lo show aperto qui viene sostituito da quello del server principale.">The show open here is replaced by the main server's.</p>
+    <div class="row">
+      <button class="primary" id="follow" data-en="Follow" data-it="Segui">Follow</button>
+      <button type="button" id="takeover" data-en="Take over now" data-it="Subentra ora">Take over now</button>
+    </div>
+  </form>
+  <div id="state" role="status" aria-live="polite"></div>
+</main>
+<script>
+  const it = (navigator.language || "").toLowerCase().startsWith("it");
+  const t = (en, itText) => (it ? itText : en);
+  document.documentElement.lang = it ? "it" : "en";
+  for (const node of document.querySelectorAll("[data-en]")) node.textContent = it ? node.dataset.it : node.dataset.en;
+  const state = document.getElementById("state");
+  const url = document.getElementById("url");
+  const say = (text) => { state.textContent = text; };
+
+  async function call(method, body) {
+    const response = await fetch("/api/backup", {
+      method,
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || data.message || response.statusText);
+    return data;
+  }
+  function show(data) {
+    if (data.url && data.following) say(t("Following ", "Segue ") + data.url);
+    else if (data.url) say(t("Looking for ", "In cerca di ") + data.url + "…");
+    else say(t("Not following any server.", "Non segue nessun server."));
+    document.getElementById("takeover").disabled = !data.url;
+    if (data.url && !url.value) url.value = data.url;
+  }
+  document.getElementById("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try { show(await call("POST", { url: url.value })); } catch (error) { say(error.message); }
+  });
+  document.getElementById("takeover").addEventListener("click", async () => {
+    try { show(await call("DELETE")); } catch (error) { say(error.message); }
+  });
+  async function refresh() { try { show(await (await fetch("/api/backup")).json()); } catch { /* server gone */ } }
+  refresh();
+  setInterval(refresh, 1500);
+</script>
+</body>
+</html>

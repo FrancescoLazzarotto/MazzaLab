@@ -132,3 +132,47 @@ async fn a_backup_follows_input_by_input_and_takes_over() {
     assert_eq!(running(&backup).await, ["1", "3"]);
     backup.shutdown();
 }
+
+#[tokio::test]
+async fn a_server_can_start_and_stop_following_while_it_runs() {
+    let main = mazzalab_server::start(config(None), show(), |_| Vec::new())
+        .await
+        .unwrap();
+    let backup =
+        mazzalab_server::start(config(None), Workspace::new("Backup's own"), |_| Vec::new())
+            .await
+            .unwrap();
+    assert!(backup.handle.following_url().is_none());
+
+    let media = std::env::temp_dir().join(format!("mazzalab-follow-live-{}", std::process::id()));
+    backup
+        .handle
+        .start_following(format!("http://{}", main.http), media.clone());
+    until("the backup never loaded the main show", async || {
+        backup.handle.snapshot().await.unwrap().workspace.name == "Main show"
+    })
+    .await;
+    assert!(backup.handle.is_following());
+    assert!(backup.handle.following_url().is_some());
+
+    // Taken over by hand while the main server is still there.
+    backup.handle.stop_following().await;
+    assert!(!backup.handle.is_following());
+    assert!(backup.handle.following_url().is_none());
+    assert!(backup.handle.access(None, true).control);
+    // And it stays so: the main server's next lines are not applied.
+    main.handle
+        .execute(Command::RenameWorkspace {
+            name: "Renamed after".into(),
+        })
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    assert_eq!(
+        backup.handle.snapshot().await.unwrap().workspace.name,
+        "Main show"
+    );
+    backup.shutdown();
+    main.stop().await;
+    let _ = std::fs::remove_dir_all(media);
+}

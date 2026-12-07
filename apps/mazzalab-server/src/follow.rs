@@ -178,11 +178,80 @@ fn parse(line: &str) -> Option<Line> {
         .map(|header| Line::Header(Box::new(header)))
 }
 
+/// Where a backup keeps the main server's media when it was not told: next
+/// to its own show file, or else in the system's temporary folder.
+pub fn default_media(show_folder: Option<&std::path::Path>) -> PathBuf {
+    match show_folder.filter(|folder| !folder.as_os_str().is_empty()) {
+        // Already following: the media folder is the show's folder.
+        Some(folder)
+            if folder.ends_with("media-from-main") || folder.ends_with("mazzalab-backup") =>
+        {
+            folder.to_path_buf()
+        }
+        Some(folder) => folder.join("media-from-main"),
+        None => std::env::temp_dir().join("mazzalab-backup"),
+    }
+}
+
+/// The task that follows a main server, so that following can start and stop
+/// while the server runs.
+#[derive(Debug, Default)]
+pub struct Follower {
+    task: Mutex<Option<(String, tokio::task::JoinHandle<()>)>>,
+}
+
+impl Follower {
+    fn slot(&self) -> std::sync::MutexGuard<'_, Option<(String, tokio::task::JoinHandle<()>)>> {
+        self.task.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Stops following, if it was.
+    pub fn abort(&self) {
+        if let Some((_, task)) = self.slot().take() {
+            task.abort();
+        }
+    }
+
+    fn start(&self, url: String, task: tokio::task::JoinHandle<()>) {
+        if let Some((_, old)) = self.slot().replace((url, task)) {
+            old.abort();
+        }
+    }
+
+    fn url(&self) -> Option<String> {
+        let slot = self.slot();
+        let (url, task) = slot.as_ref()?;
+        (!task.is_finished()).then(|| url.clone())
+    }
+}
+
+impl ShowHandle {
+    /// Becomes the hot backup of the server at `url`: this show is replaced
+    /// by the main server's, and this machine takes over if it goes silent.
+    /// Media files are fetched into `media`. Must run inside the server's
+    /// runtime.
+    pub fn start_following(&self, url: String, media: PathBuf) {
+        let task = tokio::spawn(follow(url.clone(), self.clone(), media));
+        self.follower.start(url, task);
+    }
+
+    /// Stops following and runs the show here, from where it is.
+    pub async fn stop_following(&self) {
+        self.follower.abort();
+        self.take_over().await;
+    }
+
+    /// The server being followed, while it is.
+    pub fn following_url(&self) -> Option<String> {
+        self.follower.url()
+    }
+}
+
 /// Follows the server at `url` (its HTTP address, e.g.
 /// `http://10.0.0.2:53080`, with `?passcode=` if it asks for one) until it
 /// goes silent, then takes over. Until it has been reached once, it keeps
 /// trying.
-pub async fn follow(url: String, handle: ShowHandle, media: PathBuf) {
+async fn follow(url: String, handle: ShowHandle, media: PathBuf) {
     let address = follow_address(&url);
     let mut reached = false;
     let syncing = Arc::new(AtomicBool::new(false));

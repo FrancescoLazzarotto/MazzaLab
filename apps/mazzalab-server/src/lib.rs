@@ -127,6 +127,7 @@ pub struct RunningServer {
 
 impl RunningServer {
     pub fn shutdown(self) {
+        self.handle.follower.abort();
         for task in self.tasks {
             task.abort();
         }
@@ -135,6 +136,7 @@ impl RunningServer {
     /// Like [`shutdown`](Self::shutdown), but waits until every task has
     /// ended, so the ports are free again when it returns.
     pub async fn stop(self) {
+        self.handle.follower.abort();
         for task in &self.tasks {
             task.abort();
         }
@@ -244,16 +246,9 @@ pub async fn start(
     }
     if let Some(main) = config.follow {
         let media = config.follow_media.unwrap_or_else(|| {
-            config
-                .show_path
-                .as_deref()
-                .and_then(Path::parent)
-                .map_or_else(
-                    || std::env::temp_dir().join("mazzalab-backup"),
-                    |folder| folder.join("media-from-main"),
-                )
+            follow::default_media(config.show_path.as_deref().and_then(Path::parent))
         });
-        tasks.push(tokio::spawn(follow::follow(main, handle.clone(), media)));
+        handle.start_following(main, media);
     }
     Ok(RunningServer {
         handle,

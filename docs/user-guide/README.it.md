@@ -415,8 +415,11 @@ può modificare).
 ### Backup caldo
 
 Una seconda macchina può condurre lo show insieme alla prima e subentrare se la
-prima tace. Servono lo stesso show e gli stessi media (copia sul backup la
-cartella dello show, `media` compresa: i media non vengono copiati da soli).
+prima tace. Il backup parte dallo show della macchina principale e scarica da
+solo i suoi media, in rete, in una cartella propria (accanto al suo file come
+`media-from-main`, oppure `--follow-media <cartella>`). Si scaricano solo i
+percorsi dentro la cartella dello show: se qualche media sta altrove, esegui
+prima Consolida sulla macchina principale.
 
 1. Sulla macchina principale non cambia niente: va come sempre.
 2. Sul backup avvia il server headless su una copia dello show con `--follow` e
@@ -428,6 +431,10 @@ cartella dello show, `media` compresa: i media non vengono copiati da soli).
 
    (aggiungi `?passcode=1234` all'indirizzo se la macchina principale chiede un
    codice).
+   Nell'app desktop usa **Server > Segui un altro server come backup…**,
+   scrivi l'indirizzo della macchina principale e premi Segui. **Server >
+   Subentra al server principale** fa condurre lo show a questa macchina senza
+   aspettare.
 3. Apri l'indirizzo del backup in un browser. Una riga sotto la barra in alto dice
    che è un backup che segue il server principale, e lo schermo è in sola
    lettura. Rispecchia quello che fa la macchina principale, input per input.
@@ -437,8 +444,8 @@ cartella dello show, `media` compresa: i media non vengono copiati da soli).
 
 Conosci i limiti: i suoni già in riproduzione quando il backup è entrato non si
 sentono lì fino ai cue successivi; il backup non registra il registro degli
-input finché non subentra; e per ora non c'è un menu nell'app desktop, solo il
-server headless. Provalo prima della replica.
+input finché non subentra; e un media aggiunto sulla macchina principale arriva
+sul backup qualche secondo dopo la modifica. Provalo prima della replica.
 
 ## 15. Scorciatoie da tastiera
 

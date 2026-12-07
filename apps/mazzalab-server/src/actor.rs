@@ -341,6 +341,8 @@ pub struct ShowHandle {
     identity: Arc<RwLock<Identity>>,
     clients: Arc<std::sync::atomic::AtomicUsize>,
     tap: Arc<RecordTap>,
+    /// The main server this one follows, if it was told to.
+    pub(crate) follower: Arc<crate::follow::Follower>,
 }
 
 /// Counts a connected client for as long as it is held.
@@ -754,6 +756,7 @@ pub fn spawn(
         identity: Arc::clone(&identity),
         clients: Arc::default(),
         tap: Arc::clone(&tap),
+        follower: Arc::default(),
     };
     let show_revision = show.revision();
     let actor = Actor {

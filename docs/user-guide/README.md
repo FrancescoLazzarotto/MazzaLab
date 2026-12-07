@@ -396,8 +396,11 @@ Media can be added from a tablet in the Media panel (if its passcode may edit).
 ### Hot backup
 
 A second machine can run the show alongside the first and take over if the
-first goes quiet. Both need the same show and the same media (copy the show
-folder, `media` included, to the backup; media is not copied for you).
+first goes quiet. The backup starts from the main machine's show and fetches its
+media files by itself, over the network, into a folder of its own (next to its
+show file as `media-from-main`, or `--follow-media <folder>`). Only paths inside
+the show's folder are fetched: run Consolidate on the main machine first if
+some media lives elsewhere.
 
 1. On the main machine nothing changes: it runs as usual.
 2. On the backup, start the headless server on a copy of the show with
@@ -409,6 +412,9 @@ folder, `media` included, to the backup; media is not copied for you).
 
    (add `?passcode=1234` to the address if the main machine asks for a
    passcode).
+   In the desktop app, use **Server > Follow Another Server as Backup…**,
+   type the main machine's address and press Follow. **Server > Take Over from
+   the Main Server** makes the machine run the show without waiting.
 3. Open the backup's address in a browser. A line under the top bar says it is
    a backup that follows the main server, and the screen is read-only. It
    mirrors what the main machine does, input by input.
@@ -418,8 +424,8 @@ folder, `media` included, to the backup; media is not copied for you).
 
 Know the limits: sounds already playing when the backup joined are not heard
 there until the next cues; the backup records no input log until it takes over;
-and there is no menu for it in the desktop app yet, only the headless server.
-Try it before the show.
+and a media file added on the main machine reaches the backup a few seconds
+after the edit. Try it before the show.
 
 ## 15. Keyboard shortcuts
 

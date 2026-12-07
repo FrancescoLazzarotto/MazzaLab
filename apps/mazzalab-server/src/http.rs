@@ -90,6 +90,11 @@ pub fn router_with_screens(
                 .layer(DefaultBodyLimit::disable()),
         )
         .route("/api/follow", get(follow_main))
+        .route(
+            "/api/backup",
+            get(backup_status).post(backup_start).delete(backup_stop),
+        )
+        .route("/backup", get(backup_page))
         .route("/ws", get(websocket))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -152,6 +157,9 @@ fn route_need(method: &Method, path: &str) -> Need {
     match (method, path) {
         (_, "/api/access") => Need::Nothing,
         (&Method::GET, _) => Need::View,
+        // Only the machine itself may make it a backup or take over: a
+        // backup is read-only until it does, so it cannot ask for more.
+        (_, "/api/backup") => Need::View,
         // Each command is checked on its own.
         (_, "/api/command") => Need::View,
         (_, "/api/midi/in" | "/api/timecode/in" | "/api/screens") => Need::Control,
@@ -1235,4 +1243,83 @@ mod tests {
         assert_eq!(numbered("a.b.wav", 3), "a.b (3).wav");
         assert_eq!(numbered("noext", 2), "noext (2)");
     }
+}
+
+/// The page that makes this machine the backup of another, and takes it
+/// over again.
+async fn backup_page() -> impl IntoResponse {
+    (
+        [("content-type", "text/html; charset=utf-8")],
+        include_str!("backup.html"),
+    )
+}
+
+fn backup_state(handle: &ShowHandle) -> Value {
+    json!({
+        "url": handle.following_url(),
+        "following": handle.is_following(),
+    })
+}
+
+/// Whether this machine follows another, and which.
+async fn backup_status(State(state): State<AppState>) -> Response {
+    Json(backup_state(&state.handle)).into_response()
+}
+
+#[derive(Deserialize)]
+struct BackupBody {
+    /// The main server's address, e.g. `http://10.0.0.2:53080`, with
+    /// `?passcode=` if it asks for one.
+    url: String,
+}
+
+/// Only a client on this machine may change what it follows.
+fn local_only(request: &axum::http::Extensions) -> Result<(), Box<Response>> {
+    match request.get::<Passcode>() {
+        Some(Passcode(_, true)) => Ok(()),
+        _ => Err(Box::new(
+            failure(
+                StatusCode::FORBIDDEN,
+                "only this machine can change what it follows",
+            )
+            .into_response(),
+        )),
+    }
+}
+
+/// Makes this machine the hot backup of another server: its show is
+/// replaced by the main server's.
+async fn backup_start(State(state): State<AppState>, request: axum::extract::Request) -> Response {
+    let (parts, body) = request.into_parts();
+    if let Err(denied) = local_only(&parts.extensions) {
+        return *denied;
+    }
+    let Ok(bytes) = axum::body::to_bytes(body, 64 * 1024).await else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Ok(body) = serde_json::from_slice::<BackupBody>(&bytes) else {
+        return failure(StatusCode::BAD_REQUEST, "expected {\"url\": …}").into_response();
+    };
+    let url = body.url.trim().to_owned();
+    if url.is_empty() || url.starts_with("https://") {
+        return failure(
+            StatusCode::BAD_REQUEST,
+            "give the main server's address, like http://10.0.0.2:53080",
+        )
+        .into_response();
+    }
+    let folder = state.handle.base_dir();
+    state
+        .handle
+        .start_following(url, crate::follow::default_media(folder.as_deref()));
+    Json(backup_state(&state.handle)).into_response()
+}
+
+/// Stops following and takes over: the show runs here from where it is.
+async fn backup_stop(State(state): State<AppState>, request: axum::extract::Request) -> Response {
+    if let Err(denied) = local_only(request.extensions()) {
+        return *denied;
+    }
+    state.handle.stop_following().await;
+    Json(backup_state(&state.handle)).into_response()
 }
