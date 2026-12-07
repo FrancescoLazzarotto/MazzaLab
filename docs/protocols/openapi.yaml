@@ -503,6 +503,19 @@ paths:
         `{"tick": <ns>, "hash": <u64>}` every 250 ms. Needs `view`.
       responses:
         "101": { description: Switching protocols. }
+  /backup:
+    get:
+      tags: [control]
+      summary: A page to make this machine a hot backup, or to take over.
+      description: |
+        HTML, open to every client; what it does goes through `/api/backup`, which
+        only the machine itself may use.
+      responses:
+        "200":
+          description: The page.
+          content:
+            text/html:
+              schema: { type: string }
   /api/backup:
     get:
       tags: [control]
