@@ -396,3 +396,52 @@ async fn midi_cues_report_missing_patches_and_ports() {
     assert!(ports["outputs"].is_array() && ports["inputs"].is_array());
     server.stop().await;
 }
+
+#[tokio::test]
+async fn a_media_file_that_changes_on_disk_is_pointed_out_and_read_again() {
+    let dir = show_dir("changed");
+    let show = dir.join("show.mazzalab");
+    std::fs::create_dir_all(dir.join("media")).unwrap();
+    std::fs::write(dir.join("media/long.wav"), square_wav(8000, 4000)).unwrap();
+    let cue = CueId::from_u128(1);
+    let mut workspace = empty_workspace();
+    workspace.cue_lists[0].cues = vec![
+        serde_json::from_value(json!({
+            "id": cue, "type": "audio", "file": "media/long.wav", "number": "7",
+        }))
+        .unwrap(),
+    ];
+    let server = server(Some(&show), workspace, false).await;
+    let mut updates = server.handle.subscribe();
+
+    // The file is looked at every couple of seconds; wait until it has been.
+    tokio::time::sleep(Duration::from_millis(3500)).await;
+    std::fs::write(dir.join("media/long.wav"), square_wav(8000, 800)).unwrap();
+
+    let notice = timeout(Duration::from_secs(10), async {
+        loop {
+            if let Update::Notice(notice) = updates.recv().await.unwrap()
+                && notice.message.contains("changed on disk")
+            {
+                break notice;
+            }
+        }
+    })
+    .await
+    .expect("no notice about the changed file");
+    assert_eq!(notice.level, NoticeLevel::Warning);
+    assert!(notice.message.contains("cue 7"), "{}", notice.message);
+
+    // Its length is the new file's.
+    let mut length = None;
+    for _ in 0..50 {
+        let snapshot = serde_json::to_value(server.handle.snapshot().await.unwrap()).unwrap();
+        length = snapshot["workspace"]["cue_lists"][0]["cues"][0]["media_duration"].as_f64();
+        if length == Some(0.1) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(length, Some(0.1));
+    server.stop().await;
+}

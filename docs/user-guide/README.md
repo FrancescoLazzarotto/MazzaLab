@@ -89,6 +89,11 @@ The Media panel lists what is in the folder, with its size and how many cues
 play each file. **Unused** in the filter shows files no cue plays. Drag a file
 from the panel onto the cue list to make an Audio or Video cue.
 
+If a sound or video file is replaced on disk while the show is open, the
+operators are told which cue's file changed. An audio cue reads its length again
+and forgets its measured loudness; a cue that is playing keeps what it already
+loaded, so restart it to hear the new file.
+
 A show that has not been saved yet has no folder, so media cannot be added to
 it. Save it first.
 

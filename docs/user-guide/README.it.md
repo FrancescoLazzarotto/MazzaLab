@@ -89,6 +89,11 @@ quanti cue usano ogni file. **Non usati** nel filtro mostra i file che nessun
 cue riproduce. Trascina un file dal pannello sulla cue list per creare un cue
 Audio o Video.
 
+Se un file audio o video viene sostituito sul disco mentre lo show è aperto, gli
+operatori ricevono un avviso col cue il cui file è cambiato. Un cue Audio rilegge
+la sua durata e dimentica la loudness misurata; un cue in riproduzione tiene ciò
+che aveva già caricato, quindi riavvialo per sentire il file nuovo.
+
 Uno show non ancora salvato non ha una cartella, quindi non si possono
 aggiungere media: salvalo prima.
 

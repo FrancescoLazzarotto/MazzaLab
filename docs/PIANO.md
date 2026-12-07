@@ -105,22 +105,27 @@ Lavori che servono a tutte le fasi successive. Conviene farli prima.
       dispositivo, o se si ferma o si riapre, va avanti l'orologio
       monotono; un backup che segue usa i tick del server principale.
       Manca la misura su una scheda vera, su molte ore.
-- [ ] **Cambio di show senza riavviare il server.** Oggi Apri e Salva con
-      nome riavviano il server: la riproduzione si ferma e i tablet si
-      riconnettono. Va sostituito con uno scambio dello show dentro
-      l'attore.
-- [ ] **Impostazioni dello show estese**, con migrazione del formato alla
-      versione 2 e test di migrazione: patch audio, stage video, patch
-      luci, dispositivi MIDI e di rete, mappa dei tasti, template dei cue.
-- [ ] **Valori `/live`** separati dallo show salvato (modifiche durante la
-      recita che non sporcano il file).
-- [ ] **Registro degli input dell'operatore e replay**: ogni GO, stop e
+- [x] **Cambio di show senza riavviare il server**: Apri sostituisce lo show
+      dentro l'attore, i tablet restano connessi e Salva con nome non ferma
+      niente.
+- [x] **Impostazioni dello show estese**: ci sono già tutte nei file (patch
+      audio, stage video, patch luci, dispositivi MIDI e di rete, mappa dei
+      tasti, template dei cue) e i file vecchi si leggono grazie ai valori di
+      default. La versione 2 del formato, con i test di migrazione, si fa al
+      primo cambio che non sia additivo: finché non serve, alzare il numero
+      impedirebbe solo alle versioni vecchie di aprire i file nuovi.
+- [x] **Valori `/live`** separati dallo show salvato: una scrittura `/live`
+      cambia il cue per la recita, non rende lo show "non salvato" e non
+      finisce nel file, nell'autosave né nelle copie. Se poi quel cue viene
+      modificato davvero, i suoi valori diventano dello show (granularità per
+      cue); Annulla e Ripeti li rendono definitivi.
+- [x] **Registro degli input dell'operatore e replay**: ogni GO, stop e
       modifica viene registrato con il suo istante; il replay riproduce una
       recita identica. Serve per il debug e per il backup (Fase 7).
-- [ ] **Gestione dei media**: cartella dei media dello show, "Consolida"
-      (copia nella cartella i media che stanno altrove) e ricollegamento dei
-      file mancanti per nome, in una cartella scelta, sono fatti. Manca l'avviso
-      se un media cambia su disco.
+- [x] **Gestione dei media**: cartella dei media dello show, "Consolida"
+      (copia nella cartella i media che stanno altrove), ricollegamento dei
+      file mancanti per nome in una cartella scelta, e avviso quando un file
+      cambia su disco (l'audio rilegge la durata e rimisura la loudness).
 - [x] **Autosave, backup a rotazione e recupero dopo un crash**.
 - [ ] **Registro dei backend di uscita**: audio, luci, video e dispositivi
       si configurano e si riavviano senza fermare il server.
