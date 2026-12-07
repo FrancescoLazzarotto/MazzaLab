@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use mazzalab_audio::{AudioOutput, DeviceRequest};
 use mazzalab_core::{
@@ -264,6 +265,10 @@ impl Output for AudioBackend {
 
     fn meters(&mut self) -> Option<Vec<f32>> {
         self.output.as_ref().map(AudioOutput::take_peaks_db)
+    }
+
+    fn audio_clock(&self) -> Option<Duration> {
+        self.output.as_ref().and_then(AudioOutput::clock)
     }
 
     fn audio_load(&mut self) -> Option<mazzalab_audio::AudioLoad> {

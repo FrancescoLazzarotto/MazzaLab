@@ -280,6 +280,13 @@ impl AudioOutput {
         self.meters.load.take()
     }
 
+    /// How much audio the device has rendered since it opened: its sample
+    /// clock, for a show to keep time against. `None` until it has rendered
+    /// anything.
+    pub fn clock(&self) -> Option<Duration> {
+        self.meters.load.clock()
+    }
+
     /// Peak level in dBFS of every output channel since the previous call.
     pub fn take_peaks_db(&self) -> Vec<f32> {
         self.meters

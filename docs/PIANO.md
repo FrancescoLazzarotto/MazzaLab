@@ -99,9 +99,12 @@ XL = più mesi.
 
 Lavori che servono a tutte le fasi successive. Conviene farli prima.
 
-- [ ] **Orologio audio come sorgente del tempo.** Il motore avanza con il
-      contatore di campioni del dispositivo audio, non con l'orologio di
-      sistema. Senza dispositivo audio si usa un orologio monotono.
+- [x] **Orologio audio come sorgente del tempo.** Il tempo del motore è
+      disciplinato dal contatore di campioni del dispositivo audio: lo segue
+      a piccoli passi (al massimo 1 ms ogni 100 ms), senza salti. Senza
+      dispositivo, o se si ferma o si riapre, va avanti l'orologio
+      monotono; un backup che segue usa i tick del server principale.
+      Manca la misura su una scheda vera, su molte ore.
 - [ ] **Cambio di show senza riavviare il server.** Oggi Apri e Salva con
       nome riavviano il server: la riproduzione si ferma e i tablet si
       riconnettono. Va sostituito con uno scambio dello show dentro

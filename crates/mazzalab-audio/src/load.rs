@@ -23,6 +23,9 @@ pub(crate) struct CallbackLoad {
     busy: AtomicU64,
     rendered: AtomicU64,
     peak: AtomicU32,
+    /// All the audio rendered since the device opened, in nanoseconds: the
+    /// device's own clock, which [`take`](Self::take) leaves alone.
+    clock: AtomicU64,
 }
 
 /// The audio thread's work since the previous reading.
@@ -51,6 +54,17 @@ impl CallbackLoad {
             busy: AtomicU64::new(0),
             rendered: AtomicU64::new(0),
             peak: AtomicU32::new(0),
+            clock: AtomicU64::new(0),
+        }
+    }
+
+    /// How much audio the device has rendered since it opened. It runs at
+    /// the pace of the device's sample clock, so a show can keep its own time
+    /// against it. `None` before the first callback.
+    pub(crate) fn clock(&self) -> Option<std::time::Duration> {
+        match self.clock.load(Ordering::Relaxed) {
+            0 => None,
+            nanos => Some(std::time::Duration::from_nanos(nanos)),
         }
     }
 
@@ -79,6 +93,7 @@ impl CallbackLoad {
         self.callbacks.fetch_add(1, Ordering::Relaxed);
         self.busy.fetch_add(busy, Ordering::Relaxed);
         self.rendered.fetch_add(budget, Ordering::Relaxed);
+        self.clock.fetch_add(budget, Ordering::Relaxed);
         if budget > 0 {
             let load = busy as f32 / budget as f32;
             // Bit patterns of non-negative floats order like the floats.
@@ -131,6 +146,9 @@ mod tests {
         let started = base + ms(70);
         load.end_at(started, started + ms(1), 480, 48_000);
         assert_eq!(load.take().late, 1);
+        // The clock counts the audio rendered, whatever was read of the load:
+        // four callbacks of 10 ms.
+        assert_eq!(load.clock(), Some(ms(40)));
         // Read again with nothing rendered: no load.
         assert_eq!(load.take().load, 0.0);
     }

@@ -19,6 +19,7 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::time::Instant;
 
 use crate::access::Access;
+use crate::audio_clock::AudioClock;
 use crate::follow::{RecordTap, Tee, Tick, state_hash};
 use crate::protocol::EventDto;
 
@@ -51,6 +52,12 @@ pub trait Output: Send {
 
     /// The state of the audio output, for the backend that owns it.
     fn audio_status(&self) -> Option<AudioStatus> {
+        None
+    }
+
+    /// How much audio the device has rendered since it opened: its sample
+    /// clock, which engine time keeps with.
+    fn audio_clock(&self) -> Option<Duration> {
         None
     }
 
@@ -767,6 +774,7 @@ pub fn spawn(
         last_revision: None,
         last_status: None,
         last_audio: None,
+        audio_clock: AudioClock::default(),
         dmx_recheck: None,
         meters_live: false,
         last_timecode: None,
@@ -820,6 +828,8 @@ struct Actor {
     last_revision: Option<u64>,
     last_status: Option<(Instant, Status)>,
     last_audio: Option<AudioStatus>,
+    /// Keeps engine time with the audio device's sample clock.
+    audio_clock: AudioClock,
     /// When to look at the lights again after cues fired.
     dmx_recheck: Option<Instant>,
     /// Whether the last meters sent showed any signal.
@@ -933,9 +943,32 @@ impl Actor {
 
     fn advance(&mut self) {
         // Catching up, time comes from the record alone.
-        if !self.catching_up {
-            self.show.advance_to(self.start.elapsed());
+        if self.catching_up {
+            return;
         }
+        // The main server's ticks are a follower's clock; otherwise time
+        // keeps with the sound card's, when there is one running.
+        let device = if self.following() {
+            None
+        } else {
+            self.outputs.iter().find_map(|output| output.audio_clock())
+        };
+        match device {
+            Some(device) => {
+                let step = self.audio_clock.correction(self.start.elapsed(), device);
+                let by = Duration::from_nanos(step.unsigned_abs());
+                // Engine time later is a start earlier, and the other way
+                // round.
+                let moved = if step >= 0 {
+                    self.start.checked_sub(by)
+                } else {
+                    self.start.checked_add(by)
+                };
+                self.start = moved.unwrap_or(self.start);
+            }
+            None => self.audio_clock.reset(),
+        }
+        self.show.advance_to(self.start.elapsed());
     }
 
     fn following(&self) -> bool {
@@ -1361,6 +1394,7 @@ impl Actor {
         self.record_file = start_record(&mut self.show, path.as_deref(), self.record, &self.tap);
         // The new show's clock starts now; nothing of the old one carries on.
         self.start = Instant::now();
+        self.audio_clock.reset();
         self.path = path;
         self.autosaved = self.show.revision();
         self.autosave_due = None;

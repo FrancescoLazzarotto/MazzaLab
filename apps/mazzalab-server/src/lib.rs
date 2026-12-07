@@ -15,6 +15,7 @@
 mod access;
 mod actor;
 mod announce;
+mod audio_clock;
 mod follow;
 mod http;
 mod media_manage;
