@@ -23,6 +23,8 @@ pub enum RenderError {
     },
     #[error("the frame could not be read back: {0}")]
     Read(String),
+    #[error("the window cannot be drawn on: {0}")]
+    Surface(String),
 }
 
 /// A picture to draw: 8-bit RGBA, not premultiplied, rows from the top.
@@ -98,22 +100,83 @@ pub struct Compositor {
     width: u32,
     height: u32,
     adapter: String,
+    window: Option<Presenter>,
+}
+
+/// A window the stage is shown on.
+struct Presenter {
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    pipeline: wgpu::RenderPipeline,
+    group: wgpu::BindGroup,
+}
+
+impl std::fmt::Debug for Presenter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Presenter")
+            .field("size", &(self.config.width, self.config.height))
+            .field("format", &self.config.format)
+            .finish_non_exhaustive()
+    }
+}
+
+/// What a window needs to be drawn on: the display it is on (some
+/// platforms need it to open the graphics device) and the window itself.
+pub struct WindowTarget {
+    pub display: Box<dyn wgpu::wgt::WgpuHasDisplayHandle>,
+    pub window: wgpu::SurfaceTarget<'static>,
+    /// Its size in pixels.
+    pub size: (u32, u32),
+}
+
+impl std::fmt::Debug for WindowTarget {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WindowTarget")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Compositor {
     /// A compositor for a stage of `width`×`height` pixels. It takes the
     /// best adapter there is, a software one if nothing else.
     pub fn new(width: u32, height: u32) -> Result<Self, RenderError> {
-        pollster::block_on(Self::open(width.max(1), height.max(1)))
+        pollster::block_on(Self::open(width.max(1), height.max(1), None))
     }
 
-    async fn open(width: u32, height: u32) -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    /// A compositor for a stage of `width`×`height` pixels that
+    /// [`present`](Self::present) shows on a window.
+    pub fn for_window(width: u32, height: u32, target: WindowTarget) -> Result<Self, RenderError> {
+        pollster::block_on(Self::open(width.max(1), height.max(1), Some(target)))
+    }
+
+    async fn open(
+        width: u32,
+        height: u32,
+        window: Option<WindowTarget>,
+    ) -> Result<Self, RenderError> {
+        let (descriptor, target) = match window {
+            Some(window) => (
+                wgpu::InstanceDescriptor::new_with_display_handle(window.display),
+                Some((window.window, window.size)),
+            ),
+            None => (wgpu::InstanceDescriptor::new_without_display_handle(), None),
+        };
+        let instance = wgpu::Instance::new(descriptor);
+        let surface = match target {
+            Some((target, size)) => Some((
+                instance
+                    .create_surface(target)
+                    .map_err(|error| RenderError::Surface(error.to_string()))?,
+                size,
+            )),
+            None => None,
+        };
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 force_fallback_adapter: false,
-                compatible_surface: None,
+                compatible_surface: surface.as_ref().map(|(surface, _)| surface),
                 apply_limit_buckets: false,
             })
             .await
@@ -212,10 +275,17 @@ impl Compositor {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
+        let window = surface
+            .map(|(surface, size)| {
+                Presenter::new(&adapter, &device, surface, size, &target, &sampler)
+            })
+            .transpose()?;
         Ok(Self {
             device,
             queue,
@@ -226,6 +296,7 @@ impl Compositor {
             width,
             height,
             adapter: name,
+            window,
         })
     }
 
@@ -245,6 +316,18 @@ impl Compositor {
         layers: &[Layer<'_>],
         clear: [f32; 4],
     ) -> Result<Vec<u8>, RenderError> {
+        let encoder = self.draw_layers(layers, clear);
+        self.read_back(encoder)
+    }
+
+    /// Draws `layers`, lowest first, over `clear` (not premultiplied), on
+    /// the stage's frame, which [`present`](Self::present) then shows.
+    pub fn draw(&mut self, layers: &[Layer<'_>], clear: [f32; 4]) {
+        let encoder = self.draw_layers(layers, clear);
+        self.queue.submit([encoder.finish()]);
+    }
+
+    fn draw_layers(&self, layers: &[Layer<'_>], clear: [f32; 4]) -> wgpu::CommandEncoder {
         let view = self
             .target
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -287,7 +370,10 @@ impl Compositor {
                 pass.draw_indexed(0..6, 0, 0..1);
             }
         }
+        encoder
+    }
 
+    fn read_back(&self, mut encoder: wgpu::CommandEncoder) -> Result<Vec<u8>, RenderError> {
         // Rows in a copy are padded to a multiple of 256 bytes.
         let row = self.width * 4;
         let padded = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
@@ -339,6 +425,77 @@ impl Compositor {
         drop(mapped);
         readback.unmap();
         Ok(frame)
+    }
+
+    /// Tells the compositor how big its window is now.
+    pub fn resize(&mut self, width: u32, height: u32) {
+        if let Some(window) = &mut self.window
+            && width > 0
+            && height > 0
+        {
+            window.config.width = width;
+            window.config.height = height;
+            window.surface.configure(&self.device, &window.config);
+        }
+    }
+
+    /// Shows the stage's frame on the window, as large as fits with its
+    /// shape kept and black around it. Returns whether a frame was shown:
+    /// not while the window is hidden or changing.
+    pub fn present(&mut self) -> bool {
+        let Some(window) = &self.window else {
+            return false;
+        };
+        let texture = match window.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(texture) => texture,
+            wgpu::CurrentSurfaceTexture::Suboptimal(texture) => {
+                drop(texture);
+                window.surface.configure(&self.device, &window.config);
+                return false;
+            }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                window.surface.configure(&self.device, &window.config);
+                return false;
+            }
+            _ => return false,
+        };
+        let view = texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("present"),
+            });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("present"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            let (x, y, w, h) = fitted(
+                (self.width, self.height),
+                (window.config.width, window.config.height),
+            );
+            pass.set_viewport(x, y, w, h, 0.0, 1.0);
+            pass.set_pipeline(&window.pipeline);
+            pass.set_bind_group(0, &window.group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.queue.submit([encoder.finish()]);
+        self.queue.present(texture);
+        true
     }
 
     fn prepare(&self, layer: &Layer<'_>) -> (wgpu::Buffer, wgpu::Buffer, wgpu::BindGroup) {
@@ -417,6 +574,124 @@ impl Compositor {
     }
 }
 
+/// Where a stage of `stage` pixels goes in a window of `window` pixels: as
+/// large as fits with its shape kept, in the middle. As `x, y, width, height`.
+fn fitted(stage: (u32, u32), window: (u32, u32)) -> (f32, f32, f32, f32) {
+    let scale = (window.0 as f32 / stage.0 as f32).min(window.1 as f32 / stage.1 as f32);
+    let (width, height) = (stage.0 as f32 * scale, stage.1 as f32 * scale);
+    (
+        ((window.0 as f32 - width) / 2.0).floor(),
+        ((window.1 as f32 - height) / 2.0).floor(),
+        width.floor().max(1.0),
+        height.floor().max(1.0),
+    )
+}
+
+impl Presenter {
+    fn new(
+        adapter: &wgpu::Adapter,
+        device: &wgpu::Device,
+        surface: wgpu::Surface<'static>,
+        size: (u32, u32),
+        stage: &wgpu::Texture,
+        sampler: &wgpu::Sampler,
+    ) -> Result<Self, RenderError> {
+        let capabilities = surface.get_capabilities(adapter);
+        // The frame's values go to the display as they are, so a format that
+        // does not convert them is the one to take.
+        let format = capabilities
+            .formats
+            .iter()
+            .copied()
+            .find(|format| !format.has_srgb_suffix())
+            .or_else(|| capabilities.formats.first().copied())
+            .ok_or_else(|| RenderError::Surface("the window has no usable format".into()))?;
+        let mut config = surface
+            .get_default_config(adapter, size.0.max(1), size.1.max(1))
+            .ok_or_else(|| RenderError::Surface("the graphics adapter cannot draw on it".into()))?;
+        config.format = format;
+        config.present_mode = wgpu::PresentMode::AutoVsync;
+        surface.configure(device, &config);
+
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("present"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("present.wgsl").into()),
+        });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("present"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("present"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("present"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vertex_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fragment_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let view = stage.create_view(&wgpu::TextureViewDescriptor::default());
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("present"),
+            layout: &layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        });
+        Ok(Self {
+            surface,
+            config,
+            pipeline,
+            group,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -443,6 +718,14 @@ mod tests {
                 None
             }
         }
+    }
+
+    #[test]
+    fn a_stage_is_fitted_into_a_window_with_its_shape() {
+        assert_eq!(fitted((1920, 1080), (960, 540)), (0.0, 0.0, 960.0, 540.0));
+        // A wider window leaves bars at the sides, a taller one above and below.
+        assert_eq!(fitted((100, 50), (400, 100)), (100.0, 0.0, 200.0, 100.0));
+        assert_eq!(fitted((100, 50), (100, 100)), (0.0, 25.0, 100.0, 50.0));
     }
 
     fn pixel(frame: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {

@@ -13,13 +13,13 @@ use std::time::Duration;
 
 use mazzalab_core::{CueId, CueKind, FadeCue, FadeCurve, Geometry, Stage, TextStyle, Workspace};
 use mazzalab_engine::{Event, EventKind};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// The stage a cue goes to when it names none.
 pub const DEFAULT_STAGE: &str = "Main";
 
 /// What is on one layer of a stage.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Content {
     Video {
@@ -40,7 +40,7 @@ pub enum Content {
 }
 
 /// An opacity and a geometry on their way to others.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Fade {
     /// The opacity it started from.
     pub from: f64,
@@ -66,7 +66,7 @@ impl Fade {
 }
 
 /// A cue that is up on a stage.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StageItem {
     pub cue: CueId,
     pub stage: String,
@@ -114,7 +114,7 @@ impl StageItem {
 }
 
 /// Everything that is up, on every stage, at a moment.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StageState {
     /// The callers' clock when this was taken, so that stages can line
     /// their own clock up with it.
@@ -500,6 +500,11 @@ mod tests {
         let json = serde_json::to_value(&item).unwrap();
         assert_eq!(json["kind"], "video");
         assert_eq!(json["fade"]["from"], 1.0);
+        // What a client reads is what the server wrote, fade and all.
+        assert_eq!(serde_json::from_value::<StageItem>(json).unwrap(), item);
+        let state = stages.state(engine.workspace(), 1.0);
+        let wire = serde_json::to_string(&state).unwrap();
+        assert_eq!(serde_json::from_str::<StageState>(&wire).unwrap(), state);
         // An opacity fade leaves the picture where it is.
         assert_eq!(item.geometry, Geometry::default());
     }

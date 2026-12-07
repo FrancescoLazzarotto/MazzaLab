@@ -9,7 +9,7 @@
 mod compositor;
 pub mod layout;
 
-pub use compositor::{Compositor, Layer, Picture, RenderError};
+pub use compositor::{Compositor, Layer, Picture, RenderError, WindowTarget};
 pub use layout::{Placement, picture_box, place};
 
 use mazzalab_video::{StageItem, StageState};
