@@ -319,6 +319,23 @@ display for each stage in Settings, *Video*, then use *Video, Show stages on
 screens* (Ctrl+Shift+D). The stage monitor in the side panel shows what the
 stages show.
 
+**A native stage.** For a projector that must not depend on a browser there is
+`mazzalab-screen`, a small program that follows the show over the network,
+decodes the videos with [FFmpeg](https://ffmpeg.org/) and draws them on the
+graphics card (Vulkan, Metal or DirectX 12), full screen:
+
+```
+mazzalab-screen --server 192.168.1.10:53080 --stage Main --fullscreen
+```
+
+It needs an `ffmpeg` it can run, on the path or named by `--ffmpeg` or the
+`MAZZALAB_FFMPEG` variable. `--screen NAME` picks the display (by default the
+one the stage is given in Settings, *Video*), `--passcode` is for shows that ask
+for one, Esc quits, and `--snapshot picture.png` writes one frame and quits,
+which is handy for checking a stage from a terminal. Pictures are placed like in
+the browser, but this stage does not play the videos' sound (the browser stage
+does) and does not draw Text cues yet.
+
 A **Video** cue plays a file on a stage, on a layer, with an opacity, a start
 and end, a rate and loops. A **Text** cue shows text with a font, size, colour,
 alignment and an optional background box. The **Geometry** tab places a cue on

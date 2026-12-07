@@ -1,0 +1,35 @@
+[package]
+name = "mazzalab-screen"
+description = "A MazzaLab stage on a screen, drawn natively: follows a server, decodes the videos with FFmpeg and shows them full screen."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "mazzalab-screen"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+mazzalab-core.workspace = true
+mazzalab-decode.workspace = true
+mazzalab-render.workspace = true
+mazzalab-video.workspace = true
+png = "0.18"
+serde_json.workspace = true
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+winit = "0.30"
+
+[dev-dependencies]
+mazzalab-server = { path = "../mazzalab-server" }
+mazzalab-show.workspace = true
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "time"] }
+
+[lints]
+workspace = true

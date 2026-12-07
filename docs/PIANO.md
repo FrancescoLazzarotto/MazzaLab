@@ -304,17 +304,22 @@ Parità con QLab e poi oltre.
 ## Fase 6 — Video (XL)
 
 ### Motore
-- [ ] Renderer `wgpu` (Vulkan, Metal, DirectX 12) a schermo intero su più
-      monitor. C'è il compositore (`mazzalab-render`): mette le immagini sullo
-      stage con la stessa geometria del browser (adattamento, posizione,
-      scala, rotazione, ritaglio), le fonde per opacità e ordine di layer su
-      una texture della dimensione dello stage e la rilegge, testato sulla GPU
-      (si salta senza scheda). Mancano la finestra a schermo intero per
-      monitor, la decodifica dei video e il testo.
+- [x] Renderer `wgpu` (Vulkan, Metal, DirectX 12) a schermo intero:
+      `mazzalab-screen` segue un server come lo stage del browser, decodifica
+      i video, li compone con la stessa geometria (adattamento, posizione,
+      scala, rotazione, ritaglio, opacità, ordine di layer) e li mostra su una
+      finestra, a schermo intero sul display assegnato allo stage (provato
+      aprendo la finestra su questa macchina e con test di compositore e
+      pipeline; i fotogrammi video reali si provano in CI). Mancano il testo,
+      l'audio dei video (esce dal browser dello stage), più stage in un
+      solo processo e il ritorno automatico se la GPU si perde.
 - [ ] Stage composti da superfici, con layer, opacità, metodi di fusione e
       geometria (posizione, scala, rotazione 3D, ancoraggio).
-- [ ] Decodifica con FFmpeg (licenza LGPL, linking dinamico), HAP
-      decodificato su GPU, decodifica hardware (NVDEC, VideoToolbox,
+- [x] Decodifica con FFmpeg come processo separato (`mazzalab-decode`): niente
+      linking, quindi nessuna questione di licenza; trova un `ffmpeg` che
+      parte, legge dimensioni, frequenza e durata, decodifica in avanti su un
+      thread e riparte dove l'orologio salta o il loop ricomincia.
+- [ ] HAP decodificato su GPU, decodifica hardware (NVDEC, VideoToolbox,
       D3D11VA, VAAPI).
 - [ ] Sincronia audio/video frame-accurata sull'orologio audio.
 - [x] Fade di opacità e geometria, lineari o a S, da dove il cue si trova.

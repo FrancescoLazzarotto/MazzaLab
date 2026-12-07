@@ -23,6 +23,7 @@ mazzalab-midi = { path = "crates/mazzalab-midi" }
 mazzalab-network = { path = "crates/mazzalab-network" }
 mazzalab-osc = { path = "crates/mazzalab-osc" }
 mazzalab-project = { path = "crates/mazzalab-project" }
+mazzalab-render = { path = "crates/mazzalab-render" }
 mazzalab-script = { path = "crates/mazzalab-script" }
 mazzalab-show = { path = "crates/mazzalab-show" }
 mazzalab-timecode = { path = "crates/mazzalab-timecode" }

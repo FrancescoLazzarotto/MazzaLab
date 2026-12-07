@@ -331,6 +331,23 @@ scegli il display di ogni stage in Impostazioni, *Video*, poi usa *Video, Mostra
 gli stage sugli schermi* (Ctrl+Maiusc+D). Il monitor degli stage nel pannello a
 destra mostra cosa mostrano gli stage.
 
+**Uno stage nativo.** Per un proiettore che non deve dipendere da un browser c'è
+`mazzalab-screen`, un piccolo programma che segue lo show in rete, decodifica i
+video con [FFmpeg](https://ffmpeg.org/) e li disegna sulla scheda grafica
+(Vulkan, Metal o DirectX 12), a schermo intero:
+
+```
+mazzalab-screen --server 192.168.1.10:53080 --stage Main --fullscreen
+```
+
+Gli serve un `ffmpeg` che parta, nel path o indicato con `--ffmpeg` o con la
+variabile `MAZZALAB_FFMPEG`. `--screen NOME` sceglie il display (di default
+quello assegnato allo stage in Impostazioni, *Video*), `--passcode` serve per gli
+show che lo chiedono, Esc chiude, e `--snapshot immagine.png` scrive un
+fotogramma ed esce, utile per controllare uno stage da terminale. Le immagini
+sono collocate come nel browser, ma questo stage non riproduce l'audio dei video
+(lo fa lo stage nel browser) e non disegna ancora i cue Text.
+
 Un cue **Video** riproduce un file su uno stage, su un layer, con opacità,
 inizio e fine, velocità e loop. Un cue **Text** mostra un testo con font,
 dimensione, colore, allineamento e un riquadro di sfondo facoltativo. La scheda

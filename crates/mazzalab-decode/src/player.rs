@@ -22,20 +22,30 @@ pub struct Region {
     pub end: Option<f64>,
     /// Plays the region over and over.
     pub looped: bool,
+    /// Stays on the last frame when it ends.
+    pub hold: bool,
     /// Speed: 2.0 plays twice as fast.
     pub rate: f64,
 }
 
 impl Region {
     /// The moment of the file that is on screen `position` seconds into the
-    /// action, given how long the file is.
-    pub fn media_time(&self, position: f64, duration: Option<f64>) -> f64 {
-        let end = self.end.or(duration).filter(|end| *end > self.start);
-        let raw = position.max(0.0) * self.rate.max(0.0);
-        match end {
-            Some(end) if self.looped => self.start + raw % (end - self.start),
-            Some(end) => (self.start + raw).min(end),
-            None => self.start + raw,
+    /// action, given how long the file is; `None` once it has played out
+    /// (a held region stays on its last frame instead).
+    pub fn media_time(&self, position: f64, duration: Option<f64>) -> Option<f64> {
+        let travelled = position.max(0.0) * self.rate.max(0.0);
+        let Some(end) = self.end.or(duration) else {
+            return Some(self.start + travelled);
+        };
+        let length = end - self.start;
+        if length <= 0.0 {
+            Some(self.start)
+        } else if self.looped {
+            Some(self.start + travelled % length)
+        } else if travelled < length {
+            Some(self.start + travelled)
+        } else {
+            self.hold.then_some(end)
         }
     }
 }
@@ -90,10 +100,21 @@ impl Player {
         self.info
     }
 
+    /// Whether the file has played out by `position` seconds into the
+    /// action, for a region that is neither looped nor held.
+    pub fn finished(&self, position: f64) -> bool {
+        self.region
+            .media_time(position, self.info.duration)
+            .is_none()
+    }
+
     /// The picture for `position` seconds into the action, or `None` until
     /// the decoder has one. Once the file is over the last picture stays.
     pub fn frame_at(&mut self, position: f64) -> Option<&Frame> {
-        let wanted = self.region.media_time(position, self.info.duration);
+        // Played out: the last picture stays until the show takes it down.
+        let Some(wanted) = self.region.media_time(position, self.info.duration) else {
+            return self.current.as_ref();
+        };
         let half = 0.5 / self.info.rate;
         let seen = self.current.as_ref().map(|frame| frame.time);
         let restart = match (&self.stream, seen) {
@@ -179,30 +200,36 @@ mod tests {
         start: 1.0,
         end: Some(3.0),
         looped: false,
+        hold: false,
         rate: 1.0,
     };
 
     #[test]
     fn the_clock_maps_to_the_file() {
-        assert_eq!(REGION.media_time(0.5, Some(10.0)), 1.5);
-        // Past the end the last frame stays.
-        assert_eq!(REGION.media_time(9.0, Some(10.0)), 3.0);
+        assert_eq!(REGION.media_time(0.5, Some(10.0)), Some(1.5));
+        // Past the end it is over, unless it is held on the last frame.
+        assert_eq!(REGION.media_time(9.0, Some(10.0)), None);
+        let held = Region {
+            hold: true,
+            ..REGION
+        };
+        assert_eq!(held.media_time(9.0, Some(10.0)), Some(3.0));
         // Faster, and looping inside the trims.
         let fast = Region {
             looped: true,
             rate: 2.0,
             ..REGION
         };
-        assert_eq!(fast.media_time(0.5, None), 2.0);
-        assert_eq!(fast.media_time(1.25, None), 1.5);
+        assert_eq!(fast.media_time(0.5, None), Some(2.0));
+        assert_eq!(fast.media_time(1.25, None), Some(1.5));
         // Without an end the file's length is used.
         let whole = Region {
             end: None,
             looped: true,
             ..REGION
         };
-        assert_eq!(whole.media_time(4.5, Some(5.0)), 1.5);
-        assert_eq!(whole.media_time(2.0, None), 3.0);
+        assert_eq!(whole.media_time(4.5, Some(5.0)), Some(1.5));
+        assert_eq!(whole.media_time(2.0, None), Some(3.0));
     }
 
     #[test]
@@ -227,6 +254,7 @@ mod tests {
             start: 0.0,
             end: None,
             looped: true,
+            hold: false,
             rate: 1.0,
         };
         let mut player =
