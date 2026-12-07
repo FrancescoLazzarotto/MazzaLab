@@ -485,6 +485,7 @@ impl CueKind {
             Self::Timecode(cue) => cue
                 .duration
                 .map_or(ActionLength::UntilStopped, fixed_or_instant),
+            Self::Light(LightCue { hold: true, .. }) => ActionLength::UntilStopped,
             Self::Light(LightCue { duration, .. })
             | Self::Fade(FadeCue { duration, .. })
             | Self::Network(NetworkCue { duration, .. })
@@ -774,6 +775,12 @@ pub struct LightCue {
     /// Fade time of the look.
     #[serde(default, with = "seconds")]
     pub duration: Duration,
+    /// Holds the look as a layer of its own until the cue is stopped, merged
+    /// with the other held looks (highest intensity wins, latest colour or
+    /// position wins) and with the tracking looks, instead of setting the
+    /// slots for good.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hold: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

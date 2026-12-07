@@ -295,7 +295,9 @@ Parità con QLab e poi oltre.
       fixture e gruppi per nome, parametri e colori. Mancano palette e
       tempi per parametro.
 - [ ] Effetti (chase, onde, random) e modalità tracking opzionale.
-- [ ] Merge HTP/LTP tra più cue attivi.
+- [x] Merge HTP/LTP tra più cue attivi: un cue Luci con "mantieni la scena"
+      è un livello a parte (intensità HTP, colori e posizioni LTP) finché non
+      viene fermato; i cue normali restano il livello di tracking.
 - [ ] Dashboard luci dal vivo e programmer con "registra nel cue".
 - [ ] Visualizzatore 2D del palco (3D in seguito).
 

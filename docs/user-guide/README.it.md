@@ -310,6 +310,14 @@ si sommano; fermarla o premere Panic lascia le luci dove sono. Per un blackout
 usa `all @ out`. Il pannello DMX a destra mostra gli slot accesi, coi nomi delle
 fixture.
 
+Per accendere una scena solo finché dura, spunta **Mantieni la scena** sul cue.
+La scena resta allora un livello a sé finché il cue non viene fermato, e i
+livelli si fondono come nelle console luci: per le intensità vince la più alta
+(HTP), per colori e posizioni l'ultima (LTP), e anche la scena impostata dai cue
+normali conta come un livello. Fermare il cue fa sfumare le sue intensità nella
+sua *durata*, toglie subito i colori, e le scene sotto tornano visibili. Un cue
+mantenuto dura finché non lo fermi, quindi un gruppo o un follow non lo aspetta.
+
 ## 10. Video e stage
 
 Uno **stage** è uno schermo che mostra i cue Video e Text. Qualunque browser

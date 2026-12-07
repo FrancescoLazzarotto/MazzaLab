@@ -468,6 +468,8 @@ function TypeSettings({
           </div>
           <div className="form-column">
             <TimeField label={t("inspector.duration")} value={cue.duration ?? 0} onCommit={(duration) => set({ duration })} />
+            <CheckField label={t("inspector.holdLook")} checked={cue.hold ?? false} onChange={(hold) => set({ hold: hold || undefined })} />
+            {cue.hold && <p className="hint">{t("inspector.holdLookHint")}</p>}
           </div>
         </div>
       );

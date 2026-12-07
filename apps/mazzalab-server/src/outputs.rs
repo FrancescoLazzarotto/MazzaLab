@@ -719,6 +719,14 @@ impl Output for LightingBackend {
         };
         let workspace = show.workspace();
         for event in events {
+            // A held look goes when its cue is stopped.
+            if let EventKind::Stopped(cue) = event.kind
+                && let Some(CueKind::Light(light)) = workspace.find_cue(cue).map(|cue| &cue.kind)
+                && light.hold
+            {
+                sender.release(cue, light.duration);
+                continue;
+            }
             let EventKind::ActionStarted { cue, armed: true } = event.kind else {
                 continue;
             };
@@ -738,7 +746,11 @@ impl Output for LightingBackend {
                 }
             }
             if !assignments.is_empty() {
-                sender.apply(assignments, light.duration);
+                if light.hold {
+                    sender.hold(cue, assignments, light.duration);
+                } else {
+                    sender.apply(assignments, light.duration);
+                }
             }
         }
     }

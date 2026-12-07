@@ -36,6 +36,7 @@ pub fn show() -> Workspace {
     let blackout = Cue::new(CueKind::Light(LightCue {
         commands: vec!["all = 0".into()],
         duration: secs(3.0),
+        ..Default::default()
     }))
     .with_number("3")
     .with_name("Blackout");
@@ -53,6 +54,7 @@ pub fn show() -> Workspace {
             Cue::new(CueKind::Light(LightCue {
                 commands: vec!["strobe = 100".into()],
                 duration: secs(0.2),
+                ..Default::default()
             }))
             .with_number("4.2")
             .with_name("Lightning")

@@ -18,6 +18,7 @@ fn light(number: &str, commands: &[&str], seconds: f64) -> Cue {
     Cue::new(CueKind::Light(LightCue {
         commands: commands.iter().map(|line| (*line).to_owned()).collect(),
         duration: Duration::from_secs_f64(seconds),
+        ..Default::default()
     }))
     .with_number(number)
 }
@@ -127,6 +128,67 @@ async fn light_cues_fade_dmx_out_and_report_what_they_cannot_read() {
         server.handle.dmx_levels().await,
         Some(vec![(1, 2, 255), (1, 3, 255), (1, 10, 128)])
     );
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn held_looks_merge_and_going_brings_back_the_look_under() {
+    let node = UdpSocket::bind((LOCALHOST, 0)).await.unwrap();
+    let mut workspace = Workspace::new("Held");
+    workspace.settings.dmx_outputs = vec![DmxOutput {
+        universe: 1,
+        protocol: DmxProtocol::ArtNet,
+        host: format!("127.0.0.1:{}", node.local_addr().unwrap().port()),
+        net_universe: 0,
+        sync: false,
+    }];
+    let held = |number: &str, commands: &[&str]| {
+        let mut cue = light(number, commands, 0.0);
+        if let CueKind::Light(light) = &mut cue.kind {
+            light.hold = true;
+        }
+        cue
+    };
+    let (high, low) = (held("1", &["1 @ 80", "2 @ 20"]), held("2", &["1 @ 30"]));
+    let high_id = high.id;
+    workspace.cue_lists[0].cues = vec![high, low];
+
+    let config = ServerConfig {
+        bind: LOCALHOST,
+        osc_port: 0,
+        udp_reply_port: None,
+        http_port: 0,
+        announce: false,
+        ..ServerConfig::default()
+    };
+    let server = mazzalab_server::start(config, workspace, |completion| {
+        vec![Box::new(LightingBackend::new(completion)) as Box<dyn Output>]
+    })
+    .await
+    .unwrap();
+
+    server
+        .handle
+        .execute(Command::Go { list: None })
+        .await
+        .unwrap();
+    server
+        .handle
+        .execute(Command::Go { list: None })
+        .await
+        .unwrap();
+    // The highest of the two wins slot 1.
+    let both = dmx_until(&node, |data| data[0] == 204 && data[1] == 51).await;
+    assert_eq!(both[..2], [204, 51]);
+
+    // Stopping the higher one lets the lower show through.
+    server
+        .handle
+        .execute(Command::Stop { cue: high_id })
+        .await
+        .unwrap();
+    let rest = dmx_until(&node, |data| data[0] == 77).await;
+    assert_eq!(rest[..2], [77, 0]);
     server.stop().await;
 }
 

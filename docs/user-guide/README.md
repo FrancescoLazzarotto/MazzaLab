@@ -298,6 +298,14 @@ the slots it names, so looks build on each other; stopping it or pressing
 Panic leaves the lights as they are. For a blackout use `all @ out`. The DMX
 panel at the right shows the lit slots, with the fixtures' names.
 
+To light a scene only while it lasts, tick **Hold the look** on the cue. The
+look then stays a layer of its own until the cue is stopped, and layers merge
+the way lighting consoles do: for intensities the highest wins (HTP), for
+colours and positions the latest wins (LTP), and the look set by ordinary cues
+counts as a layer too. Stopping the cue fades its intensities out over its
+*duration*, drops its colours at once, and the looks under it show again. A held
+cue runs until it is stopped, so a group or a follow does not wait for it.
+
 ## 10. Video and stages
 
 A **stage** is a screen that shows Video and Text cues. Any browser can be a

@@ -22,6 +22,7 @@ fn light(number: &str, name: &str, commands: &[&str], fade: f64) -> Cue {
     Cue::new(CueKind::Light(LightCue {
         commands: commands.iter().map(|line| (*line).to_owned()).collect(),
         duration: secs(fade),
+        ..Default::default()
     }))
     .with_number(number)
     .with_name(name)

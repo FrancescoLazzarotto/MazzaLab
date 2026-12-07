@@ -83,6 +83,8 @@
   "inspector.loop": "Loop infinito",
   "inspector.rate": "Velocità",
   "inspector.duration": "Durata",
+  "inspector.holdLook": "Mantieni la scena",
+  "inspector.holdLookHint": "La scena resta un livello a sé finché il cue non viene fermato, poi sfuma nella durata. Le scene mantenute si fondono: vince l'intensità più alta, e per colori e posizioni l'ultima.",
   "inspector.curve": "Curva",
   "inspector.stopTarget": "Ferma il target alla fine",
   "inspector.mode": "Modalità",

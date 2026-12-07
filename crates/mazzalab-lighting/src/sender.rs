@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
-use mazzalab_core::{DmxOutput, DmxProtocol};
+use mazzalab_core::{CueId, DmxOutput, DmxProtocol};
 
 use crate::command::{Assignment, Slot};
 use crate::protocol::{
@@ -29,6 +29,15 @@ pub type Levels = Vec<(Slot, u8)>;
 enum Command {
     Apply {
         assignments: Vec<Assignment>,
+        fade: Duration,
+    },
+    Hold {
+        owner: CueId,
+        assignments: Vec<Assignment>,
+        fade: Duration,
+    },
+    Release {
+        owner: CueId,
         fade: Duration,
     },
     Outputs(Vec<DmxOutput>),
@@ -79,6 +88,21 @@ impl Sender {
     /// Sends slots to new levels over `fade`, starting now.
     pub fn apply(&self, assignments: Vec<Assignment>, fade: Duration) {
         let _ = self.commands.send(Command::Apply { assignments, fade });
+    }
+
+    /// Holds a look as a layer of its own for `owner`, merged with the other
+    /// held looks, until [`release`](Self::release).
+    pub fn hold(&self, owner: CueId, assignments: Vec<Assignment>, fade: Duration) {
+        let _ = self.commands.send(Command::Hold {
+            owner,
+            assignments,
+            fade,
+        });
+    }
+
+    /// Lets go of what `owner` held: its intensities fade out over `fade`.
+    pub fn release(&self, owner: CueId, fade: Duration) {
+        let _ = self.commands.send(Command::Release { owner, fade });
     }
 
     /// Replaces the outputs the universes are sent to.
@@ -177,6 +201,12 @@ impl Worker {
     fn handle(&mut self, command: Command, now: Duration) -> bool {
         match command {
             Command::Apply { assignments, fade } => self.rig.apply(&assignments, fade, now),
+            Command::Hold {
+                owner,
+                assignments,
+                fade,
+            } => self.rig.hold(owner, &assignments, fade, now),
+            Command::Release { owner, fade } => self.rig.release(owner, fade, now),
             Command::Outputs(outputs) => {
                 self.outputs = outputs;
                 self.failed.clear();

@@ -18,6 +18,10 @@ pub struct Assignment {
     pub slots: Vec<Slot>,
     /// From 0.0 (out) to 1.0 (full).
     pub level: f32,
+    /// The slots are intensities, which merge highest-takes-precedence with
+    /// the looks held beside this one, rather than colours or positions,
+    /// where the latest takes precedence.
+    pub intensity: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -306,20 +310,43 @@ impl<'a> Patch<'a> {
         }
         match value {
             Value::Level(level) => {
-                let mut slots = Vec::new();
+                // Intensities and everything else merge differently, so they
+                // are told apart.
+                let mut intensities = Vec::new();
+                let mut others = Vec::new();
                 for term in terms {
                     match term {
-                        Term::Slots(more) => slots.extend(more),
+                        Term::Slots(more) => intensities.extend(more),
                         Term::Fixtures {
                             name,
                             fixtures,
                             parameter,
-                        } => slots.extend(parameter_slots(&name, &fixtures, parameter.as_deref())?),
+                        } => {
+                            for (slot, intensity) in
+                                parameter_slots(&name, &fixtures, parameter.as_deref())?
+                            {
+                                if intensity {
+                                    intensities.push(slot);
+                                } else {
+                                    others.push(slot);
+                                }
+                            }
+                        }
                     }
                 }
-                slots.sort_unstable();
-                slots.dedup();
-                Ok(vec![Assignment { slots, level }])
+                let mut assignments = Vec::new();
+                for (mut slots, intensity) in [(intensities, true), (others, false)] {
+                    slots.sort_unstable();
+                    slots.dedup();
+                    if !slots.is_empty() || (intensity && assignments.is_empty()) {
+                        assignments.push(Assignment {
+                            slots,
+                            level,
+                            intensity,
+                        });
+                    }
+                }
+                Ok(assignments)
             }
             Value::Colour(colour) => {
                 let mut assignments = Vec::new();
@@ -393,7 +420,8 @@ fn parameter_slots(
     name: &str,
     fixtures: &[&Fixture],
     parameter: Option<&str>,
-) -> Result<Vec<Slot>, LightError> {
+) -> Result<Vec<(Slot, bool)>, LightError> {
+    let is_intensity = |name: &str| name == "intensity" || name == "dimmer";
     let mut slots = Vec::new();
     for fixture in fixtures {
         let channels = channels(fixture)?;
@@ -402,16 +430,16 @@ fn parameter_slots(
                 channels
                     .iter()
                     .filter(|(name, _)| name == parameter)
-                    .map(|(_, slot)| *slot),
+                    .map(|(name, slot)| (*slot, is_intensity(name))),
             ),
             None => {
-                let intensity: Vec<Slot> = channels
+                let intensity: Vec<(Slot, bool)> = channels
                     .iter()
-                    .filter(|(name, _)| name == "intensity" || name == "dimmer")
-                    .map(|(_, slot)| *slot)
+                    .filter(|(name, _)| is_intensity(name))
+                    .map(|(_, slot)| (*slot, true))
                     .collect();
                 if intensity.is_empty() {
-                    slots.extend(channels.iter().map(|(_, slot)| *slot));
+                    slots.extend(channels.iter().map(|(_, slot)| (*slot, false)));
                 } else {
                     slots.extend(intensity);
                 }
@@ -444,6 +472,7 @@ fn colour_assignments(fixture: &Fixture, colour: [f32; 3]) -> Result<Vec<Assignm
         assignments.push(Assignment {
             slots: vec![slot],
             level,
+            intensity: false,
         });
     }
     Ok(assignments)
