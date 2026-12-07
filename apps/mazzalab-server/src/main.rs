@@ -56,6 +56,10 @@ struct Args {
     /// follow it input by input and take over when it goes silent.
     #[arg(long)]
     follow: Option<String>,
+    /// Where a backup keeps the media files it fetches from the main server
+    /// (default: next to its show file, or in the temporary folder).
+    #[arg(long, requires = "follow")]
+    follow_media: Option<PathBuf>,
 }
 
 #[tokio::main]
@@ -105,6 +109,7 @@ async fn main() -> ExitCode {
         recovered,
         trust_local: !args.passcode_local,
         follow: args.follow.clone(),
+        follow_media: args.follow_media.clone(),
         announce: !args.no_announce,
         ..ServerConfig::default()
     };

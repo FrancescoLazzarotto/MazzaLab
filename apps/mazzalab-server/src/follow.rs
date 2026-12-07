@@ -13,21 +13,27 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::io::{self, Write};
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
-use mazzalab_show::{Entry, Header, Status};
+use mazzalab_show::{Entry, Header, Input, Status};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::actor::{NoticeLevel, ShowHandle};
+use crate::media_sync;
 
 /// How often the main server tells followers where it is.
 pub const TICK: Duration = Duration::from_millis(250);
 /// How long without a tick before a follower takes over.
 pub const SILENCE: Duration = Duration::from_millis(1_000);
+
+/// How long after an edit on the main server the backup looks for new media.
+const MEDIA_AFTER_EDIT: Duration = Duration::from_secs(3);
 
 /// The record of the running show, line by line, for followers.
 #[derive(Debug)]
@@ -176,9 +182,22 @@ fn parse(line: &str) -> Option<Line> {
 /// `http://10.0.0.2:53080`, with `?passcode=` if it asks for one) until it
 /// goes silent, then takes over. Until it has been reached once, it keeps
 /// trying.
-pub async fn follow(url: String, handle: ShowHandle) {
+pub async fn follow(url: String, handle: ShowHandle, media: PathBuf) {
     let address = follow_address(&url);
     let mut reached = false;
+    let syncing = Arc::new(AtomicBool::new(false));
+    // When the media files are next looked at, after the main server edited
+    // the show.
+    let mut look_at: Option<Instant> = None;
+    let sync = |look: &mut Option<Instant>| {
+        *look = None;
+        tokio::spawn(media_sync::sync(
+            url.clone(),
+            handle.clone(),
+            media.clone(),
+            Arc::clone(&syncing),
+        ));
+    };
     loop {
         match tokio_tungstenite::connect_async(address.as_str()).await {
             Ok((mut socket, _)) => {
@@ -195,10 +214,21 @@ pub async fn follow(url: String, handle: ShowHandle) {
                         continue;
                     };
                     match parse(text.as_str()) {
-                        Some(Line::Header(header)) => handle.follow_start(*header).await,
-                        Some(Line::Entry(entry)) => handle.follow_entry(*entry).await,
+                        Some(Line::Header(header)) => {
+                            handle.follow_start(*header, media.clone()).await;
+                            sync(&mut look_at);
+                        }
+                        Some(Line::Entry(entry)) => {
+                            if matches!(entry.input, Input::Command { .. }) {
+                                look_at.get_or_insert(Instant::now() + MEDIA_AFTER_EDIT);
+                            }
+                            handle.follow_entry(*entry).await;
+                        }
                         Some(Line::Tick(tick)) => handle.follow_tick(tick).await,
                         None => tracing::debug!(line = %text.as_str(), "unreadable follow line"),
+                    }
+                    if look_at.is_some_and(|at| Instant::now() >= at) {
+                        sync(&mut look_at);
                     }
                 }
             }

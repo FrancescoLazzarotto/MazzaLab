@@ -287,6 +287,8 @@ enum Request {
     },
     FollowStart {
         header: Box<mazzalab_show::Header>,
+        /// Where this backup keeps the main server's media.
+        media: PathBuf,
         reply: oneshot::Sender<()>,
     },
     FollowEntry {
@@ -417,9 +419,10 @@ impl ShowHandle {
     }
 
     /// Following: the main server started (or opened) a show.
-    pub async fn follow_start(&self, header: mazzalab_show::Header) {
+    pub async fn follow_start(&self, header: mazzalab_show::Header, media: PathBuf) {
         self.ask(|reply| Request::FollowStart {
             header: Box::new(header),
+            media,
             reply,
         })
         .await;
@@ -981,10 +984,16 @@ impl Actor {
     /// Following: the main server's record starts. The show it describes
     /// replaces this one; until the first tick its past inputs are applied
     /// in silence.
-    fn follow_start(&mut self, header: mazzalab_show::Header) {
+    fn follow_start(&mut self, header: mazzalab_show::Header, media: PathBuf) {
         let name = header.workspace.name.clone();
         self.open(header.workspace, None, header.recovered);
         self.identity_mut().following = true;
+        // Relative media paths start from the folder the main server's files
+        // are fetched to.
+        self.identity_mut().base_dir = Some(Arc::from(media.as_path()));
+        for output in &mut self.outputs {
+            output.rebase(&media);
+        }
         // A backup records nothing of its own while it follows.
         self.show.stop_recording();
         self.record_file = None;
@@ -1145,8 +1154,12 @@ impl Actor {
             Request::SaveAs { path, reply } => {
                 let _ = reply.send(self.save_as(path));
             }
-            Request::FollowStart { header, reply } => {
-                self.follow_start(*header);
+            Request::FollowStart {
+                header,
+                media,
+                reply,
+            } => {
+                self.follow_start(*header, media);
                 let _ = reply.send(());
             }
             Request::FollowEntry { entry, reply } => {

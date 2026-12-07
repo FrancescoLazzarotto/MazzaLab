@@ -355,11 +355,14 @@ Parità con QLab e poi oltre.
 - [x] **Backup caldo**: la macchina di backup riceve lo stesso registro di
       input (Fase 0), calcola lo stesso stato grazie al motore
       deterministico e subentra dopo un secondo di silenzio. Confronto
-      continuo dello stato tramite hash (ogni 250 ms). Mancano il menu nell'app
-      desktop e la sincronizzazione dei media; i suoni già in corso quando il
-      backup entra non si sentono fino ai cue successivi.
-- [ ] Sincronizzazione dei media tra macchine principale, backup e render
-      node.
+      continuo dello stato tramite hash (ogni 250 ms). Il backup scarica da solo i
+      media dal server principale (`--follow-media` sceglie la cartella) e li
+      riguarda dopo ogni modifica; manca il menu nell'app desktop e i suoni
+      già in corso quando il backup entra non si sentono fino ai cue
+      successivi.
+- [ ] Sincronizzazione dei media tra macchine principale e render node (tra
+      principale e backup c'è). Oggi si copiano solo i percorsi relativi
+      alla cartella dello show: gli altri vanno prima consolidati.
 - [ ] `mazzalab diff` e merge degli show per lavorare con git. Il diff c'è
       (`mazzalab diff a b [--json]`: cue aggiunti, tolti, spostati e cambiati
       per id, liste e impostazioni; esce con 1 se differiscono); manca il merge.

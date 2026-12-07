@@ -19,6 +19,7 @@ mod audio_clock;
 mod follow;
 mod http;
 mod media_manage;
+mod media_sync;
 mod osc_net;
 mod outputs;
 pub mod protocol;
@@ -86,6 +87,10 @@ pub struct ServerConfig {
     /// `http://10.0.0.2:53080` (with `?passcode=` if it asks for one), and
     /// take over when it goes silent.
     pub follow: Option<String>,
+    /// The folder a backup keeps the main server's media files in, laid out
+    /// as the show names them. By default, `mazzalab-backup` in the system's
+    /// temporary folder, or next to the show file if it has one.
+    pub follow_media: Option<PathBuf>,
 }
 
 impl Default for ServerConfig {
@@ -105,6 +110,7 @@ impl Default for ServerConfig {
             announce: true,
             record_inputs: true,
             follow: None,
+            follow_media: None,
         }
     }
 }
@@ -202,7 +208,7 @@ pub async fn start(
         Show::new(workspace)
     };
     let persistence = actor::Persistence {
-        path: config.show_path,
+        path: config.show_path.clone(),
         autosave: config.autosave,
         backups: config.backups,
         record: config.record_inputs,
@@ -237,7 +243,17 @@ pub async fn start(
         }
     }
     if let Some(main) = config.follow {
-        tasks.push(tokio::spawn(follow::follow(main, handle.clone())));
+        let media = config.follow_media.unwrap_or_else(|| {
+            config
+                .show_path
+                .as_deref()
+                .and_then(Path::parent)
+                .map_or_else(
+                    || std::env::temp_dir().join("mazzalab-backup"),
+                    |folder| folder.join("media-from-main"),
+                )
+        });
+        tasks.push(tokio::spawn(follow::follow(main, handle.clone(), media)));
     }
     Ok(RunningServer {
         handle,
