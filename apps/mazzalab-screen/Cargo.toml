@@ -17,6 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+cosmic-text = "0.17.0"
 mazzalab-core.workspace = true
 mazzalab-decode.workspace = true
 mazzalab-render.workspace = true

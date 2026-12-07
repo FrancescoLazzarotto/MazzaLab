@@ -5,12 +5,13 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
-use mazzalab_core::CueId;
+use mazzalab_core::{CueId, TextStyle};
 use mazzalab_decode::{Player, Region};
 use mazzalab_render::{Layer, Picture, stage_layers};
 use mazzalab_video::{Content, StageItem, StageState};
 
 use crate::link::media_url;
+use crate::text::TextPainter;
 
 /// Where the files of the cues come from.
 #[derive(Debug, Clone)]
@@ -50,7 +51,10 @@ pub struct Scene {
     pictures: HashMap<CueId, Picture>,
     /// What went wrong, once each, for the person at the machine.
     problems: Vec<String>,
-    told_about_text: bool,
+    /// The texts that have been drawn, to draw again only if they change.
+    texts: HashMap<CueId, (String, TextStyle)>,
+    /// Made when the first text comes: it reads the machine's fonts.
+    painter: Option<TextPainter>,
 }
 
 fn region(content: &Content) -> Option<Region> {
@@ -80,7 +84,8 @@ impl Scene {
             slots: HashMap::new(),
             pictures: HashMap::new(),
             problems: Vec::new(),
-            told_about_text: false,
+            texts: HashMap::new(),
+            painter: None,
         }
     }
 
@@ -107,14 +112,13 @@ impl Scene {
         let up: HashSet<CueId> = items.iter().map(|item| item.cue).collect();
         self.slots.retain(|cue, _| up.contains(cue));
         self.pictures.retain(|cue, _| up.contains(cue));
+        self.texts.retain(|cue, _| up.contains(cue));
 
         let mut ended = Vec::new();
         for item in items {
             let Some(wanted) = region(&item.content) else {
-                if !self.told_about_text {
-                    self.told_about_text = true;
-                    self.problems
-                        .push("text is not drawn by this screen yet".into());
+                if let Content::Text { text, style } = &item.content {
+                    self.paint(item.cue, text, style, size.0);
                 }
                 continue;
             };
@@ -182,6 +186,30 @@ impl Scene {
         ended
     }
 
+    /// Draws a text, unless it is the one already drawn.
+    fn paint(&mut self, cue: CueId, text: &str, style: &TextStyle, stage_width: u32) {
+        if self
+            .texts
+            .get(&cue)
+            .is_some_and(|(drawn, with)| drawn == text && with == style)
+        {
+            return;
+        }
+        let painter = self.painter.get_or_insert_with(TextPainter::new);
+        if !painter.has_fonts() {
+            if !self.texts.contains_key(&cue) {
+                self.problems
+                    .push("there are no fonts on this machine: texts are not shown".into());
+            }
+        } else if let Some(picture) = painter.paint(text, style, stage_width as f32) {
+            self.pictures.insert(cue, picture);
+        } else {
+            self.pictures.remove(&cue);
+        }
+        // Remembered even when nothing could be drawn, so as not to try at every frame.
+        self.texts.insert(cue, (text.to_owned(), style.clone()));
+    }
+
     fn open(&mut self, cue: CueId, region: Region, size: (u32, u32)) -> Video {
         let Some(ffmpeg) = self.source.ffmpeg.clone() else {
             self.problems
@@ -213,7 +241,7 @@ impl Scene {
         state
             .items
             .iter()
-            .filter(|item| item.stage == self.stage && region(&item.content).is_some())
+            .filter(|item| item.stage == self.stage)
             .all(|item| self.pictures.contains_key(&item.cue))
     }
 }

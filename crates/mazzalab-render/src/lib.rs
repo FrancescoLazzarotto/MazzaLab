@@ -12,7 +12,8 @@ pub mod layout;
 pub use compositor::{Compositor, Layer, Picture, RenderError, WindowTarget};
 pub use layout::{Placement, picture_box, place};
 
-use mazzalab_video::{StageItem, StageState};
+use mazzalab_core::Fit;
+use mazzalab_video::{Content, StageItem, StageState};
 
 /// The layers of the stage called `stage` at `now`, lowest first: each item
 /// that is up on it and has a picture, at the opacity and geometry it has
@@ -39,9 +40,15 @@ pub fn stage_layers<'a>(
         .filter_map(|item| {
             let picture = picture(item)?;
             let media = Some((f64::from(picture.width), f64::from(picture.height)));
+            let mut geometry = item.geometry_at(now);
+            // A text is as large as it was drawn, wherever it is moved to;
+            // how a picture fits the stage is not for it.
+            if matches!(item.content, Content::Text { .. }) {
+                geometry.fit = Fit::Native;
+            }
             Some(Layer {
                 picture,
-                placement: place(&item.geometry_at(now), size, media),
+                placement: place(&geometry, size, media),
                 opacity: item.opacity_at(now).clamp(0.0, 1.0) as f32,
             })
         })

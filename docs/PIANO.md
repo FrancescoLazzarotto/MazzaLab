@@ -312,9 +312,12 @@ Parità con QLab e poi oltre.
       scala, rotazione, ritaglio, opacità, ordine di layer) e li mostra su una
       finestra, a schermo intero sul display assegnato allo stage (provato
       aprendo la finestra su questa macchina e con test di compositore e
-      pipeline; i fotogrammi video reali si provano in CI). Mancano il testo,
-      l'audio dei video (esce dal browser dello stage), più stage in un
-      solo processo e il ritorno automatico se la GPU si perde.
+      pipeline; i fotogrammi video reali si provano in CI). Il testo è
+      disegnato coi font di sistema (cosmic-text): carattere, dimensione,
+      colore, allineamento, grassetto, corsivo, interlinea, larghezza e
+      riquadro, controllato su uno screenshot. Mancano l'audio dei video
+      (esce dal browser dello stage), più stage in un solo processo e il
+      ritorno automatico se la GPU si perde.
 - [ ] Stage composti da superfici, con layer, opacità, metodi di fusione e
       geometria (posizione, scala, rotazione 3D, ancoraggio).
 - [x] Decodifica con FFmpeg come processo separato (`mazzalab-decode`): niente

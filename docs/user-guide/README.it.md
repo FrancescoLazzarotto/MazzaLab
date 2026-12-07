@@ -345,8 +345,10 @@ variabile `MAZZALAB_FFMPEG`. `--screen NOME` sceglie il display (di default
 quello assegnato allo stage in Impostazioni, *Video*), `--passcode` serve per gli
 show che lo chiedono, Esc chiude, e `--snapshot immagine.png` scrive un
 fotogramma ed esce, utile per controllare uno stage da terminale. Le immagini
-sono collocate come nel browser, ma questo stage non riproduce l'audio dei video
-(lo fa lo stage nel browser) e non disegna ancora i cue Text.
+sono collocate come nel browser, e i cue Text sono disegnati coi font installati
+su quella macchina (il `font` dello stile del cue ne indica uno; se non c'è si
+usa quello predefinito). Questo stage non riproduce l'audio dei video: lo fa lo
+stage nel browser.
 
 Un cue **Video** riproduce un file su uno stage, su un layer, con opacità,
 inizio e fine, velocità e loop. Un cue **Text** mostra un testo con font,

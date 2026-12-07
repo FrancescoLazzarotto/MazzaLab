@@ -333,8 +333,9 @@ It needs an `ffmpeg` it can run, on the path or named by `--ffmpeg` or the
 one the stage is given in Settings, *Video*), `--passcode` is for shows that ask
 for one, Esc quits, and `--snapshot picture.png` writes one frame and quits,
 which is handy for checking a stage from a terminal. Pictures are placed like in
-the browser, but this stage does not play the videos' sound (the browser stage
-does) and does not draw Text cues yet.
+the browser, and Text cues are drawn with the fonts installed on that machine
+(`font` in the cue's style names one; a name it does not have falls back to a
+default). This stage does not play the videos' sound: the browser stage does.
 
 A **Video** cue plays a file on a stage, on a layer, with an opacity, a start
 and end, a rate and loops. A **Text** cue shows text with a font, size, colour,
