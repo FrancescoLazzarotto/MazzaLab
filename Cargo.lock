@@ -2815,6 +2815,7 @@ dependencies = [
  "mazzalab-project",
  "mazzalab-server",
  "mazzalab-show",
+ "serde_json",
  "sys-locale",
  "tauri",
  "tauri-build",

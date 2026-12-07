@@ -14,6 +14,7 @@
 // Release builds on Windows should not open a console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod recent;
 mod screens;
 
 use std::error::Error;
@@ -26,6 +27,7 @@ use mazzalab_server::{
     AudioBackend, Completion, LightingBackend, LogOutput, LtcBackend, MidiBackend, NetworkBackend,
     Output, RunningServer, ScreensHandle, ServerConfig, StageBackend,
 };
+use recent::Recents;
 use screens::{DesktopScreens, MENU_SCREENS, StageScreens};
 use tauri::menu::{CheckMenuItemBuilder, Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::{
@@ -47,12 +49,18 @@ const MENU_SAVE_AS: &str = "save_as";
 const MENU_QUIT: &str = "quit";
 const MENU_BACKUP: &str = "backup";
 const MENU_TAKE_OVER: &str = "take_over";
+const MENU_RECENT_CLEAR: &str = "recent_clear";
+/// Ids of the recent shows in the menu are this and their place in the list.
+const MENU_RECENT: &str = "recent:";
 
 const BACKUP_WINDOW: &str = "backup";
 
 /// App-wide state.
 struct Desktop {
     lang: Lang,
+    /// The shows opened lately, and the file that keeps them.
+    recents: std::sync::Mutex<Recents>,
+    recents_file: Option<PathBuf>,
     /// The show being run. File actions hold the lock from start to finish,
     /// so a second action started meanwhile (e.g. a double-clicked menu) is
     /// ignored instead of interleaving dialogs.
@@ -137,6 +145,12 @@ fn main() {
                 MENU_SCREENS => app.state::<Arc<DesktopScreens>>().toggle(),
                 MENU_BACKUP => backup_window(&app),
                 MENU_TAKE_OVER => spawn(take_over(app)),
+                MENU_RECENT_CLEAR => forget_recents(&app),
+                id if id.starts_with(MENU_RECENT) => {
+                    if let Ok(index) = id[MENU_RECENT.len()..].parse() {
+                        spawn(open_recent(app, index));
+                    }
+                }
                 MENU_QUIT => {
                     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                         let _ = window.close();
@@ -176,7 +190,21 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     let session = Session { server };
     follow_title(app.handle().clone(), &session);
 
-    app.set_menu(menu(app.handle(), lang)?)?;
+    let recents_file = app
+        .path()
+        .app_config_dir()
+        .ok()
+        .map(|folder| folder.join("recent-shows.json"));
+    let mut recents = recents_file
+        .as_deref()
+        .map(Recents::load)
+        .unwrap_or_default();
+    if recents.add(&show)
+        && let Some(file) = &recents_file
+    {
+        recents.save(file);
+    }
+    app.set_menu(menu(app.handle(), lang, recents.shows())?)?;
     let builder = WebviewWindowBuilder::new(
         app,
         MAIN_WINDOW,
@@ -195,6 +223,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     screens.set_base(Some(session.url()));
     app.manage(Desktop {
         lang,
+        recents: std::sync::Mutex::new(recents),
+        recents_file,
         session: Mutex::new(Some(session)),
         closing: AtomicBool::new(false),
     });
@@ -205,7 +235,7 @@ fn spawn(task: impl Future<Output = ()> + Send + 'static) {
     tauri::async_runtime::spawn(task);
 }
 
-fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
+fn menu(app: &AppHandle, lang: Lang, recents: &[PathBuf]) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str, accelerator: &str| {
         MenuItemBuilder::with_id(id, text)
             .accelerator(accelerator)
@@ -249,6 +279,36 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
         )
         .build()?;
 
+    let mut recent = SubmenuBuilder::new(app, lang.t("Open Recent", "Apri recenti"));
+    for (index, show) in recents.iter().enumerate() {
+        let folder = show
+            .parent()
+            .map(|folder| format!(" — {}", folder.display()))
+            .unwrap_or_default();
+        recent = recent.item(
+            &MenuItemBuilder::with_id(
+                format!("{MENU_RECENT}{index}"),
+                format!("{}{folder}", show_name(show)),
+            )
+            .build(app)?,
+        );
+    }
+    if recents.is_empty() {
+        recent = recent.item(
+            &MenuItemBuilder::new(lang.t("No Recent Shows", "Nessuno show recente"))
+                .enabled(false)
+                .build(app)?,
+        );
+    }
+    let recent = recent
+        .separator()
+        .item(
+            &MenuItemBuilder::with_id(MENU_RECENT_CLEAR, lang.t("Clear Menu", "Svuota il menu"))
+                .enabled(!recents.is_empty())
+                .build(app)?,
+        )
+        .build()?;
+
     let file = SubmenuBuilder::new(app, lang.t("File", "File"))
         .item(&item(
             MENU_NEW,
@@ -256,6 +316,7 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
             "CmdOrCtrl+N",
         )?)
         .item(&item(MENU_OPEN, lang.t("Open…", "Apri…"), "CmdOrCtrl+O")?)
+        .item(&recent)
         .separator()
         .item(&item(MENU_SAVE, lang.t("Save", "Salva"), "CmdOrCtrl+S")?)
         .item(&item(
@@ -401,6 +462,82 @@ async fn open_show(app: AppHandle) {
             ),
             &error,
         ),
+    }
+}
+
+/// File > Open Recent > a show.
+async fn open_recent(app: AppHandle, index: usize) {
+    let desktop = app.state::<Desktop>();
+    let Ok(mut session) = desktop.session.try_lock() else {
+        return;
+    };
+    let lang = desktop.lang;
+    let Some(path) = lock(&desktop.recents).get(index).map(Path::to_path_buf) else {
+        return;
+    };
+    if !confirm_discard(&app, session.as_ref(), lang).await {
+        return;
+    }
+    match mazzalab_server::read_show(&path) {
+        Ok((workspace, recovered)) => {
+            switch_to(&app, &mut session, path, workspace, recovered).await;
+        }
+        Err(error) => {
+            // A show that is gone or unreadable is not offered again.
+            forget(&app, Some(&path));
+            report(
+                &app,
+                lang.t(
+                    "The show could not be opened.",
+                    "Impossibile aprire lo show.",
+                ),
+                &error,
+            );
+        }
+    }
+}
+
+fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Puts a show first in File > Open Recent.
+fn remember(app: &AppHandle, show: &Path) {
+    let Some(desktop) = app.try_state::<Desktop>() else {
+        return;
+    };
+    let changed = lock(&desktop.recents).add(show);
+    if changed {
+        store_recents(app, &desktop);
+    }
+}
+
+/// Takes a show off File > Open Recent, or all of them.
+fn forget(app: &AppHandle, show: Option<&Path>) {
+    let Some(desktop) = app.try_state::<Desktop>() else {
+        return;
+    };
+    match show {
+        Some(show) => lock(&desktop.recents).forget(show),
+        None => lock(&desktop.recents).clear(),
+    }
+    store_recents(app, &desktop);
+}
+
+fn forget_recents(app: &AppHandle) {
+    forget(app, None);
+}
+
+/// Writes the list down and shows it in the menu.
+fn store_recents(app: &AppHandle, desktop: &Desktop) {
+    let recents = lock(&desktop.recents).clone();
+    if let Some(file) = &desktop.recents_file {
+        recents.save(file);
+    }
+    if let Ok(menu) = menu(app, desktop.lang, recents.shows()) {
+        let _ = app.set_menu(menu);
     }
 }
 
@@ -606,6 +743,9 @@ fn follow_title(app: AppHandle, session: &Session) {
             if path != shown {
                 if let Some(window) = main_window(&app) {
                     let _ = window.set_title(&title(path.as_deref()));
+                }
+                if let Some(show) = &path {
+                    remember(&app, show);
                 }
                 shown = path;
             }

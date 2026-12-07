@@ -417,6 +417,9 @@ Media can be added from a tablet in the Media panel (if its passcode may edit).
 
 ## 14. Save, open, backups and recovery
 
+- **Open Recent** (desktop app, File menu) lists the last ten shows, whoever
+  opened them; one that is gone from the disk is taken off the list when you
+  try it. *Clear Menu* empties it.
 - **Save** (Ctrl+S) writes the show file. A copy of the show as it was is kept
   first: next to the show file, the `backups` folder holds `NAME.1.mazzalab`
   to `NAME.10.mazzalab`, the versions replaced by the last ten saves, 1 being

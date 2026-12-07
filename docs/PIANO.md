@@ -402,9 +402,10 @@ Parità con QLab e poi oltre.
       pulsante nella barra) che segnala media mancanti, target mancanti o
       sbagliati, patch e stage inesistenti, comandi luci illeggibili, gruppi
       vuoti, numeri e trigger doppi. Non controlla i dispositivi audio e MIDI.
-- [ ] Stampa ed esportazione della lista cue (PDF, CSV) per direttore di
-      scena e tecnici.
-- [ ] Import di liste cue da CSV e fogli di calcolo.
+- [x] Stampa ed esportazione della lista cue (PDF dalla stampa del browser,
+      CSV) per direttore di scena e tecnici.
+- [x] Import di liste cue da CSV (colonne per nome, inglese o italiano), con
+      anteprima prima di applicare.
 - [ ] Import di show QLab: solo dopo una verifica legale
       (direttiva UE sul software, art. 6) e con un workspace di esempio.
 
@@ -416,7 +417,8 @@ Parità con QLab e poi oltre.
 - [ ] Aggiornamento automatico con canali stable/beta e ritorno alla
       versione precedente; mai durante uno show.
 - [ ] Server senza schermo per Linux ARM (Raspberry Pi e simili).
-- [ ] Show recenti nel menu File.
+- [x] Show recenti nel menu File (app desktop): gli ultimi dieci, salvati tra
+      una sessione e l'altra; uno che non c'è più viene tolto.
 - [ ] Licenza e attivazione (modello di prezzo da decidere).
 
 ### Affidabilità
@@ -430,7 +432,7 @@ Parità con QLab e poi oltre.
       quello che c'è oggi e va tenuta aggiornata con le funzioni nuove.
 - [x] Show di esempio e tutorial: `examples/shows/theatre.mazzalab` (si riscrive
       con `mazzalab new --example theatre`) e `docs/user-guide/tutorial.md`.
-- [ ] Unificare i fine riga (LF) per evitare gli avvisi LF/CRLF su Windows.
+- [x] Fine riga unificati (LF) con `.gitattributes`.
 
 ---
 

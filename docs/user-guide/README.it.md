@@ -436,6 +436,9 @@ può modificare).
 
 ## 14. Salvare, aprire, copie e recupero
 
+- **Apri recenti** (app desktop, menu File) elenca gli ultimi dieci show, chiunque
+  li abbia aperti; uno sparito dal disco viene tolto dall'elenco quando lo provi.
+  *Svuota il menu* azzera l'elenco.
 - **Salva** (Ctrl+S) scrive il file dello show. Prima ne viene tenuta una copia
   com'era: accanto al file dello show, la cartella `backups` contiene
   `NOME.1.mazzalab` … `NOME.10.mazzalab`, le versioni sostituite dagli ultimi dieci

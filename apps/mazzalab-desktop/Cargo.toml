@@ -18,6 +18,7 @@ mazzalab-engine.workspace = true
 mazzalab-project.workspace = true
 mazzalab-show.workspace = true
 mazzalab-server = { path = "../mazzalab-server" }
+serde_json.workspace = true
 sys-locale = "0.3"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
