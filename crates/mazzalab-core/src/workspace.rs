@@ -73,6 +73,54 @@ pub struct AudioSettings {
     /// cue's own level; `None` plays files as they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normalize_lufs: Option<f64>,
+    /// What each output channel of the device does to the mix on its way
+    /// out, by channel: its name, trim, mute, polarity and delay. Channels
+    /// past the end of the list are left as they are.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub channels: Vec<OutputChannel>,
+}
+
+/// The longest delay an output channel can have, in milliseconds.
+pub const MAX_CHANNEL_DELAY_MS: f64 = 500.0;
+
+/// One output channel of the audio device, after the mix: named, trimmed,
+/// muted, flipped in polarity or delayed to line speakers up.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OutputChannel {
+    /// What it is called: "Front left", "Sub".
+    #[serde(default)]
+    pub name: String,
+    /// Added to the level of everything that plays on this channel, in dB.
+    #[serde(default)]
+    pub level_db: f64,
+    #[serde(default)]
+    pub mute: bool,
+    /// Flips the signal's polarity.
+    #[serde(default)]
+    pub invert: bool,
+    /// How late the channel plays, in milliseconds: up to
+    /// [`MAX_CHANNEL_DELAY_MS`].
+    #[serde(default)]
+    pub delay_ms: f64,
+}
+
+impl Default for OutputChannel {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            level_db: 0.0,
+            mute: false,
+            invert: false,
+            delay_ms: 0.0,
+        }
+    }
+}
+
+impl OutputChannel {
+    /// Whether the channel passes the mix on as it is.
+    pub fn is_neutral(&self) -> bool {
+        self.level_db == 0.0 && !self.mute && !self.invert && self.delay_ms <= 0.0
+    }
 }
 
 /// The most a loudness normalization moves a file, either way, in dB.

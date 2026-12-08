@@ -258,6 +258,12 @@ scegliere un secondo dispositivo per il **preascolto**: nell'inspector, il
 pulsante delle cuffie riproduce il cue lì, una volta, con tagli e fade, fuori
 dallo show.
 
+**Canali di uscita.** Sotto il livello master, ogni canale del dispositivo ha un
+nome, un livello in dB, un muto, un inverti-polarità e un ritardo (fino a 500 ms;
+1 ms sono circa 34 cm d'aria, quindi serve ad allineare gli altoparlanti a quelli
+più vicini al pubblico). Valgono per tutto ciò che suona, dopo il mix, e i meter
+mostrano il risultato. Un canale lasciato com'è non viene salvato nello show.
+
 **File.** Si riproducono WAV, AIFF, FLAC, MP3, AAC, ALAC e Vorbis. I cue in
 standby sul playhead vengono decodificate prima del GO.
 

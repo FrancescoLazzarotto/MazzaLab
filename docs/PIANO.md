@@ -150,8 +150,11 @@ Parità con QLab e poi oltre.
       CoreAudio su macOS è già il default; mancano JACK e PipeWire su
       Linux.
 - [ ] Più dispositivi insieme, con compensazione della deriva di clock.
-- [ ] **Patch di uscita** con nome: dispositivo, canali, livello, mute,
-      polarità e ritardo per canale.
+- [ ] **Patch di uscita** con nome: per ogni canale del dispositivo ci sono
+      nome, livello, mute, polarità e ritardo fino a 500 ms (Impostazioni,
+      Audio; si applicano dopo il mix, anche ai meter). Manca il raggruppare
+      più dispositivi in una patch, che dipende dall'uscita su più
+      dispositivi qui sotto.
 - [x] **Matrice per cue**: canali del file → uscite della patch, con
       livello per incrocio.
 - [x] Uscita di preascolto (cuffia) separata, per provare un cue senza

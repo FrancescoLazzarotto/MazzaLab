@@ -305,3 +305,34 @@ fn normalization_brings_files_to_the_target_within_limits() {
         mazzalab_core::MAX_NORMALIZE_DB
     );
 }
+
+#[test]
+fn output_channels_are_optional_and_keep_their_settings() {
+    // A show saved before there were output channels still opens, with none.
+    let old: mazzalab_core::AudioSettings = serde_json::from_str(r#"{"master_db": -3.0}"#).unwrap();
+    assert!(old.channels.is_empty());
+    assert!(!serde_json::to_string(&old).unwrap().contains("channels"));
+
+    let audio = mazzalab_core::AudioSettings {
+        channels: vec![
+            mazzalab_core::OutputChannel {
+                name: "Front left".into(),
+                delay_ms: 12.5,
+                ..Default::default()
+            },
+            mazzalab_core::OutputChannel {
+                mute: true,
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    let json = serde_json::to_string(&audio).unwrap();
+    let back: mazzalab_core::AudioSettings = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, audio);
+    // A channel only has to say what is not neutral.
+    let sparse: mazzalab_core::AudioSettings =
+        serde_json::from_str(r#"{"channels": [{"mute": true}, {}]}"#).unwrap();
+    assert!(!sparse.channels[0].is_neutral());
+    assert!(sparse.channels[1].is_neutral());
+}

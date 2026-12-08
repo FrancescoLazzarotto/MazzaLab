@@ -301,6 +301,20 @@ export interface AudioSettings {
   audition_device?: string;
   /** Files with a measured loudness play at this many LUFS (their trim is added to the cue's level); absent plays them as they are. */
   normalize_lufs?: number;
+  /** What each output channel of the device does to the mix, by channel. */
+  channels?: OutputChannel[];
+}
+
+/** One output channel of the device, after the mix. */
+export interface OutputChannel {
+  name?: string;
+  /** Added to everything that plays on the channel, in dB. */
+  level_db?: number;
+  mute?: boolean;
+  /** Flips the polarity. */
+  invert?: boolean;
+  /** How late the channel plays, in ms (0 to 500). */
+  delay_ms?: number;
 }
 
 /** For the last three the patch's `host` is a URL and its port is not used. */

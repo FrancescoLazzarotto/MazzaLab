@@ -29,6 +29,6 @@ pub use slice::{Position, Segment, SliceMarker};
 pub use validate::{Issue, validate};
 pub use workspace::{
     AudioSettings, Container, CueList, CueTemplate, DmxOutput, DmxProtocol, Fixture, FixtureGroup,
-    LtcInput, MAX_NORMALIZE_DB, MidiControls, MidiPatch, NetworkPatch, NetworkProtocol, Passcode,
-    Stage, Workspace, WorkspaceSettings,
+    LtcInput, MAX_CHANNEL_DELAY_MS, MAX_NORMALIZE_DB, MidiControls, MidiPatch, NetworkPatch,
+    NetworkProtocol, OutputChannel, Passcode, Stage, Workspace, WorkspaceSettings,
 };

@@ -152,6 +152,7 @@ impl AudioBackend {
         }) {
             Ok(mut output) => {
                 output.set_master_db(settings.master_db as f32);
+                output.set_channels(&settings.channels);
                 if output.info().fallback {
                     self.completion.notify(
                         NoticeLevel::Warning,
@@ -257,6 +258,15 @@ impl Output for AudioBackend {
             && let Some(output) = &mut self.output
         {
             output.set_master_db(settings.master_db as f32);
+        }
+        if !reopen
+            && self
+                .applied
+                .as_ref()
+                .is_some_and(|applied| applied.channels != settings.channels)
+            && let Some(output) = &mut self.output
+        {
+            output.set_channels(&settings.channels);
         }
         self.applied = Some(settings.clone());
         if let Some(output) = &mut self.output {

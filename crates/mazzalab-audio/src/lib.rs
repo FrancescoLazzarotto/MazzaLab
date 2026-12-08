@@ -195,7 +195,13 @@ impl AudioOutput {
         let (info, device) = device::start(request, move |info| {
             let meters = Arc::new(Meters::new(info.channels));
             let _ = meters_tx.send(meters.clone());
-            Mixer::new(command_rx, event_tx, info.channels, meters)
+            Mixer::new(
+                command_rx,
+                event_tx,
+                info.channels,
+                info.sample_rate,
+                meters,
+            )
         })?;
         let meters = meters_rx
             .recv()
@@ -228,6 +234,7 @@ impl AudioOutput {
                                 drop(voice);
                             }
                             MixerEvent::Garbage(garbage) => drop(garbage),
+                            MixerEvent::OldStrips(old) => drop(old),
                         }
                     }
                     if events.is_abandoned() {
@@ -276,6 +283,14 @@ impl AudioOutput {
 
     pub fn set_master_db(&mut self, db: f32) {
         self.send(MixerCommand::Master(db));
+    }
+
+    /// What the output channels do to the mix from now on: trim, mute,
+    /// polarity and delay, by channel. Channels past the end of the list
+    /// are left as they are.
+    pub fn set_channels(&mut self, channels: &[mazzalab_core::OutputChannel]) {
+        let settings = mixer::StripSettings::of(channels, self.info.sample_rate);
+        self.send(MixerCommand::Strips(Box::new(settings)));
     }
 
     /// How hard the audio thread has worked since the previous call, and

@@ -250,6 +250,12 @@ so. A second device can be chosen for **audition**: in the inspector, the
 headphone button plays the cue there, once, with its trims and fades, outside
 the show.
 
+**Output channels.** Below the master level, each channel of the device has a
+name, a trim in dB, a mute, a polarity switch and a delay (up to 500 ms; 1 ms is
+about 34 cm of air, so it lines speakers up with the ones nearer the audience).
+They apply to everything that plays, after the mix, and the meters show the
+result. A channel that is left alone is not stored in the show.
+
 **Files.** WAV, AIFF, FLAC, MP3, AAC, ALAC and Vorbis play. Cues standing by at
 the playhead are decoded before GO.
 

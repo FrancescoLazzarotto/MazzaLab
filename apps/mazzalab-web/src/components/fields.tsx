@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatTime, parseTime } from "../format";
 
 /** Shared behaviour: edit locally, commit on Enter or blur, revert on Escape. */
-function useDraft(value: string): [string, (next: string) => void, () => void] {
+export function useDraft(value: string): [string, (next: string) => void, () => void] {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   return [draft, setDraft, () => setDraft(value)];

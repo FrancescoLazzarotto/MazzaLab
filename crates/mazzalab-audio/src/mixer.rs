@@ -641,6 +641,51 @@ pub(crate) enum MixerCommand {
         frames: u32,
     },
     Master(f32),
+    /// Replaces what the output channels do to the mix.
+    Strips(Box<StripSettings>),
+}
+
+/// What the output channels do to the mix, as the audio thread uses it.
+#[derive(Debug, Clone)]
+pub(crate) struct StripSettings {
+    pub level_db: [f32; MAX_OUTPUTS],
+    pub invert: [bool; MAX_OUTPUTS],
+    pub delay_frames: [u32; MAX_OUTPUTS],
+}
+
+impl StripSettings {
+    pub(crate) fn neutral() -> Self {
+        Self {
+            level_db: [0.0; MAX_OUTPUTS],
+            invert: [false; MAX_OUTPUTS],
+            delay_frames: [0; MAX_OUTPUTS],
+        }
+    }
+
+    /// The settings of the show's output channels for a device running at
+    /// `rate`; a muted channel is silent.
+    pub(crate) fn of(channels: &[mazzalab_core::OutputChannel], rate: u32) -> Self {
+        let mut settings = Self::neutral();
+        for (index, channel) in channels.iter().enumerate().take(MAX_OUTPUTS) {
+            settings.level_db[index] = if channel.mute {
+                SILENT_DB
+            } else {
+                (channel.level_db as f32).clamp(SILENT_DB, 24.0)
+            };
+            settings.invert[index] = channel.invert;
+            let delay = channel
+                .delay_ms
+                .clamp(0.0, mazzalab_core::MAX_CHANNEL_DELAY_MS);
+            settings.delay_frames[index] = (delay * f64::from(rate) / 1000.0).round() as u32;
+        }
+        settings
+    }
+
+    fn is_neutral(&self) -> bool {
+        self.level_db.iter().all(|db| *db == 0.0)
+            && self.invert.iter().all(|invert| !invert)
+            && self.delay_frames.iter().all(|frames| *frames == 0)
+    }
 }
 
 pub(crate) enum MixerEvent {
@@ -649,6 +694,8 @@ pub(crate) enum MixerEvent {
     Done { voice: Box<Voice>, natural: bool },
     /// Memory to free outside the audio thread.
     Garbage(Box<Routes>),
+    /// Output channel settings that were replaced.
+    OldStrips(Box<StripSettings>),
 }
 
 pub(crate) struct Mixer {
@@ -661,7 +708,21 @@ pub(crate) struct Mixer {
     channels: usize,
     master: Level,
     meters: Arc<Meters>,
+    /// What the output channels do after the mix, and the levels gliding
+    /// to it.
+    strips: Box<StripSettings>,
+    strip_levels: [Level; MAX_OUTPUTS],
+    /// Frames to keep applying them after they went back to neutral, so the
+    /// levels glide there.
+    strips_settling: u32,
+    /// The last `delay_len` frames of every channel, channel after channel.
+    delay_line: Vec<f32>,
+    delay_len: usize,
+    delay_write: usize,
 }
+
+/// Frames a channel's level takes to glide to a new one.
+const STRIP_GLIDE: u32 = 512;
 
 impl Mixer {
     /// The meters the mixer writes, shared with the device callback.
@@ -673,15 +734,27 @@ impl Mixer {
         commands: Consumer<MixerCommand>,
         events: Producer<MixerEvent>,
         channels: usize,
+        sample_rate: u32,
         meters: Arc<Meters>,
     ) -> Self {
+        let channels = channels.max(1);
+        // Room for the longest delay a channel can have.
+        let delay_len = (mazzalab_core::MAX_CHANNEL_DELAY_MS * f64::from(sample_rate) / 1000.0)
+            .ceil() as usize
+            + 1;
         Self {
             voices: Vec::with_capacity(256),
             commands,
             events,
-            channels: channels.max(1),
+            channels,
             master: Level::new(0.0),
             meters,
+            strips: Box::new(StripSettings::neutral()),
+            strip_levels: [Level::new(0.0); MAX_OUTPUTS],
+            strips_settling: 0,
+            delay_line: vec![0.0; delay_len * channels.min(MAX_OUTPUTS)],
+            delay_len,
+            delay_write: 0,
         }
     }
 
@@ -768,6 +841,24 @@ impl Mixer {
             }
             // A short glide keeps master moves free of zipper noise.
             MixerCommand::Master(db) => self.master.fade_to(db, 512, FadeCurve::Linear),
+            MixerCommand::Strips(mut settings) => {
+                let was_neutral = self.strips.is_neutral();
+                for (level, db) in self.strip_levels.iter_mut().zip(settings.level_db) {
+                    level.fade_to(db, STRIP_GLIDE, FadeCurve::Linear);
+                }
+                if was_neutral {
+                    // Nothing of what played before may come out late.
+                    self.delay_line.fill(0.0);
+                    self.delay_write = 0;
+                }
+                // A delay never reaches past the room there is for it.
+                for frames in &mut settings.delay_frames {
+                    *frames = (*frames).min(self.delay_len as u32 - 1);
+                }
+                self.strips_settling = STRIP_GLIDE + 1;
+                std::mem::swap(&mut self.strips, &mut settings);
+                let _ = self.events.push(MixerEvent::OldStrips(settings));
+            }
         }
     }
 
@@ -790,13 +881,35 @@ impl Mixer {
             }
         }
         let mut peaks = [0.0_f32; MAX_OUTPUTS];
+        let frames = out.len() / self.channels;
+        let strips_on = !self.strips.is_neutral() || self.strips_settling > 0;
+        self.strips_settling = self
+            .strips_settling
+            .saturating_sub(u32::try_from(frames).unwrap_or(u32::MAX));
+        let lines = self.channels.min(MAX_OUTPUTS);
         for frame in out.chunks_exact_mut(self.channels) {
             let gain = self.master.next_gain();
             for (channel, sample) in frame.iter_mut().enumerate() {
                 *sample *= gain;
+                if strips_on && channel < lines {
+                    let level = self.strip_levels[channel].next_gain();
+                    let sign = if self.strips.invert[channel] {
+                        -1.0
+                    } else {
+                        1.0
+                    };
+                    let line = channel * self.delay_len;
+                    self.delay_line[line + self.delay_write] = *sample * level * sign;
+                    let behind = self.strips.delay_frames[channel] as usize;
+                    let read = (self.delay_write + self.delay_len - behind) % self.delay_len;
+                    *sample = self.delay_line[line + read];
+                }
                 if let Some(peak) = peaks.get_mut(channel) {
                     *peak = peak.max(sample.abs());
                 }
+            }
+            if strips_on {
+                self.delay_write = (self.delay_write + 1) % self.delay_len;
             }
         }
         for (channel, peak) in peaks.iter().enumerate().take(self.channels) {
@@ -827,7 +940,7 @@ mod tests {
         let (event_tx, events) = RingBuffer::new(64);
         let meters = Arc::new(Meters::new(channels));
         Rig {
-            mixer: Mixer::new(command_rx, event_tx, channels, meters.clone()),
+            mixer: Mixer::new(command_rx, event_tx, channels, RATE, meters.clone()),
             commands,
             events,
             meters,
@@ -908,6 +1021,89 @@ mod tests {
             }
         }
         out
+    }
+
+    fn channels(of: &[(f64, bool, bool, f64)]) -> MixerCommand {
+        let channels: Vec<mazzalab_core::OutputChannel> = of
+            .iter()
+            .map(
+                |(level_db, mute, invert, delay_ms)| mazzalab_core::OutputChannel {
+                    level_db: *level_db,
+                    mute: *mute,
+                    invert: *invert,
+                    delay_ms: *delay_ms,
+                    ..mazzalab_core::OutputChannel::default()
+                },
+            )
+            .collect();
+        MixerCommand::Strips(Box::new(StripSettings::of(&channels, RATE)))
+    }
+
+    #[test]
+    fn output_channels_trim_mute_and_flip_what_plays_on_them() {
+        let mut rig = rig(4);
+        // A glide takes 512 frames: let it end, then look.
+        let source = vec![1.0_f32; 4 * 2000];
+        rig.commands
+            .push(channels(&[
+                (-6.0, false, false, 0.0),
+                (0.0, true, false, 0.0),
+                (0.0, false, true, 0.0),
+            ]))
+            .unwrap();
+        rig.commands
+            .push(MixerCommand::Add(voice(1, &source, 4, RATE, 0.0)))
+            .unwrap();
+        let out = render(&mut rig, 1500, 4);
+        let last = &out[4 * 1400..4 * 1401];
+        assert!((last[0] - 0.501).abs() < 0.01, "trimmed: {}", last[0]);
+        assert_eq!(last[1], 0.0, "muted");
+        assert_eq!(last[2], -1.0, "flipped");
+        assert_eq!(last[3], 1.0, "a channel past the list is left alone");
+    }
+
+    #[test]
+    fn an_output_channel_plays_late_by_its_delay() {
+        let mut rig = rig(2);
+        // 20 ms at 1 kHz is 20 frames, on the left channel only.
+        rig.commands
+            .push(channels(&[(0.0, false, false, 20.0)]))
+            .unwrap();
+        let source: Vec<f32> = (1..=100).flat_map(|i| [i as f32, i as f32]).collect();
+        rig.commands
+            .push(MixerCommand::Add(voice(1, &source, 2, RATE, 0.0)))
+            .unwrap();
+        let out = render(&mut rig, 100, 2);
+        // Right is on time; left says what right said 20 frames ago.
+        for frame in 20..100 {
+            assert_eq!(out[2 * frame + 1], (frame + 1) as f32);
+            assert_eq!(out[2 * frame], frame as f32 - 19.0);
+        }
+        assert!(out[..2 * 20].iter().step_by(2).all(|sample| *sample == 0.0));
+    }
+
+    #[test]
+    fn going_back_to_neutral_glides_and_then_leaves_the_mix_alone() {
+        let mut rig = rig(2);
+        rig.commands
+            .push(channels(&[(-20.0, false, false, 0.0)]))
+            .unwrap();
+        rig.commands
+            .push(MixerCommand::Add(voice(
+                1,
+                &vec![1.0; 2 * 4000],
+                2,
+                RATE,
+                0.0,
+            )))
+            .unwrap();
+        let first = render(&mut rig, 1000, 2);
+        assert!((first[2 * 999] - 0.1).abs() < 0.001);
+        rig.commands.push(channels(&[])).unwrap();
+        let second = render(&mut rig, 1500, 2);
+        // On its way up, then all the way there.
+        assert!(second[2] > 0.1 && second[2] < 1.0);
+        assert_eq!(second[2 * 1499], 1.0);
     }
 
     #[test]
