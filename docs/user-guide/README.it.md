@@ -7,7 +7,8 @@ lo show. Descrive quello che il programma fa oggi; ciò che è ancora nel piano
 di lavoro non è descritto. Per la parte tecnica: [API dei client](../protocols/client-api.md),
 [dizionario OSC](../protocols/osc.md) e [piano](../PIANO.md).
 
-Prima volta? Il [tutorial](tutorial.it.md) costruisce un primo atto passo per passo.
+Prima volta? Il [tutorial](tutorial.it.md) costruisce un primo atto passo per passo. Pulsanti, uno Stream Deck o un
+controller MIDI: [superfici di controllo](control-surfaces.it.md).
 
 ## Indice
 

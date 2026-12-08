@@ -300,7 +300,10 @@ Parità con QLab e poi oltre.
       messaggi WebSocket (`docs/protocols`, controllati in CI), e piccoli SDK per
       JavaScript (`sdk/js`) e Python (`sdk/python`), non pubblicati.
 - [ ] Superfici di controllo: Stream Deck e controller MIDI con
-      apprendimento ("learn") dei comandi.
+      apprendimento ("learn") dei comandi. Il controller MIDI con learn c'è
+      (controlli del trasporto e trigger dei cue) e la guida
+      `control-surfaces.md` dice come pilotare lo show da qualsiasi superficie
+      (OSC, testo, HTTP); manca un profilo pronto per lo Stream Deck.
 - [x] Annuncio del server sulla rete (mDNS: `_mazzalab._tcp` e `_osc._udp`),
       così i tablet lo trovano da soli; `--no-announce` lo spegne.
 

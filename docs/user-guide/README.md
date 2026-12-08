@@ -8,7 +8,8 @@ the roadmap are not described. For the technical side see the
 [client API](../protocols/client-api.md), the [OSC dictionary](../protocols/osc.md)
 and the [plan](../PIANO.md).
 
-New here? The [tutorial](tutorial.md) builds a first act step by step.
+New here? The [tutorial](tutorial.md) builds a first act step by step. Buttons, a Stream Deck or a MIDI controller:
+[control surfaces](control-surfaces.md).
 
 ## Contents
 
