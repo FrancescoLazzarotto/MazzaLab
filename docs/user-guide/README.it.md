@@ -484,7 +484,8 @@ Una cue Network su una patch così ha un menu **Comando del dispositivo** che
 aggiunge il messaggio del comando, coi valori di default, da modificare. La
 libreria è un insieme di file JSON in un formato aperto e versionato
 ([descrizioni dei dispositivi](../protocols/devices.md)): copiane uno per
-descrivere un altro dispositivo.
+descrivere un altro dispositivo, e mettilo in una cartella `devices` accanto al
+file dello show per averlo nei menu.
 
 **Patch MIDI** (Impostazioni, *MIDI*): un nome e una delle porte di uscita della
 macchina del server. Una **cue MIDI** manda una nota on o off, un controller, un

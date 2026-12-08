@@ -334,8 +334,8 @@ Parità con QLab e poi oltre.
       (`docs/protocols/device.schema.json`, versione 1, e `devices.md`): un
       dispositivo ha protocollo, porta e comandi con segnaposto. Il server li
       elenca (`GET /api/devices`); nell'interfaccia si aggiunge una patch da un
-      dispositivo noto e un cue Network ne sceglie i comandi. Non c'è ancora un
-      editor per scriverne di nuovi: si copia un file JSON.
+      dispositivo noto e un cue Network ne sceglie i comandi. Le proprie si mettono in una cartella `devices`
+      accanto allo show; non c'è ancora un editor nell'interfaccia.
 - [ ] Libreria iniziale di dispositivi (ci sono: proiettore PJLink, relè
       Shelly, mixer X32/M32, Resolume Arena, consolle ETC Eos, Companion, QLab,
       un altro MazzaLab; PTZ Panasonic, Q-SYS Core; mancano altri PTZ e processori audio) in un repository pubblico aperto ai contributi.

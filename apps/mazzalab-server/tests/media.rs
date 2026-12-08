@@ -461,3 +461,30 @@ async fn a_media_file_that_changes_on_disk_is_pointed_out_and_read_again() {
     assert_eq!(length, Some(0.1));
     server.stop().await;
 }
+
+#[tokio::test]
+async fn devices_beside_the_show_are_listed_with_the_library() {
+    let dir = show_dir("own-devices");
+    let show = dir.join("show.mazzalab");
+    std::fs::create_dir_all(dir.join("devices")).unwrap();
+    std::fs::write(
+        dir.join("devices").join("lamp.json"),
+        r#"{ "schema": 1, "id": "my-lamp", "name": "My lamp", "protocol": "plain_udp", "port": 9000,
+             "commands": [ { "name": "On", "message": "on" } ] }"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join("devices").join("broken.json"), "{").unwrap();
+    let server = server(Some(&show), empty_workspace(), false).await;
+    let app = mazzalab_server::router(server.handle.clone(), None);
+    let (status, devices) = get(&app, "/api/devices").await;
+    assert_eq!(status, StatusCode::OK);
+    let ids: Vec<_> = devices
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|device| device["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(ids.contains(&"my-lamp".to_owned()) && ids.contains(&"pjlink-projector".to_owned()));
+    server.stop().await;
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -257,10 +257,11 @@ paths:
   /api/devices:
     get:
       tags: [devices]
-      summary: The device descriptions that ship with the server.
+      summary: The device descriptions, built in and beside the show.
       description: |
         What Network cues can send to well-known devices: name, protocol, port
-        and the commands, as the JSON format of `device.schema.json`.
+        and the commands, as the JSON format of `device.schema.json`. Those in a
+        `devices` folder next to the show file are listed too.
       responses:
         "200":
           description: The descriptions, by name.

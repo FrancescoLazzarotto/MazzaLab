@@ -529,10 +529,18 @@ async fn midi() -> Json<Value> {
     Json(json!({ "outputs": ports.0, "inputs": ports.1 }))
 }
 
-/// The descriptions of devices that ship with the server: what Network
-/// cues can send to them.
-async fn devices() -> Json<Vec<mazzalab_network::DeviceDescription>> {
-    Json(mazzalab_network::library())
+/// The descriptions of devices that ship with the server and those in a
+/// `devices` folder beside the show: what Network cues can send to them.
+async fn devices(State(state): State<AppState>) -> Json<Vec<mazzalab_network::DeviceDescription>> {
+    let folder = state
+        .handle
+        .path()
+        .and_then(|path| path.parent().map(|parent| parent.join("devices")));
+    let (devices, problems) = mazzalab_network::library_with(folder.as_deref());
+    for problem in problems {
+        tracing::warn!(%problem, "a device description was not read");
+    }
+    Json(devices)
 }
 
 /// The machine's displays and whether stages are up on them; a server

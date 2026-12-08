@@ -276,6 +276,52 @@ pub fn library() -> Vec<DeviceDescription> {
     devices
 }
 
+/// The descriptions in a folder (every `.json` file of it), and what is wrong
+/// with the files that are not sound, as `file: reason`.
+pub fn load_folder(folder: &std::path::Path) -> (Vec<DeviceDescription>, Vec<String>) {
+    let mut devices = Vec::new();
+    let mut problems = Vec::new();
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return (devices, problems);
+    };
+    let mut files: Vec<_> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .collect();
+    files.sort();
+    for path in files {
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        match std::fs::read_to_string(&path)
+            .map_err(|error| error.to_string())
+            .and_then(|text| parse_device(&text).map_err(|error| error.to_string()))
+        {
+            Ok(device) => devices.push(device),
+            Err(error) => problems.push(format!("{name}: {error}")),
+        }
+    }
+    (devices, problems)
+}
+
+/// The library and the descriptions in a show's own folder, which take the
+/// place of a library one with the same id.
+pub fn library_with(folder: Option<&std::path::Path>) -> (Vec<DeviceDescription>, Vec<String>) {
+    let mut devices = library();
+    let mut problems = Vec::new();
+    if let Some(folder) = folder {
+        let (own, wrong) = load_folder(folder);
+        problems = wrong;
+        for device in own {
+            devices.retain(|known| known.id != device.id);
+            devices.push(device);
+        }
+        devices.sort_by(|a, b| a.name.cmp(&b.name));
+    }
+    (devices, problems)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,6 +336,41 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), BUILT_IN.len(), "ids are unique");
+    }
+
+    #[test]
+    fn a_folder_of_descriptions_adds_to_the_library_and_can_replace_one() {
+        let folder = std::env::temp_dir().join(format!("mazzalab-devices-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut own: serde_json::Value = serde_json::from_str(BUILT_IN[0]).unwrap();
+        own["id"] = "my-lamp".into();
+        own["name"] = "My lamp".into();
+        std::fs::write(folder.join("lamp.json"), own.to_string()).unwrap();
+        own["id"] = "qlab".into();
+        own["name"] = "QLab, mine".into();
+        std::fs::write(folder.join("qlab.json"), own.to_string()).unwrap();
+        std::fs::write(folder.join("broken.json"), "{ nope").unwrap();
+        std::fs::write(folder.join("notes.txt"), "not read").unwrap();
+
+        let (devices, problems) = library_with(Some(&folder));
+        assert!(devices.iter().any(|device| device.id == "my-lamp"));
+        let qlab: Vec<_> = devices
+            .iter()
+            .filter(|device| device.id == "qlab")
+            .collect();
+        assert_eq!(qlab.len(), 1);
+        assert_eq!(qlab[0].name, "QLab, mine");
+        assert_eq!(devices.len(), library().len() + 1);
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].starts_with("broken.json:"), "{problems:?}");
+        // No folder, or one that is not there: just the library.
+        assert_eq!(library_with(None).0.len(), library().len());
+        assert_eq!(
+            library_with(Some(&folder.join("none"))).0.len(),
+            library().len()
+        );
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

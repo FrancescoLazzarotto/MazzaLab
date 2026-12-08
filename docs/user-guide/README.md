@@ -463,7 +463,8 @@ Companion, QLab or another MazzaLab); you type its address. A Network cue on suc
 patch has a **Device command** menu that adds the command's message, with its
 default values, for you to edit. The library is a set of JSON files in an open,
 versioned format ([device descriptions](../protocols/devices.md)): copy one to
-describe another device.
+describe another device, and put it in a `devices` folder beside the show file
+to have it in the menus.
 
 **MIDI patches** (Settings, *MIDI*): a name and one of the server machine's
 output ports. A **MIDI cue** sends a note on or off, a controller, a program

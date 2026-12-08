@@ -6,6 +6,11 @@ the commands it takes, each as a message with `{placeholders}` for what changes 
 itself is written twice, `{{` and `}}`, as in a JSON message). A
 show then picks a command from a list instead of typing the message by hand.
 
+**Your own.** Put a description in a `devices` folder next to the show file (one
+`.json` file each) and it is listed with the built-in ones, in `GET /api/devices`
+and in the patch and cue menus; one with the id of a built-in replaces it. A file
+that is not sound is skipped, and the server's log says why.
+
 A description is a JSON file in the format of [`device.schema.json`](device.schema.json),
 version 1:
 

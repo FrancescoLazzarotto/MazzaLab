@@ -18,7 +18,7 @@ mod device;
 
 pub use device::{
     DeviceCommand, DeviceDescription, DeviceError, DeviceParameter, ParameterType, SCHEMA_VERSION,
-    library, parse_device,
+    library, library_with, load_folder, parse_device,
 };
 
 use std::collections::HashMap;
