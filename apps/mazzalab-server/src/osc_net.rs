@@ -17,6 +17,8 @@ use crate::actor::{ShowHandle, Update};
 /// Per-client OSC state.
 #[derive(Debug, Default)]
 struct Session {
+    /// Where this client asked its UDP replies to go (`/udpReplyPort`).
+    reply_port: Option<u16>,
     updates: bool,
     always_reply: bool,
     /// The passcode given with `/connect`, checked against the show's
@@ -76,6 +78,7 @@ async fn process(
     match &outcome.session {
         Some(SessionRequest::Updates(on)) => session.updates = *on,
         Some(SessionRequest::AlwaysReply(on)) => session.always_reply = *on,
+        Some(SessionRequest::UdpReplyPort(port)) => session.reply_port = Some(*port),
         Some(SessionRequest::Thump) => force = true,
         Some(SessionRequest::Connect { passcode }) => {
             // Answered as QLab does: "ok" and what the passcode allows, or
@@ -111,8 +114,18 @@ fn encode(message: &OscMessage) -> Option<Vec<u8>> {
         .ok()
 }
 
+/// Where replies to a UDP client go: the port it asked for with
+/// `/udpReplyPort`, else `reply_port`, else the port it sent from.
+fn reply_address(from: SocketAddr, asked: Option<u16>, reply_port: Option<u16>) -> SocketAddr {
+    asked
+        .or(reply_port)
+        .map_or(from, |port| SocketAddr::new(from.ip(), port))
+}
+
 /// Serves OSC on a UDP socket. Replies go to the sender's address on
-/// `reply_port`, or back to the sender's own port when `None`.
+/// `reply_port`, or back to the sender's own port when `None`; a client
+/// can ask for another port with `/udpReplyPort`. A client is known by its
+/// address, and by the port it sends from when replies go back there.
 pub async fn serve_udp(socket: UdpSocket, handle: ShowHandle, reply_port: Option<u16>) {
     let mut sessions: HashMap<SocketAddr, Session> = HashMap::new();
     let mut updates = handle.subscribe();
@@ -121,7 +134,7 @@ pub async fn serve_udp(socket: UdpSocket, handle: ShowHandle, reply_port: Option
         tokio::select! {
             received = socket.recv_from(&mut buffer) => {
                 let Ok((length, from)) = received else { continue };
-                let reply_to = reply_port.map_or(from, |port| SocketAddr::new(from.ip(), port));
+                let key = reply_address(from, None, reply_port);
                 let messages = match mazzalab_osc::decode(&buffer[..length]) {
                     Ok(messages) => messages,
                     Err(error) => {
@@ -130,14 +143,13 @@ pub async fn serve_udp(socket: UdpSocket, handle: ShowHandle, reply_port: Option
                     }
                 };
                 let session = sessions
-                    .entry(reply_to)
+                    .entry(key)
                     .or_insert_with(|| Session::new(from));
                 for message in messages {
-                    if let Some(bytes) = process(&handle, &message, session)
-                        .await
-                        .as_ref()
-                        .and_then(encode)
-                    {
+                    let reply = process(&handle, &message, session).await;
+                    // After the message: `/udpReplyPort` is answered where it asks.
+                    let reply_to = reply_address(from, session.reply_port, reply_port);
+                    if let Some(bytes) = reply.as_ref().and_then(encode) {
                         let _ = socket.send_to(&bytes, reply_to).await;
                     }
                 }
@@ -149,15 +161,57 @@ pub async fn serve_udp(socket: UdpSocket, handle: ShowHandle, reply_port: Option
                         session.updates
                             && handle.access(session.passcode.as_deref(), session.local).view
                     };
-                    for (address, _) in sessions.iter().filter(|(_, session)| visible(session)) {
+                    for (address, session) in sessions.iter().filter(|(_, session)| visible(session)) {
+                        let to = reply_address(*address, session.reply_port, None);
                         for packet in &packets {
-                            let _ = socket.send_to(packet, address).await;
+                            let _ = socket.send_to(packet, to).await;
                         }
                     }
                 }
                 Ok(_) | Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => break,
             },
+        }
+    }
+}
+
+/// Serves plain-text messages over TCP: one per line, as typed or as a show
+/// control system sends a string. Nothing is sent back; it is for commands.
+pub async fn serve_text(listener: TcpListener, handle: ShowHandle) {
+    loop {
+        match listener.accept().await {
+            Ok((stream, peer)) => {
+                debug!(%peer, "plain-text client connected");
+                tokio::spawn(text_connection(stream, peer, handle.clone()));
+            }
+            Err(error) => warn!(%error, "plain-text accept failed"),
+        }
+    }
+}
+
+/// The longest line read; a longer one is cut off.
+const MAX_LINE: usize = 8192;
+
+async fn text_connection(mut stream: TcpStream, peer: SocketAddr, handle: ShowHandle) {
+    let mut session = Session::new(peer);
+    let mut pending: Vec<u8> = Vec::new();
+    let mut buffer = [0_u8; 4096];
+    loop {
+        let length = match stream.read(&mut buffer).await {
+            Ok(0) | Err(_) => break,
+            Ok(length) => length,
+        };
+        for byte in &buffer[..length] {
+            // A line ends at a line feed or a carriage return.
+            if *byte == b'\n' || *byte == b'\r' {
+                let line = String::from_utf8_lossy(&pending).into_owned();
+                pending.clear();
+                if let Some(message) = mazzalab_osc::parse_text(&line) {
+                    let _ = process(&handle, &message, &mut session).await;
+                }
+            } else if pending.len() < MAX_LINE {
+                pending.push(*byte);
+            }
         }
     }
 }

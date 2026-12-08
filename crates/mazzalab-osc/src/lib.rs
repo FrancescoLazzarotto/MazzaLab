@@ -17,9 +17,11 @@
 mod command;
 mod reply;
 pub mod slip;
+mod text;
 
 pub use command::{Arg, Command, CueMethod, CueSelector, ParseError, PropertyOp, Request, parse};
 pub use reply::{Reply, ReplyStatus};
+pub use text::parse_text;
 
 use rosc::{OscMessage, OscPacket};
 
@@ -27,6 +29,8 @@ use rosc::{OscMessage, OscPacket};
 pub const DEFAULT_PORT: u16 = 53000;
 /// Port to which replies to UDP commands are sent.
 pub const DEFAULT_REPLY_PORT: u16 = 53001;
+/// Port on which plain-text messages are received (TCP), one per line.
+pub const DEFAULT_TEXT_PORT: u16 = 53535;
 
 /// Decodes one UDP datagram (or one SLIP frame) into its messages,
 /// flattening bundles in order.

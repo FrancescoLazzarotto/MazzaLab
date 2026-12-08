@@ -14,7 +14,11 @@ use crate::{Command, Show, ShowError, duration_mut};
 pub enum SessionRequest {
     Updates(bool),
     AlwaysReply(bool),
-    Connect { passcode: Option<String> },
+    /// Replies to this client's UDP messages go to this port from now on.
+    UdpReplyPort(u16),
+    Connect {
+        passcode: Option<String>,
+    },
     Disconnect,
     Thump,
 }
@@ -186,6 +190,7 @@ impl Show {
             Osc::Cue { cue, method } => self.cue_method(cue, method),
             Osc::Updates(on) => OscOutcome::session(SessionRequest::Updates(*on)),
             Osc::AlwaysReply(on) => OscOutcome::session(SessionRequest::AlwaysReply(*on)),
+            Osc::UdpReplyPort(port) => OscOutcome::session(SessionRequest::UdpReplyPort(*port)),
             Osc::Connect { passcode } => OscOutcome::session(SessionRequest::Connect {
                 passcode: passcode.clone(),
             }),

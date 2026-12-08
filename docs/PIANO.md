@@ -244,7 +244,9 @@ Parità con QLab e poi oltre.
       cue di apertura e chiusura.
 
 ### Modalità di lavoro
-- [ ] Modalità show e modalità edit, con blocco e password.
+- [x] Modalità show e modalità edit; la modalità show si blocca con un PIN
+      (per dispositivo: chi lo ha fa tornare in edit), e le parole d'ordine
+      dello show danno ruoli diversi (vista, controllo, modifica).
 - [ ] Mappa dei tasti configurabile: i tasti del trasporto (GO, stop, pausa,
       standby, panic) si cambiano per dispositivo; mancano gli altri tasti.
 - [x] Vista "solo show" per tablet (`/?view=show`): GO grande, standby, note,
@@ -274,8 +276,9 @@ Parità con QLab e poi oltre.
 - [ ] **OSC completo**: coprire i circa 1.100 metodi documentati da QLab,
       in ordine di uso reale, con test di conformità basati sulla
       documentazione pubblica.
-- [ ] Porta OSC in testo semplice (53535), `/udpReplyPort`, indirizzi con
-      `/workspace/{id o nome}`, `/alwaysReply`.
+- [x] Porta OSC in testo semplice (TCP 53535, una riga per messaggio, senza
+      risposte), `/udpReplyPort` per client, indirizzi con
+      `/workspace/{id o nome}` e `/alwaysReply`.
 - [x] Password e permessi (view, edit, control) per OSC e web, con la
       schermata del codice e i comandi disattivati nell'interfaccia.
 - [x] **API pubblica documentata**: OpenAPI 3.1 per l'HTTP e JSON Schema dei

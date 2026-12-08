@@ -121,6 +121,8 @@ pub enum Command {
     /// Subscribe to (or stop) push updates.
     Updates(bool),
     AlwaysReply(bool),
+    /// Where this client's UDP replies go from now on, on its own host.
+    UdpReplyPort(u16),
     Connect {
         passcode: Option<String>,
     },
@@ -209,6 +211,20 @@ pub fn parse(address: &str, args: &[Arg]) -> Result<Request, ParseError> {
         },
         ["updates"] => Command::Updates(bool_arg()?),
         ["alwaysReply"] => Command::AlwaysReply(bool_arg()?),
+        ["udpReplyPort"] => Command::UdpReplyPort(
+            args.first()
+                .and_then(|arg| match arg {
+                    Arg::Int(port) => u16::try_from(*port).ok(),
+                    Arg::Float(port) if port.fract() == 0.0 => u16::try_from(*port as i64).ok(),
+                    Arg::String(port) => port.trim().parse().ok(),
+                    _ => None,
+                })
+                .filter(|port| *port != 0)
+                .ok_or_else(|| ParseError::MissingArgument {
+                    address: address.to_owned(),
+                    expected: "port number",
+                })?,
+        ),
         ["connect"] => Command::Connect {
             passcode: args.first().and_then(Arg::as_str).map(str::to_owned),
         },

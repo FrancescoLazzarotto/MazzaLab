@@ -413,6 +413,8 @@ GO. Un cue ne può avere più d'uno.
 indirizzi del dizionario OSC pubblico di QLab 5 (`/go`, `/cue/1/start`,
 `/cue/selected/name`...), quindi le superfici di controllo pensate per QLab
 funzionano. L'elenco di cosa è supportato è nel [documento OSC](../protocols/osc.md).
+Anche una riga di testo semplice inviata via TCP alla porta 53535
+(`/cue/3/name "Pioggia"`) funziona, per gli strumenti che non parlano OSC.
 
 ## 12. Cue di rete e MIDI, timecode in uscita
 

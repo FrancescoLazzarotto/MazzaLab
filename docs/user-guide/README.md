@@ -395,7 +395,9 @@ can have several.
 **Remote control by OSC.** The server answers on port 53000 the same
 addresses as QLab 5's public OSC dictionary (`/go`, `/cue/1/start`,
 `/cue/selected/name`...), so control surfaces made for QLab work. The list of
-what is supported is in the [OSC document](../protocols/osc.md).
+what is supported is in the [OSC document](../protocols/osc.md). A line of plain
+text sent over TCP to port 53535 (`/cue/3/name "Rain"`) works too, for tools that
+cannot speak OSC.
 
 ## 12. Network and MIDI cues, timecode out
 

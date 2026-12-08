@@ -59,6 +59,9 @@ pub struct ServerConfig {
     /// Where UDP replies go on the sender's host; `None` replies to the
     /// sender's own port.
     pub udp_reply_port: Option<u16>,
+    /// Port for plain-text messages over TCP (one per line, no replies);
+    /// 0 picks a free port and `None` leaves it off.
+    pub text_port: Option<u16>,
     /// HTTP/WebSocket port; 0 picks a free port.
     pub http_port: u16,
     /// Directory with the built web UI to serve.
@@ -100,6 +103,7 @@ impl Default for ServerConfig {
             bind: IpAddr::V4(Ipv4Addr::UNSPECIFIED),
             osc_port: mazzalab_osc::DEFAULT_PORT,
             udp_reply_port: Some(mazzalab_osc::DEFAULT_REPLY_PORT),
+            text_port: None,
             http_port: DEFAULT_HTTP_PORT,
             ui_dir: None,
             autosave: Some(Duration::from_secs(15)),
@@ -121,6 +125,8 @@ pub struct RunningServer {
     pub handle: ShowHandle,
     pub osc_udp: SocketAddr,
     pub osc_tcp: SocketAddr,
+    /// Where plain-text messages are read, if that is on.
+    pub text: Option<SocketAddr>,
     pub http: SocketAddr,
     tasks: Vec<JoinHandle<()>>,
 }
@@ -201,6 +207,14 @@ pub async fn start(
     let osc_udp = udp.local_addr()?;
     let tcp = TcpListener::bind((config.bind, osc_udp.port())).await?;
     let osc_tcp = tcp.local_addr()?;
+    let text_listener = match config.text_port {
+        Some(port) => Some(TcpListener::bind((config.bind, port)).await?),
+        None => None,
+    };
+    let text = text_listener
+        .as_ref()
+        .map(TcpListener::local_addr)
+        .transpose()?;
     let http_listener = TcpListener::bind((config.bind, config.http_port)).await?;
     let http = http_listener.local_addr()?;
 
@@ -234,6 +248,9 @@ pub async fn start(
             }
         }),
     ];
+    if let Some(listener) = text_listener {
+        tasks.push(tokio::spawn(osc_net::serve_text(listener, handle.clone())));
+    }
     if config.announce {
         match announce::announce(config.bind, http.port(), osc_udp.port()) {
             // Held until the server stops; dropping it says goodbye on the network.
@@ -254,6 +271,7 @@ pub async fn start(
         handle,
         osc_udp,
         osc_tcp,
+        text,
         http,
         tasks,
     })

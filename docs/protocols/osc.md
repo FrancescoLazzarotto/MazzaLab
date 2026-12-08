@@ -12,8 +12,30 @@ reprogramming. Parsing lives in `crates/mazzalab-osc`, execution in
 | Commands | UDP and TCP, port **53000** |
 | UDP replies | port **53001** |
 | TCP framing | SLIP, double END (OSC 1.1) |
+| Plain text | TCP, port **53535** (`--text-port`, `--no-text-port`) |
 
-Prefix any message with `/workspace/{id}` to address one workspace.
+Prefix any message with `/workspace/{id}` (the id or the show's name) to
+address one workspace.
+
+### Plain text
+
+Each line sent to port 53535 is one message: the address and its arguments,
+separated by spaces. A whole number is an integer, a number with a fraction a
+float, `true` and `false` booleans and anything else a string; double quotes
+(with `\"` inside) keep spaces in a string. A line ends at a line feed or a
+carriage return. Nothing is sent back: it is for commands.
+
+```text
+/cue/3/start
+/cue/3/name "Rain, loud"
+/cue/3/preWait 2.5
+```
+
+### UDP replies
+
+Replies to a UDP client go to port 53001 of its host. `/udpReplyPort {port}`
+changes that for the client (by its address) from then on; the port must be
+1 to 65535.
 
 ## Supported today (parsed)
 
@@ -67,8 +89,8 @@ undoable like any other edit.
 
 ## Not yet supported
 
-`load` and `preview` on cues, passcodes, the plain-text port 53535 and
-`/udpReplyPort`.
+Most of the roughly 1,100 methods of the QLab dictionary: see the table above
+for what is read today.
 
 ## `/live` values
 

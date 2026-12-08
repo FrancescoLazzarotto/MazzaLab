@@ -31,6 +31,12 @@ struct Args {
     /// Port on the client's host that UDP replies are sent to.
     #[arg(long, default_value_t = mazzalab_osc::DEFAULT_REPLY_PORT)]
     udp_reply_port: u16,
+    /// Port for plain-text messages over TCP, one per line (no replies).
+    #[arg(long, default_value_t = mazzalab_osc::DEFAULT_TEXT_PORT)]
+    text_port: u16,
+    /// Do not listen for plain-text messages.
+    #[arg(long)]
+    no_text_port: bool,
     /// HTTP / WebSocket port.
     #[arg(long, default_value_t = DEFAULT_HTTP_PORT)]
     http_port: u16,
@@ -104,6 +110,7 @@ async fn main() -> ExitCode {
         bind: args.bind,
         osc_port: args.osc_port,
         udp_reply_port: Some(args.udp_reply_port),
+        text_port: (!args.no_text_port).then_some(args.text_port),
         http_port: args.http_port,
         ui_dir: args.ui_dir,
         recovered,
