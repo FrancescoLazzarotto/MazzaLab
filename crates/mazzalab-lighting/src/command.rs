@@ -28,11 +28,13 @@ pub struct Assignment {
     /// How long this level takes to get there, when the line says (`@ 50
     /// fade 3`); otherwise the fade of the cue or the programmer.
     pub fade: Option<Duration>,
+    /// How long to wait before the level starts to move (`@ 50 delay 2`).
+    pub delay: Option<Duration>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum LightError {
-    #[error("{0:?} is not a fade time; write \"fade\" and seconds, like \"@ 50 fade 3\"")]
+    #[error("{0:?} is not a time; write \"fade\" or \"delay\" and seconds, like \"@ 50 fade 3\"")]
     BadFade(String),
     #[error("a light command reads \"channels @ level\", like \"1 thru 10 @ 50\"")]
     NoLevel,
@@ -97,29 +99,60 @@ enum Value {
     Colour([f32; 3]),
 }
 
-/// A value with its `fade seconds` taken off the end.
-fn split_fade(text: &str) -> Result<(&str, Option<Duration>), LightError> {
-    let lower = text.to_ascii_lowercase();
-    let Some(at) = lower.rmatch_indices("fade").map(|(at, _)| at).find(|&at| {
-        let before = lower[..at].chars().next_back();
-        before.is_none_or(char::is_whitespace)
-            && lower[at + 4..].starts_with(|c: char| c.is_whitespace())
-    }) else {
-        return Ok((text, None));
-    };
-    let seconds = text[at + 4..].trim();
-    let bad = || LightError::BadFade(seconds.to_owned());
-    let number: f32 = seconds
-        .strip_suffix('s')
-        .unwrap_or(seconds)
-        .trim()
-        .replace(',', ".")
-        .parse()
-        .map_err(|_| bad())?;
-    if !number.is_finite() || !(0.0..=3600.0).contains(&number) {
-        return Err(bad());
+/// How long a line takes to start and to get there, from the ends of it.
+#[derive(Debug, Clone, Copy, Default)]
+struct Timing {
+    fade: Option<Duration>,
+    delay: Option<Duration>,
+}
+
+/// A value with its `fade seconds` and `delay seconds` taken off the end,
+/// in either order.
+fn split_timing(mut text: &str) -> Result<(&str, Timing), LightError> {
+    let mut timing = Timing::default();
+    loop {
+        let lower = text.to_ascii_lowercase();
+        // The last of the two words that stands alone.
+        let found = ["fade", "delay"]
+            .into_iter()
+            .filter_map(|word| {
+                lower
+                    .rmatch_indices(word)
+                    .map(|(at, _)| at)
+                    .find(|&at| {
+                        let before = lower[..at].chars().next_back();
+                        before.is_none_or(char::is_whitespace)
+                            && lower[at + word.len()..]
+                                .chars()
+                                .next()
+                                .is_some_and(char::is_whitespace)
+                    })
+                    .map(|at| (at, word))
+            })
+            .max_by_key(|(at, _)| *at);
+        let Some((at, word)) = found else {
+            return Ok((text, timing));
+        };
+        let seconds = text[at + word.len()..].trim();
+        let bad = || LightError::BadFade(seconds.to_owned());
+        let number: f32 = seconds
+            .strip_suffix('s')
+            .unwrap_or(seconds)
+            .trim()
+            .replace(',', ".")
+            .parse()
+            .map_err(|_| bad())?;
+        if !number.is_finite() || !(0.0..=3600.0).contains(&number) {
+            return Err(bad());
+        }
+        let time = Some(Duration::from_secs_f32(number));
+        if word == "fade" {
+            timing.fade = timing.fade.or(time);
+        } else {
+            timing.delay = timing.delay.or(time);
+        }
+        text = &text[..at];
     }
-    Ok((&text[..at], Some(Duration::from_secs_f32(number))))
 }
 
 fn read_value(text: &str) -> Result<Value, LightError> {
@@ -548,12 +581,11 @@ impl<'a> Patch<'a> {
             .split_once('@')
             .or_else(|| line.split_once('='))
             .ok_or(LightError::NoLevel)?;
-        let (value, fade) = split_fade(value)?;
+        let (value, timing) = split_timing(value)?;
         let mut assignments = self.parse_value(selection, value, palettes)?;
-        if fade.is_some() {
-            for assignment in &mut assignments {
-                assignment.fade = assignment.fade.or(fade);
-            }
+        for assignment in &mut assignments {
+            assignment.fade = assignment.fade.or(timing.fade);
+            assignment.delay = assignment.delay.or(timing.delay);
         }
         Ok(assignments)
     }
@@ -614,6 +646,7 @@ impl<'a> Patch<'a> {
                             level,
                             intensity,
                             fade: None,
+                            delay: None,
                         });
                     }
                 }
@@ -745,6 +778,7 @@ fn colour_assignments(fixture: &Fixture, colour: [f32; 3]) -> Result<Vec<Assignm
             level,
             intensity: false,
             fade: None,
+            delay: None,
         });
     }
     Ok(assignments)
@@ -803,6 +837,14 @@ mod tests {
         };
         assert_eq!(fade("1 thru 3 @ 50"), [None]);
         assert_eq!(fade("1 thru 3 @ 50 fade 3"), [secs(3.0)]);
+        let both = patch.parse("1 @ 50 delay 2 fade 3").unwrap();
+        assert_eq!((both[0].delay, both[0].fade), (secs(2.0), secs(3.0)));
+        let both = patch.parse("1 @ 50 fade 3 delay 1,5s").unwrap();
+        assert_eq!((both[0].delay, both[0].fade), (secs(1.5), secs(3.0)));
+        assert!(matches!(
+            patch.parse("1 @ 50 delay"),
+            Err(LightError::BadFade(_)) | Err(LightError::BadLevel(_))
+        ));
         assert_eq!(fade("1 @ full FADE 2,5s"), [secs(2.5)]);
         assert_eq!(fade("back @ #ff0000 fade 4"), [secs(4.0); 3]);
         // A palette takes the time of the line unless one of its own lines has one.

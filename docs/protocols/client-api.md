@@ -423,7 +423,8 @@ selects, or `parameter @ value` for that parameter of the selected fixtures
 an unknown or empty one makes the line unreadable.
 
 A level line may end with `fade seconds` (`back @ #ff8000 fade 5`, or after a
-palette), which takes the place of the cue's fade for that line.
+palette), which takes the place of the cue's fade for that line, and with
+`delay seconds`, how long to wait before it starts (`@ 50 delay 2 fade 3`).
 
 A line may instead be an effect, `selection effect kind [rate hz] [period s]
 [depth %] [spread %]`, with kind `sine`, `ramp`, `square`, `chase`, `random`, `rainbow` or `circle`

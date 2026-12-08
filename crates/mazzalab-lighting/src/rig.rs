@@ -77,20 +77,22 @@ impl Default for Rig {
 fn start(layer: &mut Layer, assignments: &[Assignment], fade: Duration, now: Duration, seq: u64) {
     for assignment in assignments {
         let fade = assignment.fade.unwrap_or(fade);
+        let delay = assignment.delay.unwrap_or_default();
         let to = assignment.level.clamp(0.0, 1.0);
         for slot in &assignment.slots {
             let channel = layer.channels.entry(*slot).or_default();
             channel.intensity = assignment.intensity;
             channel.seq = seq;
-            if fade.is_zero() {
+            if fade.is_zero() && delay.is_zero() {
                 channel.level = to;
                 channel.fade = None;
             } else {
+                // A delay alone is a jump that waits: a fade of one millisecond.
                 channel.fade = Some(Fade {
                     from: channel.level,
                     to,
-                    start: now,
-                    length: fade,
+                    start: now + delay,
+                    length: fade.max(Duration::from_millis(1)),
                 });
             }
         }
@@ -393,6 +395,7 @@ mod tests {
             level,
             intensity: false,
             fade: None,
+            delay: None,
         }
     }
 
@@ -406,6 +409,26 @@ mod tests {
         rig.advance(Duration::from_secs(1));
         assert_eq!(rig.level(slot(1, 2)), 1.0);
         assert!((rig.level(slot(1, 1)) - 0.25).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_level_can_wait_before_it_moves() {
+        let mut rig = Rig::new();
+        let mut late = colour(1, 1.0);
+        late.delay = Some(Duration::from_secs(2));
+        let mut slow = colour(2, 1.0);
+        slow.delay = Some(Duration::from_secs(1));
+        slow.fade = Some(Duration::from_secs(2));
+        rig.apply(&[late, slow], Duration::ZERO, Duration::ZERO);
+        rig.advance(Duration::from_millis(900));
+        assert_eq!((rig.level(slot(1, 1)), rig.level(slot(1, 2))), (0.0, 0.0));
+        rig.advance(Duration::from_secs(2));
+        assert_eq!(rig.level(slot(1, 1)), 0.0);
+        assert!((rig.level(slot(1, 2)) - 0.5).abs() < 1e-4);
+        rig.advance(Duration::from_millis(2100));
+        assert_eq!(rig.level(slot(1, 1)), 1.0);
+        rig.advance(Duration::from_secs(4));
+        assert_eq!(rig.level(slot(1, 2)), 1.0);
     }
 
     #[test]

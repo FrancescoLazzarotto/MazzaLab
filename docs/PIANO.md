@@ -354,8 +354,8 @@ Parità con QLab e poi oltre.
 - [x] Light cue con comandi testuali in stile console (`1 thru 10 @ 50`),
       fixture e gruppi per nome, parametri e colori. Palette con nome
       (`front wash @ $warm`, anche per un parametro: `pan @ 25`). Una riga può
-      avere un tempo suo (`@ 50 fade 3`), al posto della durata del cue; manca
-      un ritardo per riga.
+      avere un tempo suo (`@ 50 fade 3`), al posto della durata del cue, e un ritardo
+      (`delay 2`).
 - [ ] Effetti: fatti chase, onde (sine, ramp, square) e random, come righe
       `selezione effect tipo rate/depth/spread` di un cue Luce con "mantieni la
       scena" (moltiplicano il livello della scena). Fatti l'arcobaleno sui
