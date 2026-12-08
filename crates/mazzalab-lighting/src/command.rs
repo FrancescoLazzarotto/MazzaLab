@@ -1,5 +1,7 @@
 //! The text of light cues: `selection @ level`.
 
+use std::time::Duration;
+
 use mazzalab_core::{Fixture, FixtureGroup, Palette, WorkspaceSettings};
 use thiserror::Error;
 
@@ -23,10 +25,15 @@ pub struct Assignment {
     /// the looks held beside this one, rather than colours or positions,
     /// where the latest takes precedence.
     pub intensity: bool,
+    /// How long this level takes to get there, when the line says (`@ 50
+    /// fade 3`); otherwise the fade of the cue or the programmer.
+    pub fade: Option<Duration>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum LightError {
+    #[error("{0:?} is not a fade time; write \"fade\" and seconds, like \"@ 50 fade 3\"")]
+    BadFade(String),
     #[error("a light command reads \"channels @ level\", like \"1 thru 10 @ 50\"")]
     NoLevel,
     #[error("{0:?} is not a level; use 0 to 100, \"full\", \"out\" or a colour like #ff8000")]
@@ -88,6 +95,31 @@ enum Value {
     Level(f32),
     /// Red, green and blue, each from 0.0 to 1.0.
     Colour([f32; 3]),
+}
+
+/// A value with its `fade seconds` taken off the end.
+fn split_fade(text: &str) -> Result<(&str, Option<Duration>), LightError> {
+    let lower = text.to_ascii_lowercase();
+    let Some(at) = lower.rmatch_indices("fade").map(|(at, _)| at).find(|&at| {
+        let before = lower[..at].chars().next_back();
+        before.is_none_or(char::is_whitespace)
+            && lower[at + 4..].starts_with(|c: char| c.is_whitespace())
+    }) else {
+        return Ok((text, None));
+    };
+    let seconds = text[at + 4..].trim();
+    let bad = || LightError::BadFade(seconds.to_owned());
+    let number: f32 = seconds
+        .strip_suffix('s')
+        .unwrap_or(seconds)
+        .trim()
+        .replace(',', ".")
+        .parse()
+        .map_err(|_| bad())?;
+    if !number.is_finite() || !(0.0..=3600.0).contains(&number) {
+        return Err(bad());
+    }
+    Ok((&text[..at], Some(Duration::from_secs_f32(number))))
 }
 
 fn read_value(text: &str) -> Result<Value, LightError> {
@@ -482,11 +514,29 @@ impl<'a> Patch<'a> {
         Ok(assignments)
     }
 
+    /// A line with a level, a colour or a palette, which may end with
+    /// `fade seconds` to take its own time.
     fn parse_value_line(&self, line: &str, palettes: bool) -> Result<Vec<Assignment>, LightError> {
         let (selection, value) = line
             .split_once('@')
             .or_else(|| line.split_once('='))
             .ok_or(LightError::NoLevel)?;
+        let (value, fade) = split_fade(value)?;
+        let mut assignments = self.parse_value(selection, value, palettes)?;
+        if fade.is_some() {
+            for assignment in &mut assignments {
+                assignment.fade = assignment.fade.or(fade);
+            }
+        }
+        Ok(assignments)
+    }
+
+    fn parse_value(
+        &self,
+        selection: &str,
+        value: &str,
+        palettes: bool,
+    ) -> Result<Vec<Assignment>, LightError> {
         if let Some(name) = value.trim().strip_prefix('$') {
             if !palettes {
                 return Err(LightError::NestedPalette(format!("${name}")));
@@ -536,6 +586,7 @@ impl<'a> Patch<'a> {
                             slots,
                             level,
                             intensity,
+                            fade: None,
                         });
                     }
                 }
@@ -666,6 +717,7 @@ fn colour_assignments(fixture: &Fixture, colour: [f32; 3]) -> Result<Vec<Assignm
             slots: vec![slot],
             level,
             intensity: false,
+            fade: None,
         });
     }
     Ok(assignments)
@@ -705,6 +757,50 @@ mod tests {
             Line::Effect(effect) => effect,
             other => panic!("{line}: {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_line_can_take_its_own_time() {
+        let fixtures = [
+            Fixture::dimmer("Back", 1, 3).with_parameters(["red", "green", "blue"]),
+            Fixture::dimmer("Front", 1, 20),
+        ];
+        let palettes = [Palette {
+            name: "Warm".into(),
+            lines: vec!["#ff8000".into(), "red @ 50 fade 1".into()],
+        }];
+        let patch = Patch::new(&fixtures, &[]).with_palettes(&palettes);
+        let secs = |s: f32| Some(Duration::from_secs_f32(s));
+        let fade = |line: &str| -> Vec<Option<Duration>> {
+            patch.parse(line).unwrap().iter().map(|a| a.fade).collect()
+        };
+        assert_eq!(fade("1 thru 3 @ 50"), [None]);
+        assert_eq!(fade("1 thru 3 @ 50 fade 3"), [secs(3.0)]);
+        assert_eq!(fade("1 @ full FADE 2,5s"), [secs(2.5)]);
+        assert_eq!(fade("back @ #ff0000 fade 4"), [secs(4.0); 3]);
+        // A palette takes the time of the line unless one of its own lines has one.
+        assert_eq!(
+            fade("back @ $warm fade 2"),
+            [secs(2.0), secs(2.0), secs(2.0), secs(1.0), secs(1.0)]
+        );
+        // A name with "fade" in it is not a time.
+        let fades = [Fixture::dimmer("Fade", 1, 9)];
+        assert_eq!(
+            Patch::new(&fades, &[]).parse("fade @ 50").unwrap()[0].fade,
+            None
+        );
+        assert!(matches!(
+            patch.parse("1 @ 50 fade"),
+            Err(LightError::BadFade(_)) | Err(LightError::BadLevel(_))
+        ));
+        assert!(matches!(
+            patch.parse("1 @ 50 fade soon"),
+            Err(LightError::BadFade(_))
+        ));
+        assert!(matches!(
+            patch.parse("1 @ 50 fade -1"),
+            Err(LightError::BadFade(_))
+        ));
     }
 
     #[test]

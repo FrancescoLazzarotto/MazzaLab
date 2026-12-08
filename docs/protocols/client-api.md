@@ -418,6 +418,9 @@ selects, or `parameter @ value` for that parameter of the selected fixtures
 (only fixtures and groups, not bare addresses). A palette cannot use another;
 an unknown or empty one makes the line unreadable.
 
+A level line may end with `fade seconds` (`back @ #ff8000 fade 5`, or after a
+palette), which takes the place of the cue's fade for that line.
+
 A line may instead be an effect, `selection effect kind [rate hz] [period s]
 [depth %] [spread %]`, with kind `sine`, `ramp`, `square`, `chase`, `random` or `rainbow`
 (rate 0.01 to 20, default 1 Hz; depth and spread 0 to 100, default 100 and 0).

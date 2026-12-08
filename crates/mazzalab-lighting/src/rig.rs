@@ -76,6 +76,7 @@ impl Default for Rig {
 
 fn start(layer: &mut Layer, assignments: &[Assignment], fade: Duration, now: Duration, seq: u64) {
     for assignment in assignments {
+        let fade = assignment.fade.unwrap_or(fade);
         let to = assignment.level.clamp(0.0, 1.0);
         for slot in &assignment.slots {
             let channel = layer.channels.entry(*slot).or_default();
@@ -384,7 +385,20 @@ mod tests {
             slots: vec![slot(1, channel)],
             level,
             intensity: false,
+            fade: None,
         }
+    }
+
+    #[test]
+    fn a_level_with_its_own_fade_ignores_the_one_of_the_cue() {
+        let mut rig = Rig::new();
+        let mut slow = colour(1, 1.0);
+        slow.fade = Some(Duration::from_secs(4));
+        let quick = colour(2, 1.0);
+        rig.apply(&[slow, quick], Duration::from_secs(1), Duration::ZERO);
+        rig.advance(Duration::from_secs(1));
+        assert_eq!(rig.level(slot(1, 2)), 1.0);
+        assert!((rig.level(slot(1, 1)) - 0.25).abs() < 1e-4);
     }
 
     #[test]

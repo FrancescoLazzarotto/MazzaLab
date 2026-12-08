@@ -327,7 +327,10 @@ all @ out
 A selection joins terms with `+`: an address (1 to 512, `2/7` for universe 2),
 a range (`1 thru 10`), `all` for a universe, or the name of a fixture or group.
 `name.parameter` sets one parameter. The value is a percentage, `full`, `out`,
-or a colour `#rrggbb`. The cue's *duration* is the fade time. A cue changes only
+or a colour `#rrggbb`. The cue's *duration* is the fade time; a line can take
+its own by ending with `fade` and seconds (`back @ #ff8000 fade 5`, also after
+a palette: `front @ $warm fade 2`), so one cue can bring some lights up slowly
+and others at once. A cue changes only
 the slots it names, so looks build on each other; stopping it or pressing
 Panic leaves the lights as they are. For a blackout use `all @ out`. The DMX
 panel at the right shows the lit slots, with the fixtures' names, and has a

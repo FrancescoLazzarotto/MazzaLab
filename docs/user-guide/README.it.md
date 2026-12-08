@@ -339,7 +339,9 @@ all @ out
 Una selezione unisce i termini con `+`: un indirizzo (da 1 a 512, `2/7` per
 l'universo 2), un intervallo (`1 thru 10`), `all` per un universo, o il nome di
 una fixture o di un gruppo. `nome.parametro` imposta un solo parametro. Il
-valore è una percentuale, `full`, `out`, o un colore `#rrggbb`. La *durata* della
+valore è una percentuale, `full`, `out`, o un colore `#rrggbb`. Una riga può avere un tempo suo, finendo con `fade` e i
+secondi (`back @ #ff8000 fade 5`, anche dopo una palette: `front @ $warm fade 2`):
+così un cue porta su lentamente alcune luci e subito le altre. La *durata* della
 cue è il tempo del fade. Un cue cambia solo gli slot che nomina, quindi i look
 si sommano; fermarla o premere Panic lascia le luci dove sono. Per un blackout
 usa `all @ out`. Il pannello DMX a destra mostra gli slot accesi, coi nomi delle
