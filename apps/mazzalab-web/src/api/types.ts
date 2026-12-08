@@ -262,7 +262,7 @@ export type Cue = CueBase &
     | { type: "fade"; duration?: number; curve?: FadeCurve; level_db?: number; relative?: boolean; matrix?: Matrix; opacity?: number; geometry?: Geometry; stop_target_when_done?: boolean }
     | { type: "network"; patch?: string; message: string; duration?: number }
     | { type: "midi"; patch?: string; message: MidiMessage }
-    | { type: "midi_file"; file?: string; rate?: number }
+    | { type: "midi_file"; file?: string; patch?: string; rate?: number; media_duration?: number }
     | {
         type: "timecode";
         signal?: TimecodeSignal;

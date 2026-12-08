@@ -604,15 +604,24 @@ impl Show {
             channels,
         });
         let changed = self.engine.edit_workspace(|workspace| {
-            let Some(CueKind::Audio(audio)) = workspace.find_cue_mut(cue).map(|cue| &mut cue.kind)
-            else {
-                return false;
-            };
-            let duration = duration.or(audio.media_duration);
-            let changed = audio.media_duration != duration || audio.media_channels != channels;
-            audio.media_duration = duration;
-            audio.media_channels = channels;
-            changed
+            match workspace.find_cue_mut(cue).map(|cue| &mut cue.kind) {
+                Some(CueKind::Audio(audio)) => {
+                    let duration = duration.or(audio.media_duration);
+                    let changed =
+                        audio.media_duration != duration || audio.media_channels != channels;
+                    audio.media_duration = duration;
+                    audio.media_channels = channels;
+                    changed
+                }
+                // A MIDI file has no channels to count: only its length.
+                Some(CueKind::MidiFile(midi)) => {
+                    let duration = duration.or(midi.media_duration);
+                    let changed = midi.media_duration != duration;
+                    midi.media_duration = duration;
+                    changed
+                }
+                _ => false,
+            }
         });
         if changed {
             self.revision += 1;

@@ -161,7 +161,7 @@ does not know are ignored and the type defaults to Memo.
 | **Wait** | does nothing for its duration (useful with auto-follow) |
 | **Memo** | a note in the list; does nothing |
 
-A **Mic** cue plays a live input through the show's outputs while it runs: pick the input and the channels (`1, 2` or `1-4`), a level, a fade in, and optionally the routing, as for an audio cue. Camera and MIDI File cues can be added but do not do anything yet.
+A **Mic** cue plays a live input through the show's outputs while it runs: pick the input and the channels (`1, 2` or `1-4`), a level, a fade in, and optionally the routing, as for an audio cue. A Camera cue can be added but does not do anything yet.
 
 A **Script** cue runs a short [Lua](https://www.lua.org/manual/5.4/) script when it starts. The script asks the show to do things and the show does them when the script ends, in order:
 
@@ -413,6 +413,12 @@ for plain protocols (with `\n`, `\r`, `\t`, `\xHH`).
 output ports. A **MIDI cue** sends a note on or off, a controller, a program
 change, SysEx bytes, or MIDI Show Control (device, command format, command, cue
 number and list).
+
+A **MIDI File** cue plays a Standard MIDI File (format 0 or 1, with tempo
+changes) to a MIDI patch, at a rate you choose. Its length is the file's, read
+by the server; pause holds it with the notes off, stop turns them off, and a
+cue loaded to a time starts that far in, with the programs and controllers set
+before it. Upload the file from the cue, as for audio.
 
 **Timecode cues** send timecode from a start value for a duration (or until
 stopped) at a frame rate (24, 25, 30 and drop-frame variants). **MTC** goes to a

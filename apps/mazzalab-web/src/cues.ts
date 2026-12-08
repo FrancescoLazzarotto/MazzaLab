@@ -48,8 +48,9 @@ export function actionLength(cue: Cue): number | null {
     case "text":
     case "mic":
     case "camera":
-    case "midi_file":
       return null;
+    case "midi_file":
+      return cue.media_duration === undefined ? null : cue.media_duration / (cue.rate ?? 1);
     default:
       return 0;
   }
@@ -73,6 +74,7 @@ export const CUE_TYPES: CueType[] = [
   "fade",
   "network",
   "midi",
+  "midi_file",
   "timecode",
   "group",
   "start",
@@ -93,7 +95,7 @@ export const CUE_TYPES: CueType[] = [
 /** The toolbox, grouped the way operators think of cues. */
 export const TOOLBOX: CueType[][] = [
   ["group", "audio", "mic", "video", "camera", "text"],
-  ["light", "fade", "network", "midi", "timecode"],
+  ["light", "fade", "network", "midi", "midi_file", "timecode"],
   ["start", "stop", "pause", "load", "reset", "devamp", "goto", "target", "arm", "disarm"],
   ["wait", "memo", "script"],
 ];
@@ -109,6 +111,7 @@ export const WORKING_TYPES: ReadonlySet<CueType> = new Set<CueType>([
   "fade",
   "network",
   "midi",
+  "midi_file",
   "group",
   "start",
   "stop",
@@ -244,7 +247,7 @@ export function problemOf(cue: Cue, exists: (id: Id) => boolean): Problem | null
     if (!cue.target) return "no_target";
     if (!exists(cue.target)) return "missing_target";
   }
-  if ((cue.type === "audio" || cue.type === "video") && !cue.file) return "no_file";
+  if ((cue.type === "audio" || cue.type === "video" || cue.type === "midi_file") && !cue.file) return "no_file";
   if (cue.type === "network" && cue.message.trim() === "") return "no_message";
   if (cue.type === "light" && (cue.commands ?? []).length === 0) return "no_commands";
   if (cue.type === "script" && cue.source.trim() === "") return "no_script";

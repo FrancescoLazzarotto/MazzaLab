@@ -426,6 +426,10 @@ pub struct MidiBackend {
     completion: Completion,
     /// MTC being sent, by Timecode cue.
     timecode: HashMap<CueId, mazzalab_midi::MtcGenerator>,
+    /// MIDI files being played, by MIDI File cue.
+    files: HashMap<CueId, mazzalab_midi::FilePlayer>,
+    /// Relative file names start from here.
+    base_dir: PathBuf,
     _listener: Option<mazzalab_midi::Listener>,
 }
 
@@ -482,12 +486,73 @@ impl MidiBackend {
             sender,
             completion,
             timecode: HashMap::new(),
+            files: HashMap::new(),
+            base_dir: PathBuf::from("."),
             _listener: listener,
         }
+    }
+
+    /// The folder the show's relative file names start from.
+    #[must_use]
+    pub fn with_base_dir(mut self, base_dir: &Path) -> Self {
+        self.base_dir = base_dir.to_path_buf();
+        self
     }
 }
 
 impl MidiBackend {
+    /// Starts playing a MIDI File cue's file; says what is wrong if it cannot.
+    fn start_file(
+        &mut self,
+        show: &Show,
+        cue: CueId,
+        midi: &mazzalab_core::MidiFileCue,
+    ) -> Option<String> {
+        let port = match midi_port(
+            &show.workspace().settings.midi_patches,
+            midi.patch.as_deref(),
+        ) {
+            Ok(port) => port.to_owned(),
+            Err(problem) => return Some(problem),
+        };
+        let Some(sender) = self.sender.clone() else {
+            return Some("MIDI cues are disabled".to_owned());
+        };
+        let Some(file) = &midi.file else {
+            return Some("it has no file".to_owned());
+        };
+        let path = self.base_dir.join(file);
+        let sequence = match std::fs::read(&path)
+            .map_err(|error| format!("{}: {error}", path.display()))
+            .and_then(|bytes| {
+                mazzalab_midi::parse_file(&bytes)
+                    .map_err(|error| format!("{}: {error}", path.display()))
+            }) {
+            Ok(sequence) => sequence,
+            Err(problem) => return Some(problem),
+        };
+        // A cue loaded to a time starts that far into the file.
+        let into = show
+            .status()
+            .running
+            .iter()
+            .find(|run| run.cue == cue)
+            .map_or(0.0, |run| run.elapsed);
+        let player = mazzalab_midi::FilePlayer::start_into(
+            std::sync::Arc::new(sequence),
+            into * midi.rate,
+            midi.rate,
+            move |bytes| sender.send_bytes(&port, bytes).is_ok(),
+        );
+        match player {
+            Ok(player) => {
+                self.files.insert(cue, player);
+                None
+            }
+            Err(error) => Some(error.to_string()),
+        }
+    }
+
     /// Starts sending a Timecode cue's MTC; says what is wrong if it cannot.
     fn start_mtc(&mut self, show: &Show, cue: CueId, timecode: &TimecodeCue) -> Option<String> {
         let port = match midi_port(
@@ -529,13 +594,17 @@ impl Output for MidiBackend {
     }
 
     fn restart(&mut self, _show: &Show) -> Result<(), String> {
-        // Generators of Timecode cues go with the old ports.
-        *self = Self::new(self.completion.clone());
+        // Generators of Timecode cues and players of files go with the old ports.
+        *self = Self::new(self.completion.clone()).with_base_dir(&self.base_dir);
         if self.sender.is_some() {
             Ok(())
         } else {
             Err("MIDI is disabled: no MIDI system could be opened".to_owned())
         }
+    }
+
+    fn rebase(&mut self, base: &Path) {
+        self.base_dir = base.to_path_buf();
     }
 
     fn handle(&mut self, show: &Show, events: &[Event]) {
@@ -544,17 +613,24 @@ impl Output for MidiBackend {
             match event.kind {
                 EventKind::Stopped(cue) | EventKind::ActionCompleted(cue) => {
                     self.timecode.remove(&cue);
+                    self.files.remove(&cue);
                     continue;
                 }
                 EventKind::Paused(cue) => {
                     if let Some(generator) = self.timecode.get(&cue) {
                         generator.pause();
                     }
+                    if let Some(player) = self.files.get(&cue) {
+                        player.pause();
+                    }
                     continue;
                 }
                 EventKind::Resumed(cue) => {
                     if let Some(generator) = self.timecode.get(&cue) {
                         generator.resume();
+                    }
+                    if let Some(player) = self.files.get(&cue) {
+                        player.resume();
                     }
                     continue;
                 }
@@ -578,6 +654,7 @@ impl Output for MidiBackend {
                 Some(CueKind::Timecode(timecode)) if timecode.signal == TimecodeSignal::Mtc => {
                     self.start_mtc(show, cue, timecode)
                 }
+                Some(CueKind::MidiFile(midi)) => self.start_file(show, cue, midi),
                 _ => continue,
             };
             if let Some(problem) = problem {

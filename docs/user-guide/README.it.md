@@ -163,8 +163,7 @@ ignorate e il tipo di default è Memo.
 | **Wait** | non fa nulla per la sua durata (utile con l'auto-follow) |
 | **Memo** | una nota nella lista; non fa nulla |
 
-Un cue **Mic** porta un ingresso dal vivo sulle uscite dello show finché va: scegli l'ingresso e i canali (`1, 2` o `1-4`), un livello, un fade in e, se vuoi, l'instradamento, come per un cue audio. I cue Camera e MIDI File si possono aggiungere ma per ora non
-fanno nulla.
+Un cue **Mic** porta un ingresso dal vivo sulle uscite dello show finché va: scegli l'ingresso e i canali (`1, 2` o `1-4`), un livello, un fade in e, se vuoi, l'instradamento, come per un cue audio. Un cue Camera si può aggiungere ma per ora non fa nulla.
 
 Un cue **Script** esegue uno script [Lua](https://www.lua.org/manual/5.4/) breve quando parte. Lo script chiede allo show di fare delle cose e lo show le fa quando lo script è finito, nell'ordine:
 
@@ -431,6 +430,12 @@ stringa), oppure il testo stesso per i protocolli semplici (con `\n`, `\r`, `\t`
 macchina del server. Una **cue MIDI** manda una nota on o off, un controller, un
 program change, byte SysEx, o MIDI Show Control (device, formato del comando,
 comando, numero e lista del cue).
+
+Un cue **MIDI File** suona un file MIDI standard (formato 0 o 1, anche con cambi
+di tempo) su una patch MIDI, alla velocità che scegli. La sua durata è quella del
+file, letta dal server; la pausa lo ferma con le note spente, lo stop spegne le
+note, e un cue caricato a un punto parte da lì, con i programmi e i controller
+impostati prima. Il file si carica dal cue, come per l'audio.
 
 Le **cue Timecode** mandano timecode da un valore iniziale per una durata (o
 finché non le fermi) a un frame rate (24, 25, 30 e varianti drop frame). L'**MTC**

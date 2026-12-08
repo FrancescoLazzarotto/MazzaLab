@@ -69,6 +69,24 @@ export function formatHex(bytes: number[]): string {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
 
+/** Which of the show's MIDI patches a cue sends to, keeping one that was removed visible. */
+export function PatchField({ patch, patches, onChange }: { patch: string | undefined; patches: MidiPatch[]; onChange: (patch: string | undefined) => void }) {
+  const { t } = useI18n();
+  return (
+    <SelectField
+      label={t("inspector.patch")}
+      value={patch ?? ""}
+      options={[
+        { value: "", label: patches.length > 0 ? `${t("inspector.firstPatch")} (${patches[0].name})` : t("inspector.noPatches") },
+        ...patches.map((candidate) => ({ value: candidate.name, label: `${candidate.name} — ${candidate.port}` })),
+        // A patch that was renamed or removed stays visible.
+        ...(patch && !patches.some((candidate) => candidate.name === patch) ? [{ value: patch, label: `${patch} (?)` }] : []),
+      ]}
+      onChange={(next) => onChange(next || undefined)}
+    />
+  );
+}
+
 export function MidiFields({
   patch,
   message,
@@ -88,17 +106,7 @@ export function MidiFields({
   return (
     <div className="form-columns">
       <div className="form-column">
-        <SelectField
-          label={t("inspector.patch")}
-          value={patch ?? ""}
-          options={[
-            { value: "", label: patches.length > 0 ? `${t("inspector.firstPatch")} (${patches[0].name})` : t("inspector.noPatches") },
-            ...patches.map((candidate) => ({ value: candidate.name, label: `${candidate.name} — ${candidate.port}` })),
-            // A patch that was renamed or removed stays visible.
-            ...(patch && !patches.some((candidate) => candidate.name === patch) ? [{ value: patch, label: `${patch} (?)` }] : []),
-          ]}
-          onChange={(next) => onChange({ patch: next || undefined })}
-        />
+        <PatchField patch={patch} patches={patches} onChange={(next) => onChange({ patch: next })} />
         <SelectField
           label={t("midi.message")}
           value={message.kind}

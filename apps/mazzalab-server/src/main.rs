@@ -125,7 +125,7 @@ async fn main() -> ExitCode {
         let mut outputs: Vec<Box<dyn Output>> = vec![
             Box::new(LogOutput),
             Box::new(NetworkBackend::new(completion.clone())),
-            Box::new(MidiBackend::new(completion.clone())),
+            Box::new(MidiBackend::new(completion.clone()).with_base_dir(&base_dir)),
             Box::new(LightingBackend::new(completion.clone())),
             Box::new(StageBackend::new()),
         ];

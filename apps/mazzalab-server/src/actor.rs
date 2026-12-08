@@ -1703,6 +1703,7 @@ impl Actor {
                     file: Some(file), ..
                 }) => Some((cue.id, file.clone(), true)),
                 CueKind::Video(video) => Some((cue.id, video.file.clone()?, false)),
+                CueKind::MidiFile(midi) => Some((cue.id, midi.file.clone()?, false)),
                 _ => None,
             })
             .collect();
@@ -1737,6 +1738,15 @@ impl Actor {
                     file.display()
                 ),
             })));
+            if matches!(
+                self.show.workspace().find_cue(cue).map(|cue| &cue.kind),
+                Some(CueKind::MidiFile(_))
+            ) {
+                self.unreadable.remove(&(cue, file.clone()));
+                if let Some(duration) = midi_length(&path) {
+                    self.show.set_media_info(cue, Some(duration), None);
+                }
+            }
             if audio {
                 self.unreadable.remove(&(cue, file.clone()));
                 self.unmeasurable.remove(&(cue, file.clone()));
@@ -1752,10 +1762,34 @@ impl Actor {
         }
     }
 
-    /// Reads the length and channel count of audio files that do not have
-    /// them yet: new cues, cues whose file was changed, restored edits.
+    /// Reads the length and channel count of audio files, and the length of
+    /// MIDI files, that do not have them yet: new cues, cues whose file was
+    /// changed, restored edits.
     fn probe_media(&mut self) {
         let base = self.media_base();
+        let midi_files: Vec<(CueId, PathBuf)> = self
+            .show
+            .workspace()
+            .cues()
+            .filter_map(|cue| match &cue.kind {
+                CueKind::MidiFile(midi) if midi.media_duration.is_none() => {
+                    Some((cue.id, midi.file.clone()?))
+                }
+                _ => None,
+            })
+            .filter(|entry| !self.unreadable.contains(entry))
+            .collect();
+        for (cue, file) in midi_files {
+            match midi_length(&base.join(&file)) {
+                Some(duration) => {
+                    self.show.set_media_info(cue, Some(duration), None);
+                }
+                None => {
+                    // Not read again until the file changes or the cue does.
+                    self.unreadable.insert((cue, file));
+                }
+            }
+        }
         let pending: Vec<(CueId, PathBuf)> = self
             .show
             .workspace()
@@ -2064,4 +2098,11 @@ fn message(addr: String, argument: Option<String>) -> OscMessage {
         addr,
         args: argument.map(OscType::String).into_iter().collect(),
     }
+}
+
+/// How long a MIDI file lasts at its own tempo, if it can be read.
+fn midi_length(path: &Path) -> Option<Duration> {
+    let bytes = std::fs::read(path).ok()?;
+    let sequence = mazzalab_midi::parse_file(&bytes).ok()?;
+    Some(Duration::from_secs_f64(sequence.duration))
 }

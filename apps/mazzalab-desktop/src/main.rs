@@ -853,7 +853,7 @@ async fn start_server(
             Box::new(StageScreens(Arc::clone(&stage_screens))),
             Box::new(LogOutput),
             Box::new(NetworkBackend::new(completion.clone())),
-            Box::new(MidiBackend::new(completion.clone())),
+            Box::new(MidiBackend::new(completion.clone()).with_base_dir(&base_dir)),
             Box::new(LightingBackend::new(completion.clone())),
             Box::new(StageBackend::new()),
             Box::new(LtcBackend::new(completion.clone())),

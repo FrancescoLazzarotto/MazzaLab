@@ -229,8 +229,7 @@ Parità con QLab e poi oltre.
 - [x] Gestione delle cue list: aggiungere, rinominare, eliminare, anche
       liste cart, e due liste affiancate (per dispositivo).
 - [x] Inspector completo per ogni tipo di cue che ha un motore dietro. Camera
-      e MIDI File hanno solo i campi comuni: i loro campi arrivano con il
-      motore (vedi le fasi 4 e 6).
+      ha solo i campi comuni: i suoi campi arrivano con il motore (fase 6).
 - [x] Browser dei media, con caricamento dei file anche da tablet.
 
 ### Viste
@@ -303,7 +302,11 @@ Parità con QLab e poi oltre.
 - [x] MSC in uscita e in ingresso: un messaggio MIDI Show Control da un
       ingresso MIDI, per il device ID dello show o per tutti (127), fa GO,
       start, stop, pausa, ripresa, reset e sposta il playhead.
-- [ ] MIDI File cue sincronizzato con lo show.
+- [x] MIDI File cue: legge file MIDI standard (formato 0 e 1, con cambi di
+      tempo, divisione in battiti o SMPTE), li suona su una patch MIDI alla
+      velocità voluta, con pausa (note spente), stop e partenza da un punto
+      (con programmi e controller precedenti). La durata del cue è quella del
+      file. Manca la sincronia col timecode dello show.
 - [x] Timecode MTC e LTC in uscita, MTC e LTC in ingresso, tutti i
       formati di frame (drop frame compreso); l'LTC si legge da un canale
       di un ingresso audio, col frame rate riconosciuto dal segnale.
@@ -504,7 +507,7 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
   dashboard e programmer.
 - **MIDI**: in uscita note, CC, program change, SysEx e MSC verso le
   patch MIDI dello show; in ingresso note, CC, program change e MSC da
-  tutti gli ingressi. Manca il MIDI File cue.
+  tutti gli ingressi; il MIDI File cue suona file MIDI standard.
 - **Timecode**: il cue Timecode genera MTC verso una patch MIDI o LTC su
   un'uscita della scheda audio (verificato sulla scheda), in tutti i
   formati, drop frame compreso; l'MTC in ingresso si vede nella barra di

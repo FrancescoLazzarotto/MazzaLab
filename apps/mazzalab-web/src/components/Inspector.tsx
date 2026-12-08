@@ -22,6 +22,7 @@ import { LightCommands } from "./LightCommands";
 import { SliceList } from "./SliceList";
 import { MatrixEditor } from "./MatrixEditor";
 import { MidiFields } from "./MidiFields";
+import { MidiFileFields } from "./MidiFileFields";
 import { GeometryFields, GeometryTab, StagePreview, TextStyleFields } from "./GeometryFields";
 import { TriggerFields } from "./TriggerFields";
 import { StageField, VideoFields } from "./VideoFields";
@@ -44,7 +45,7 @@ type Patch = Record<string, unknown>;
 function tabsFor(cue: Cue): Tab[] {
   if (cue.type === "audio") return ["basics", "time", "levels", "triggers"];
   if (cue.type === "video" || cue.type === "text") return ["basics", "settings", "geometry", "triggers"];
-  const plain = ["start", "stop", "pause", "reset", "devamp", "goto", "arm", "disarm", "memo", "camera", "midi_file"];
+  const plain = ["start", "stop", "pause", "reset", "devamp", "goto", "arm", "disarm", "memo", "camera"];
   return plain.includes(cue.type) ? ["basics", "triggers"] : ["basics", "settings", "triggers"];
 }
 
@@ -589,6 +590,8 @@ function TypeSettings({
           </div>
         </div>
       );
+    case "midi_file":
+      return <MidiFileFields connection={connection} cue={cue} patches={settings.midi_patches ?? []} set={set} />;
     case "midi":
       return <MidiFields patch={cue.patch} message={cue.message} patches={settings.midi_patches ?? []} onChange={set} />;
     case "text":

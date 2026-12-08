@@ -49,6 +49,9 @@ describe("cue helpers", () => {
   it("computes action lengths like the engine", () => {
     expect(actionLength(cues[0])).toBe(3);
     expect(actionLength({ id: "x", type: "audio", media_duration: 10, start_time: 2, play_count: 2, rate: 2 })).toBe(8);
+    // A MIDI file lasts as long as it does at its own tempo, over its rate; unknown until the server reads it.
+    expect(actionLength({ id: "x", type: "midi_file", file: "a.mid", media_duration: 12, rate: 2 })).toBe(6);
+    expect(actionLength({ id: "x", type: "midi_file", file: "a.mid" })).toBeNull();
     expect(actionLength({ id: "x", type: "audio" })).toBeNull();
     expect(actionLength(group)).toBeNull();
   });

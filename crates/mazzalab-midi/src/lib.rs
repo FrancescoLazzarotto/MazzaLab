@@ -9,14 +9,18 @@
 //! reads channel messages and [`matches`] tells whether one is the message
 //! a [`MidiTrigger`] waits for. MIDI Show Control that comes in is read by
 //! [`parse_msc`] and turned into what the show does by [`action_for`].
+//!
+//! Standard MIDI Files are read by [`parse_file`] and played by [`FilePlayer`].
 
 mod input;
 mod msc;
 mod mtc;
+mod smf;
 
 pub use input::{Listener, MidiEvent, is_timecode, matches, parse_event};
 pub use msc::{MscAction, MscCommand, MscCue, MscMessage, action_for, parse_msc};
 pub use mtc::MtcGenerator;
+pub use smf::{Event as FileEvent, FilePlayer, Sequence, SmfError, parse as parse_file};
 
 use std::collections::HashMap;
 use std::sync::mpsc;

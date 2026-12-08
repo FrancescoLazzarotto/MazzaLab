@@ -130,7 +130,16 @@ pub fn check_with(workspace: &Workspace, exists: &dyn Fn(&Path) -> bool) -> Vec<
                     add(Severity::Error, "bad_script", error.to_string());
                 }
             }
-            CueKind::Camera(_) | CueKind::MidiFile(_) => {
+            CueKind::MidiFile(midi) => {
+                media(midi.file.as_deref(), exists, &mut add);
+                let known: Vec<&str> = settings
+                    .midi_patches
+                    .iter()
+                    .map(|patch| patch.name.as_str())
+                    .collect();
+                patch_named(midi.patch.as_deref(), &known, &mut add);
+            }
+            CueKind::Camera(_) => {
                 add(Severity::Info, "not_supported", cue.type_name().to_owned());
             }
             _ => {}

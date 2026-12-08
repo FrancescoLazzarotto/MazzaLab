@@ -175,6 +175,8 @@ describe("numbers, names and files", () => {
     expect(problemOf({ id: "a", type: "video" }, exists)).toBe("no_file");
     expect(problemOf({ id: "a", type: "camera" }, exists)).toBe("not_supported");
     expect(problemOf({ id: "a", type: "mic" }, exists)).toBeNull();
+    expect(problemOf({ id: "a", type: "midi_file" }, exists)).toBe("no_file");
+    expect(problemOf({ id: "a", type: "midi_file", file: "media/song.mid" }, exists)).toBeNull();
   });
 });
 
