@@ -5,8 +5,8 @@
 
 use std::collections::HashSet;
 
-use mazzalab_core::{CueId, CueKind};
-use mazzalab_engine::EventKind;
+use mazzalab_core::{ActionLength, CueId, CueKind};
+use mazzalab_engine::{EventKind, RunPhase};
 use mazzalab_script::{Action, CueView, Environment, Outcome};
 
 use crate::{Command, Show};
@@ -131,17 +131,40 @@ impl Show {
 
     fn script_environment(&self) -> Environment {
         let running: HashSet<CueId> = self.engine.running_cues().collect();
+        let playhead = self
+            .engine
+            .playhead(self.current_list())
+            .and_then(|cue| self.workspace().find_cue(cue))
+            .and_then(|cue| cue.number.clone())
+            .unwrap_or_default();
         Environment {
             now: self.now().as_secs_f64(),
+            playhead,
             cues: self
                 .workspace()
                 .cues()
-                .map(|cue| CueView {
-                    id: cue.id,
-                    number: cue.number.clone().unwrap_or_default(),
-                    name: cue.name.clone(),
-                    running: running.contains(&cue.id),
-                    armed: cue.armed,
+                .map(|cue| {
+                    let run = self.engine.run_info(cue.id);
+                    CueView {
+                        id: cue.id,
+                        number: cue.number.clone().unwrap_or_default(),
+                        name: cue.name.clone(),
+                        running: running.contains(&cue.id),
+                        paused: run.is_some_and(|run| run.paused),
+                        armed: cue.armed,
+                        kind: cue.type_name().to_ascii_lowercase(),
+                        phase: run
+                            .map_or("", |run| match run.phase {
+                                RunPhase::PreWait => "pre_wait",
+                                RunPhase::Action => "action",
+                            })
+                            .to_owned(),
+                        elapsed: run.map_or(0.0, |run| run.elapsed.as_secs_f64()),
+                        duration: match cue.kind.action_length() {
+                            ActionLength::Fixed(length) => length.as_secs_f64(),
+                            _ => 0.0,
+                        },
+                    }
                 })
                 .collect(),
         }
@@ -236,6 +259,33 @@ mod tests {
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].kind, ScriptMessageKind::Notice);
         assert_eq!(messages[0].text, "two stopped");
+    }
+
+    #[test]
+    fn a_script_reads_how_far_a_running_cue_has_got() {
+        let mut show = show(vec![
+            wait("1", 60),
+            wait("2", 60),
+            script(
+                "3",
+                r#"mazzalab.log(mazzalab.type("1"), mazzalab.phase("1"), mazzalab.elapsed("1"),
+                              mazzalab.duration("1"), mazzalab.paused("1"), mazzalab.phase("2") == "",
+                              mazzalab.playhead())"#,
+            ),
+        ]);
+        show.execute(Command::Go { list: None }).unwrap();
+        show.advance_to(Duration::from_secs(5));
+        let three = show
+            .workspace()
+            .cues()
+            .find(|c| c.number.as_deref() == Some("3"))
+            .unwrap()
+            .id;
+        show.execute(Command::Start { cue: three }).unwrap();
+        let messages = show.take_script_messages();
+        assert_eq!(messages.len(), 1, "{messages:?}");
+        // Cue 1 has run for 5 s of its 60; the playhead moved on to 2.
+        assert_eq!(messages[0].text, "wait	action	5	60	false	true	2");
     }
 
     #[test]

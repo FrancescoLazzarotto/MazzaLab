@@ -13,8 +13,13 @@
 //! * actions: `go()`, `start(cue)`, `stop(cue)`, `pause(cue)`, `resume(cue)`,
 //!   `load(cue, seconds)`, `stop_all()`, `pause_all()`, `resume_all()`,
 //!   `panic()`, `osc(address, ...)`;
-//! * questions: `exists(cue)`, `running(cue)`, `armed(cue)`, `name(cue)`,
-//!   `number(cue)`, `now()` (the show's time in seconds);
+//! * questions: `exists(cue)`, `running(cue)`, `paused(cue)`, `armed(cue)`,
+//!   `name(cue)`, `number(cue)`, `type(cue)` (`"audio"`, `"light"`…),
+//!   `phase(cue)` (`"pre_wait"` or `"action"` while it runs, else `""`),
+//!   `elapsed(cue)` (seconds spent in that phase, 0 when it does not run),
+//!   `duration(cue)` (the action's length, 0 when it has none or does not
+//!   end by itself), `playhead()` (the number of the cue the playhead is
+//!   on, `""` for none) and `now()` (the show's time in seconds);
 //! * messages: `log(...)` (also `print`), `notify(text)`.
 //!
 //! A `cue` is a cue number (`"12.5"`), failing that a cue's id, failing that
@@ -51,7 +56,16 @@ pub struct CueView {
     pub number: String,
     pub name: String,
     pub running: bool,
+    pub paused: bool,
     pub armed: bool,
+    /// The cue's type: `audio`, `light`…
+    pub kind: String,
+    /// `pre_wait` or `action` while it runs, else empty.
+    pub phase: String,
+    /// Seconds spent in that phase, pauses left out.
+    pub elapsed: f64,
+    /// The action's length in seconds, 0 for none.
+    pub duration: f64,
 }
 
 /// What a script can read: the show as it stands.
@@ -59,6 +73,8 @@ pub struct CueView {
 pub struct Environment {
     /// The show's time, in seconds.
     pub now: f64,
+    /// The number of the cue the playhead is on, empty for none.
+    pub playhead: String,
     pub cues: Vec<CueView>,
 }
 
@@ -350,7 +366,10 @@ fn install(
         )
     };
     ask("running", |cue| Value::Boolean(cue.running))?;
+    ask("paused", |cue| Value::Boolean(cue.paused))?;
     ask("armed", |cue| Value::Boolean(cue.armed))?;
+    ask("elapsed", |cue| Value::Number(cue.elapsed))?;
+    ask("duration", |cue| Value::Number(cue.duration))?;
     {
         let find = Rc::clone(&find);
         table.set(
@@ -371,6 +390,8 @@ fn install(
             (|cue: &CueView| cue.name.clone()) as fn(&CueView) -> String,
         ),
         ("number", |cue: &CueView| cue.number.clone()),
+        ("type", |cue: &CueView| cue.kind.clone()),
+        ("phase", |cue: &CueView| cue.phase.clone()),
     ] {
         let resolve = Rc::clone(&resolve);
         table.set(
@@ -379,6 +400,13 @@ fn install(
         )?;
     }
     table.set("now", lua.create_function(move |_, ()| Ok(now))?)?;
+    {
+        let playhead = environment.playhead.clone();
+        table.set(
+            "playhead",
+            lua.create_function(move |lua, ()| lua.create_string(&playhead))?,
+        )?;
+    }
 
     // Messages.
     let log = {
@@ -454,13 +482,19 @@ mod tests {
             number: number.to_owned(),
             name: name.to_owned(),
             running,
+            paused: false,
             armed: true,
+            kind: "audio".to_owned(),
+            phase: if running { "action" } else { "" }.to_owned(),
+            elapsed: if running { 3.5 } else { 0.0 },
+            duration: 10.0,
         }
     }
 
     fn environment() -> Environment {
         Environment {
             now: 12.5,
+            playhead: "2".to_owned(),
             cues: vec![cue("1", "Intro", true), cue("2", "Scene", false)],
         }
     }
@@ -499,6 +533,25 @@ mod tests {
         );
         assert_eq!(outcome.log, vec!["at\t12.5\tScene"]);
         assert_eq!(outcome.notices, vec!["done"]);
+    }
+
+    #[test]
+    fn a_script_can_ask_how_far_a_cue_has_got() {
+        let outcome = run(
+            r#"
+            mazzalab.log(mazzalab.type("1"), mazzalab.phase("1"), mazzalab.elapsed("1"),
+                         mazzalab.duration("1"), mazzalab.paused("1"))
+            mazzalab.log(mazzalab.phase("2") == "", mazzalab.elapsed("2"), mazzalab.playhead())
+            if mazzalab.duration("1") - mazzalab.elapsed("1") < 7 then mazzalab.stop("1") end
+            "#,
+            &environment(),
+        )
+        .unwrap();
+        assert_eq!(
+            outcome.log,
+            vec!["audio\taction\t3.5\t10\tfalse", "true\t0\t2"]
+        );
+        assert_eq!(outcome.actions.len(), 1);
     }
 
     #[test]

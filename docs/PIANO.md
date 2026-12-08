@@ -457,8 +457,9 @@ Parità con QLab e poi oltre.
       né numeri casuali; i limiti sono di istruzioni e di memoria, non di
       tempo, così backup e replay arrivano allo stesso stato. Lo script
       chiede azioni (GO, start, stop, OSC…) che lo show esegue alla fine;
-      se fallisce non ne esegue nessuna. Manca un modo di leggere più stato
-      (livelli, tempi) e di aspettare dentro lo script.
+      se fallisce non ne esegue nessuna. Legge anche tipo,
+      fase, tempo trascorso e durata di un cue e il playhead. Manca un modo di
+      aspettare dentro lo script.
 - [ ] API per i plugin: nuovi tipi di cue, nuovi backend di uscita, nuovi
       dispositivi, pannelli dell'interfaccia.
 - [ ] Versionamento dell'API dei plugin e firma dei pacchetti.
