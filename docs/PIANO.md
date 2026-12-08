@@ -305,7 +305,8 @@ Parità con QLab e poi oltre.
       apprendimento ("learn") dei comandi. Il controller MIDI con learn c'è
       (controlli del trasporto e trigger dei cue) e la guida
       `control-surfaces.md` dice come pilotare lo show da qualsiasi superficie
-      (OSC, testo, HTTP); manca un profilo pronto per lo Stream Deck.
+      (OSC, testo, HTTP); per lo Stream Deck c'è la ricetta con Bitfocus Companion o con un plugin
+      "web request"; manca un profilo pronto da importare.
 - [x] Annuncio del server sulla rete (mDNS: `_mazzalab._tcp` e `_osc._udp`),
       così i tablet lo trovano da soli; `--no-announce` lo spegne.
 

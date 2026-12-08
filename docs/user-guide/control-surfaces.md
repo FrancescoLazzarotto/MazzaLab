@@ -49,6 +49,24 @@ sit on a **cart**, a grid of buttons that the operator screen shows, and have it
 own **OSC trigger** (Triggers tab): any message to that address starts it, so a
 button can send `/fx/doorbell` without knowing the cue's number.
 
+## A Stream Deck
+
+Two ways, neither needs anything from MazzaLab but its address:
+
+- **Bitfocus Companion** (free) drives a Stream Deck and speaks to MazzaLab as
+  "Generic: HTTP Requests" or "Generic: OSC". Add a connection to
+  `http://<show machine>:53080`, then give each button an action that POSTs
+  `/api/command` with the JSON body above (`{"command":"go"}`), or sends
+  `/cue/12/start` over OSC to port 53000. A button's colour can follow the
+  show through the feedback below. MazzaLab can also be driven *from* Companion
+  and the other way round: the device library has entries for both.
+- **Elgato's own software** with any "web request" or "HTTP" plugin: the same
+  URL, method POST and JSON body, one button per command. Add the header
+  `Authorization: Bearer <passcode>` if the show has passcodes.
+
+A sensible first page: GO, Stop, Pause/Resume, Panic, Playhead next and
+previous, and one button per cart cue.
+
 ## A MIDI controller
 
 Open Settings, *MIDI*: the **controls** map a note or a CC on any input to GO,

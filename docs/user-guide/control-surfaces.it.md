@@ -50,6 +50,25 @@ dell'operatore mostra, e avere un suo **trigger OSC** (scheda Trigger): qualsias
 messaggio a quell'indirizzo lo avvia, così un pulsante può mandare
 `/fx/campanello` senza conoscere il numero del cue.
 
+## Uno Stream Deck
+
+Due strade, nessuna chiede a MazzaLab altro che il suo indirizzo:
+
+- **Bitfocus Companion** (gratuito) pilota uno Stream Deck e parla con MazzaLab
+  come "Generic: HTTP Requests" o "Generic: OSC". Aggiungi una connessione a
+  `http://<macchina dello show>:53080`, poi dai a ogni pulsante un'azione che
+  fa POST di `/api/command` con il corpo JSON qui sopra (`{"command":"go"}`),
+  oppure manda `/cue/12/start` via OSC alla porta 53000. Il colore di un
+  pulsante può seguire lo show con il riscontro qui sotto. MazzaLab si può
+  pilotare da Companion e viceversa: la libreria dei dispositivi ha le voci
+  per entrambi.
+- **Il software di Elgato** con un qualsiasi plugin "web request" o "HTTP": lo
+  stesso URL, metodo POST e corpo JSON, un pulsante per comando. Aggiungi
+  l'intestazione `Authorization: Bearer <codice>` se lo show ha dei codici.
+
+Una prima pagina sensata: GO, Stop, Pausa/Riprendi, Panic, playhead avanti e
+indietro, e un pulsante per ogni cue della cart.
+
 ## Un controller MIDI
 
 In Impostazioni, *MIDI*, i **controlli** associano una nota o un CC su qualsiasi
