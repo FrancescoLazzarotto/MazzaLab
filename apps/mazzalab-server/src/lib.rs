@@ -203,9 +203,8 @@ pub async fn start(
     workspace: Workspace,
     make_outputs: impl FnOnce(Completion) -> Vec<Box<dyn Output>>,
 ) -> io::Result<RunningServer> {
-    let udp = UdpSocket::bind((config.bind, config.osc_port)).await?;
+    let (udp, tcp) = bind_osc(config.bind, config.osc_port).await?;
     let osc_udp = udp.local_addr()?;
-    let tcp = TcpListener::bind((config.bind, osc_udp.port())).await?;
     let osc_tcp = tcp.local_addr()?;
     let text_listener = match config.text_port {
         Some(port) => Some(TcpListener::bind((config.bind, port)).await?),
@@ -275,4 +274,20 @@ pub async fn start(
         http,
         tasks,
     })
+}
+
+/// Binds the OSC sockets: UDP and TCP on the same port. With port 0 the
+/// system picks one for UDP, and another program's TCP socket may already
+/// hold that number, so a few others are tried.
+async fn bind_osc(bind: IpAddr, port: u16) -> std::io::Result<(UdpSocket, TcpListener)> {
+    let attempts = if port == 0 { 20 } else { 1 };
+    let mut last = None;
+    for _ in 0..attempts {
+        let udp = UdpSocket::bind((bind, port)).await?;
+        match TcpListener::bind((bind, udp.local_addr()?.port())).await {
+            Ok(tcp) => return Ok((udp, tcp)),
+            Err(error) => last = Some(error),
+        }
+    }
+    Err(last.expect("at least one attempt was made"))
 }
