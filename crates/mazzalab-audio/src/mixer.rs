@@ -46,16 +46,24 @@ struct Ramp {
 pub(crate) struct Level {
     db: f32,
     ramp: Option<Ramp>,
+    /// `db` as a linear gain, worked out when `db` changes and not for every
+    /// frame: a power function per frame per voice is most of a mix's cost.
+    gain: f32,
 }
 
 impl Level {
     pub(crate) fn new(db: f32) -> Self {
-        Self { db, ramp: None }
+        Self {
+            db,
+            ramp: None,
+            gain: db_to_gain(db),
+        }
     }
 
     pub(crate) fn fade_to(&mut self, to_db: f32, frames: u32, curve: FadeCurve) {
         if frames == 0 {
             self.db = to_db;
+            self.gain = db_to_gain(to_db);
             self.ramp = None;
         } else {
             self.ramp = Some(Ramp {
@@ -91,8 +99,9 @@ impl Level {
                 self.db = ramp.to_db;
                 self.ramp = None;
             }
+            self.gain = db_to_gain(self.db);
         }
-        db_to_gain(self.db)
+        self.gain
     }
 }
 
@@ -521,11 +530,14 @@ impl Voice {
             self.drained = self.drained.saturating_add(1);
             return Pull::Drained;
         }
-        if self.samples.slots() >= self.channels {
+        // The frame is taken in one go: a read per sample would check the
+        // queue's ends again and again.
+        if let Ok(chunk) = self.samples.read_chunk(self.channels) {
             let mut frame = [0.0; MAX_CHANNELS];
-            for sample in frame.iter_mut().take(self.channels) {
-                *sample = self.samples.pop().unwrap_or(0.0);
-            }
+            let (first, second) = chunk.as_slices();
+            frame[..first.len()].copy_from_slice(first);
+            frame[first.len()..first.len() + second.len()].copy_from_slice(second);
+            chunk.commit_all();
             self.shift(frame);
             self.pulled += 1;
             return Pull::Frame;
@@ -581,7 +593,13 @@ impl Voice {
             let [h0, h1, h2, h3] = &self.history;
             let mut inputs = [0.0_f32; MAX_CHANNELS];
             for (channel, value) in inputs.iter_mut().enumerate().take(self.channels) {
-                *value = hermite(h0[channel], h1[channel], h2[channel], h3[channel], t) * gain;
+                // On a sample of the source (same rate), there is nothing to
+                // interpolate: the curve passes through it.
+                *value = if t == 0.0 {
+                    h1[channel]
+                } else {
+                    hermite(h0[channel], h1[channel], h2[channel], h3[channel], t)
+                } * gain;
             }
             for route in &mut self.routes.items[..self.routes.count] {
                 if let Some(sample) = frame.get_mut(usize::from(route.output)) {
@@ -1104,6 +1122,70 @@ mod tests {
         // On its way up, then all the way there.
         assert!(second[2] > 0.1 && second[2] < 1.0);
         assert_eq!(second[2 * 1499], 1.0);
+    }
+
+    /// 128 stereo voices at once, half of them resampled, with fades and the
+    /// output channel strips on, must mix well within real time: a callback
+    /// of 256 frames at 48 kHz is 5.3 ms of budget. Reports the load. The
+    /// limit only applies to an optimized build (CI runs it with
+    /// `--release`); an unoptimized one is several times slower than that.
+    #[test]
+    fn a_hundred_and_twenty_eight_voices_mix_faster_than_real_time() {
+        const OUT_RATE: u32 = 48_000;
+        const BLOCK: usize = 256;
+        const SECONDS: usize = 2;
+        let (commands, command_rx) = RingBuffer::new(512);
+        let (event_tx, events) = RingBuffer::new(512);
+        let meters = Arc::new(Meters::new(2));
+        let mut mixer = Mixer::new(command_rx, event_tx, 2, OUT_RATE, meters);
+        let mut commands = commands;
+        let mut events = events;
+        commands
+            .push(channels(&[
+                (-3.0, false, false, 2.0),
+                (-3.0, false, true, 4.0),
+            ]))
+            .unwrap();
+        for index in 0..128_u128 {
+            // Half play at 44.1 kHz and are resampled on the way.
+            let source_rate = if index % 2 == 0 { OUT_RATE } else { 44_100 };
+            let frames = source_rate as usize * SECONDS;
+            let samples: Vec<f32> = (0..frames * 2)
+                .map(|i| ((i as f32) * 0.01 + index as f32).sin() * 0.01)
+                .collect();
+            let mut voice_config = config(index + 1, 2, source_rate, -6.0, 2);
+            voice_config.output_rate = OUT_RATE;
+            voice_config.fade_in_frames = 480;
+            commands
+                .push(MixerCommand::Add(voice_with(voice_config, &samples)))
+                .unwrap();
+        }
+        let mut out = vec![0.0_f32; BLOCK * 2];
+        let mut longest = std::time::Duration::ZERO;
+        let started = std::time::Instant::now();
+        let blocks = OUT_RATE as usize * SECONDS / BLOCK;
+        for _ in 0..blocks {
+            let block = std::time::Instant::now();
+            mixer.process(&mut out);
+            longest = longest.max(block.elapsed());
+            while events.pop().is_ok() {}
+        }
+        let spent = started.elapsed().as_secs_f64();
+        let load = spent / SECONDS as f64;
+        eprintln!(
+            "128 voices: {:.1}% of real time, longest block {:?} (budget {:.1} ms)",
+            load * 100.0,
+            longest,
+            BLOCK as f64 / f64::from(OUT_RATE) * 1000.0
+        );
+        assert!(out.iter().any(|sample| sample.abs() > 0.0), "silence");
+        if !cfg!(debug_assertions) {
+            assert!(
+                load < 0.6,
+                "128 voices took {:.0}% of real time",
+                load * 100.0
+            );
+        }
     }
 
     #[test]
