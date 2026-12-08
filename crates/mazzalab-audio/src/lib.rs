@@ -36,7 +36,7 @@ use std::time::Duration;
 
 use mazzalab_core::{
     ActionLength, AudioCue, Cue, CueId, CueKind, FadeCurve, MicCue, TimecodeCue, TimecodeSignal,
-    Workspace,
+    Workspace, effective_matrix,
 };
 use mazzalab_engine::{Event, EventKind};
 use rtrb::{Producer, RingBuffer};
@@ -421,15 +421,31 @@ impl AudioOutput {
                             self.play_ltc(cue, timecode, into);
                         }
                         CueKind::Fade(fade) => {
-                            if let (Some(target), Some(matrix)) = (definition.target, &fade.matrix)
-                            {
+                            // Moving a sound to a place in the room, or to a matrix.
+                            let room = self
+                                .audio_settings
+                                .room
+                                .clone()
+                                .filter(|room| !room.speakers.is_empty());
+                            let to_place = fade.placement.zip(room.as_ref());
+                            if let (Some(target), true) = (
+                                definition.target,
+                                to_place.is_some() || fade.matrix.is_some(),
+                            ) {
                                 let frames = self.frames(fade.duration);
                                 for cue in sounds_in(workspace, target) {
                                     let channels =
                                         lock(&self.playing).get(&cue).map(|entry| entry.channels);
                                     if let Some(channels) = channels {
+                                        let matrix = match (to_place, &fade.matrix) {
+                                            (Some((placement, room)), _) => {
+                                                room.matrix(placement, channels)
+                                            }
+                                            (None, Some(matrix)) => matrix.clone(),
+                                            (None, None) => continue,
+                                        };
                                         let routes = Routes::from_matrix(
-                                            matrix,
+                                            &matrix,
                                             channels,
                                             self.info.channels,
                                         );
@@ -577,7 +593,20 @@ impl AudioOutput {
                         curve: FadeCurve::Linear,
                     });
                 }
-                if audio.matrix != entry.definition.matrix {
+                // The room moved, or the cue was put somewhere else in it.
+                let was_routed = effective_matrix(
+                    &entry.definition.matrix,
+                    entry.definition.placement,
+                    before.room.as_ref(),
+                    entry.channels,
+                );
+                let is_routed = effective_matrix(
+                    &audio.matrix,
+                    audio.placement,
+                    self.audio_settings.room.as_ref(),
+                    entry.channels,
+                );
+                if is_routed != was_routed {
                     commands.push(MixerCommand::Route {
                         cue: *cue,
                         routes: Box::new(self.routes(audio, entry.channels)),
@@ -598,6 +627,7 @@ impl AudioOutput {
         self.stop_all();
         let plain = AudioCue {
             matrix: None,
+            placement: None,
             // Heard once through, so it ends on its own.
             infinite_loop: false,
             ..audio.clone()
@@ -630,7 +660,13 @@ impl AudioOutput {
     }
 
     fn routes(&self, audio: &AudioCue, channels: usize) -> Routes {
-        match &audio.matrix {
+        let matrix = effective_matrix(
+            &audio.matrix,
+            audio.placement,
+            self.audio_settings.room.as_ref(),
+            channels,
+        );
+        match &matrix {
             Some(matrix) => Routes::from_matrix(matrix, channels, self.info.channels),
             None => Routes::default_for(channels, self.info.channels),
         }

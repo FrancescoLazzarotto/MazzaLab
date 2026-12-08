@@ -199,8 +199,11 @@ Parità con QLab e poi oltre.
       cue e per singola uscita servono le patch di uscita.
 - [ ] **Plugin CLAP e VST3** su cue e uscite, su tutti i sistemi (QLab
       supporta solo Audio Unit, quindi solo macOS).
-- [ ] **Spazializzazione a oggetti** (VBAP/DBAP) su configurazioni
-      multi-altoparlante, con editor grafico della sala.
+- [x] **Spazializzazione a oggetti** (VBAP/DBAP) su configurazioni
+      multi-altoparlante, con editor grafico della sala: la sala ha gli altoparlanti
+      (posto in cm dall'ascoltatore e uscita), un cue Audio ha un posto nella sala e
+      ne esce la matrice, un Fade sposta il suono nel suo tempo. VBAP è a due
+      dimensioni; mancano il 3D (altezza) e un percorso con più punti.
 
 ### Ingressi
 - [ ] Mic cue: un ingresso dal vivo (dispositivo, canali, livello, fade in,

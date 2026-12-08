@@ -24,6 +24,7 @@ import { parseDeviceId } from "../mscDevice";
 import { PROTOCOLS, usesUrl } from "../networkPatch";
 import { patchFor } from "../devices";
 import { useDeviceList } from "./DeviceCommands";
+import { RoomEditor } from "./RoomEditor";
 import { THEMES } from "../theme";
 import { ChannelStrips } from "./ChannelStrips";
 import { EffectsEditor } from "./EffectsEditor";
@@ -309,6 +310,7 @@ function AudioTab({
         />
       </div>
       <LevelField label={t("audio.master")} value={audio.master_db ?? 0} onCommit={(master_db) => onChange({ ...audio, master_db })} />
+      <RoomEditor room={audio.room} onChange={(room) => onChange({ ...audio, room })} />
       <EffectsEditor effects={audio.effects ?? []} onChange={(effects) => onChange({ ...audio, effects })} />
       <ChannelStrips count={status?.channels ?? chosen?.max_channels ?? 2} channels={audio.channels ?? []} onChange={(channels) => onChange({ ...audio, channels })} />
       <div className="row">

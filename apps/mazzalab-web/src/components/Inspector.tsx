@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { ShowConnection } from "../api/connection";
 import type {
   AudioCue,
+  Room,
   AudioStatus,
   ContinueMode,
   Cue,
@@ -21,6 +22,8 @@ import { CueIcon, Icon } from "./icons";
 import { LightCommands } from "./LightCommands";
 import { SliceList } from "./SliceList";
 import { MatrixEditor } from "./MatrixEditor";
+import { PlacementFields } from "./RoomEditor";
+import { hasSpeakers } from "../room";
 import { MidiFields } from "./MidiFields";
 import { MidiFileFields } from "./MidiFileFields";
 import { GeometryFields, GeometryTab, StagePreview, TextStyleFields } from "./GeometryFields";
@@ -135,7 +138,7 @@ export function Inspector({
             onLoad={(time) => onLoad(cue.id, time)}
           />
         )}
-        {current === "levels" && cue.type === "audio" && <AudioLevels cue={cue} outputs={audio?.channels ?? 2} normalize={settings.audio?.normalize_lufs} set={set} />}
+        {current === "levels" && cue.type === "audio" && <AudioLevels cue={cue} outputs={audio?.channels ?? 2} normalize={settings.audio?.normalize_lufs} room={settings.audio?.room} set={set} />}
         {current === "settings" && <TypeSettings connection={connection} cue={cue} allCues={allCues} settings={settings} set={set} editable={editable} onChild={onChange} outputs={audio?.channels ?? 2} />}
         {current === "geometry" && (cue.type === "video" || cue.type === "text") && <GeometryTab connection={connection} cue={cue} settings={settings} set={set} />}
         {current === "triggers" && <TriggerFields connection={connection} cue={cue} set={set} />}
@@ -210,7 +213,7 @@ function Basics({
   );
 }
 
-function FadeFields({ cue, set, target, outputs }: { cue: Extract<Cue, { type: "fade" }>; set: (patch: Patch) => void; target: Cue | undefined; outputs: number }) {
+function FadeFields({ cue, set, target, outputs, room }: { cue: Extract<Cue, { type: "fade" }>; set: (patch: Patch) => void; target: Cue | undefined; outputs: number; room: Room | undefined }) {
   const { t } = useI18n();
   // A fade of a picture fades its opacity and moves it; one of anything else fades its level.
   const visual = target?.type === "video" || target?.type === "text";
@@ -253,6 +256,7 @@ function FadeFields({ cue, set, target, outputs }: { cue: Extract<Cue, { type: "
             onChange={(on) => set({ matrix: on ? startingMatrix(target, targetChannels(target), Math.max(2, outputs)) : undefined })}
           />
           {cue.matrix !== undefined && <MatrixEditor cue={asAudioCue(cue, target)} outputs={outputs} onChange={(matrix) => set({ matrix })} />}
+          <PlacementFields room={room} placement={cue.placement} channels={targetChannels(target)} label={t("room.moveTo")} onChange={(placement) => set({ placement })} />
           {target?.type === "group" && <p className="hint">{t("fade.group")}</p>}
         </>
       )}
@@ -360,7 +364,7 @@ function AudioTime({
   );
 }
 
-function AudioLevels({ cue, outputs, normalize, set }: { cue: AudioCue; outputs: number; normalize: number | undefined; set: (patch: Patch) => void }) {
+function AudioLevels({ cue, outputs, normalize, room, set }: { cue: AudioCue; outputs: number; normalize: number | undefined; room: Room | undefined; set: (patch: Patch) => void }) {
   const { t } = useI18n();
   return (
     <div className="form-columns">
@@ -377,8 +381,13 @@ function AudioLevels({ cue, outputs, normalize, set }: { cue: AudioCue; outputs:
         </p>
       </div>
       <div className="form-column grow">
-        <span className="field-label">{t("inspector.matrix")}</span>
-        <MatrixEditor cue={cue} outputs={outputs} onChange={(matrix) => set({ matrix })} />
+        <PlacementFields room={room} placement={cue.placement} channels={cue.media_channels ?? 2} label={t("room.put")} onChange={(placement) => set({ placement })} />
+        {(cue.placement === undefined || !hasSpeakers(room)) && (
+          <>
+            <span className="field-label">{t("inspector.matrix")}</span>
+            <MatrixEditor cue={cue} outputs={outputs} onChange={(matrix) => set({ matrix })} />
+          </>
+        )}
       </div>
     </div>
   );
@@ -437,7 +446,7 @@ function TypeSettings({
       return (
         <div className="form-columns">
           <div className="form-column">
-            <FadeFields cue={cue} set={set} target={target} outputs={outputs} />
+            <FadeFields cue={cue} set={set} target={target} outputs={outputs} room={settings.audio?.room} />
           </div>
           {moving && (
             <>

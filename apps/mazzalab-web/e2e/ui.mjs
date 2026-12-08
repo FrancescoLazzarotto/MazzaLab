@@ -180,6 +180,28 @@ try {
   await eventually(async () => (await audio())?.channels?.[0]?.name === "Front left", "the channel's name in the show");
   await dialog.getByLabel("Mute 1", { exact: true }).click();
   await eventually(async () => (await audio())?.channels?.[0]?.mute === true, "the muted channel in the show");
+
+  // The room: two speakers, one dragged where it should stand.
+  await dialog.getByRole("button", { name: "Add a speaker" }).click();
+  await dialog.getByRole("button", { name: "Add a speaker" }).click();
+  await eventually(async () => (await audio())?.room?.speakers?.length === 2, "two speakers in the room");
+  const across = dialog.getByLabel("Across (m)", { exact: true }).first();
+  await across.fill("-3");
+  await across.blur();
+  await eventually(async () => (await audio())?.room?.speakers?.[0]?.x === -300, "the speaker moved by its field");
+  const roomView = dialog.locator(".room-view");
+  await roomView.scrollIntoViewIfNeeded();
+  const speakerBox = await roomView.locator(".room-speaker").nth(1).boundingBox();
+  const roomBox = await roomView.boundingBox();
+  await page.mouse.move(speakerBox.x + speakerBox.width / 2, speakerBox.y + speakerBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(roomBox.x + roomBox.width * 0.9, roomBox.y + roomBox.height * 0.2, { steps: 4 });
+  await page.mouse.up();
+  if (process.env.MAZZALAB_E2E_SHOT) await page.screenshot({ path: process.env.MAZZALAB_E2E_SHOT.replace(/\.png$/, "-room.png") });
+  await eventually(async () => {
+    const speaker = (await audio())?.room?.speakers?.[1];
+    return speaker && speaker.x > 250 && speaker.y < 200 && speaker.y > 50;
+  }, "the second speaker dragged to the front right");
   if (process.env.MAZZALAB_E2E_SHOT) await page.screenshot({ path: process.env.MAZZALAB_E2E_SHOT });
 
   if (problems.length > 0) fail(`the page reported errors:\n${problems.join("\n")}`);

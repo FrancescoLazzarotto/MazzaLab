@@ -12,6 +12,7 @@ mod cue;
 mod geometry;
 mod id;
 mod slice;
+mod spatial;
 pub mod time;
 mod validate;
 mod workspace;
@@ -26,6 +27,9 @@ pub use cue::{
 pub use geometry::{DEFAULT_TEXT_SIZE, Fit, Geometry, TextAlign, TextStyle};
 pub use id::{CueId, WorkspaceId};
 pub use slice::{Position, Segment, SliceMarker};
+pub use spatial::{
+    MAX_DISTANCE_CM, MAX_SPEAKERS, Panner, Placement, Room, Speaker, effective_matrix,
+};
 pub use validate::{Issue, validate};
 pub use workspace::{
     AudioSettings, Container, CueList, CueTemplate, DmxOutput, DmxProtocol, EffectKind, EqBand,

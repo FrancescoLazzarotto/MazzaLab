@@ -308,6 +308,20 @@ ogni altro file va canale per canale. Un cue **Fade** che punta a un cue Audio
 ne porta il livello a un valore, in un tempo, con curva lineare o a S, e può
 fermare il target alla fine.
 
+**La sala.** Per più di una coppia stereo, di' a MazzaLab dove sono gli
+altoparlanti: Impostazioni, *Audio*, *Sala*. Aggiungi un altoparlante per ognuno,
+dai il suo posto in metri dal posto dell'ascoltatore (*Lato* verso destra, *Avanti*
+verso il palco; oppure trascinalo nel disegno) e l'uscita del dispositivo a cui è
+collegato. Poi, nei *Livelli* di un cue Audio, spunta **Metti nella sala** e
+trascina il suono dove vuoi: MazzaLab calcola la matrice di instradamento, e la
+segue se poi sposti gli altoparlanti. Un file stereo o più largo tiene i suoi
+canali *Canali distanziati* l'uno dall'altro. Due modi di dividere il suono: il
+**DBAP** lo suona da tutti gli altoparlanti, il più vicino più forte, qualunque sia
+la forma della sala; il **VBAP** dai due altoparlanti ai lati, più netto quando
+gli altoparlanti stanno attorno al posto. In ogni caso il volume totale resta lo
+stesso ovunque sia il suono. Un cue **Fade** che punta al suono può *Spostare il
+suono nella sala* in un altro punto nel suo tempo, così che viaggi.
+
 ## 9. Luci
 
 MazzaLab comanda le luci in rete con **Art-Net** o **sACN**.

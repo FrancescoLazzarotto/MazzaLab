@@ -226,6 +226,8 @@ export interface AudioFields {
   fade_in?: number;
   fade_out?: number;
   matrix?: Matrix;
+  /** Where the sound is put in the room; with a room it replaces the matrix. */
+  placement?: Placement;
   media_duration?: number;
   media_channels?: number;
   /** Integrated loudness of the file in LUFS, once measured. */
@@ -262,7 +264,7 @@ export type Cue = CueBase &
     | { type: "mic"; device?: string; channels?: number[]; level_db?: number; matrix?: Matrix; fade_in?: number }
     | { type: "camera"; input_patch?: string; stage?: string }
     | { type: "light"; commands?: string[]; duration?: number; hold?: boolean }
-    | { type: "fade"; duration?: number; curve?: FadeCurve; level_db?: number; relative?: boolean; matrix?: Matrix; opacity?: number; geometry?: Geometry; stop_target_when_done?: boolean }
+    | { type: "fade"; duration?: number; curve?: FadeCurve; level_db?: number; relative?: boolean; matrix?: Matrix; placement?: Placement; opacity?: number; geometry?: Geometry; stop_target_when_done?: boolean }
     | { type: "network"; patch?: string; message: string; duration?: number }
     | { type: "midi"; patch?: string; message: MidiMessage }
     | { type: "midi_file"; file?: string; patch?: string; rate?: number; media_duration?: number }
@@ -325,6 +327,34 @@ export interface AudioSettings {
   channels?: OutputChannel[];
   /** Processing on the mix of all outputs, in order. */
   effects?: OutputEffect[];
+  /** The speakers and where they stand; cues with a placement are panned between them. */
+  room?: Room;
+}
+
+/** A loudspeaker: centimetres from the listener's seat (x to the right, y towards the stage) and the output channel (from 0) it is wired to. */
+export interface Speaker {
+  name: string;
+  x: number;
+  y: number;
+  channel: number;
+}
+
+export type Panner = "dbap" | "vbap";
+
+export interface Room {
+  speakers: Speaker[];
+  panner?: Panner;
+  /** DBAP: dB lost each time the distance doubles (6 when absent). */
+  rolloff_db?: number;
+  /** DBAP: centimetres added to every distance (50 when absent). */
+  blur_cm?: number;
+}
+
+/** Where a sound is put in the room, in centimetres; `width` keeps the channels of a stereo file that far apart. */
+export interface Placement {
+  x: number;
+  y: number;
+  width?: number;
 }
 
 export type EqShape = "peak" | "low_shelf" | "high_shelf" | "high_pass" | "low_pass";

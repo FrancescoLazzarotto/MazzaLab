@@ -166,6 +166,14 @@ An audio cue's `matrix` is `matrix[file channel][output]` in dB, with
 other files go channel for channel. `fade_in` and `fade_out` are built into
 the cue; `level_db` and `matrix` can be changed while the cue plays.
 
+Object-based panning: `settings.audio.room` lists `speakers` (`name`, `x`, `y` in
+centimetres from the listener's seat, `x` to the right and `y` towards the stage,
+and the output `channel` from 0), the `panner` (`dbap` or `vbap`), and for DBAP
+`rolloff_db` (6) and `blur_cm` (50). An audio cue with a `placement` (`x`, `y`,
+and `width`, the centimetres between the channels of a wide file) is routed by
+the room instead of by its `matrix`; so is a fade cue's, which moves its target to
+that place over its duration. A room without speakers does nothing.
+
 ## Network patches
 
 `workspace.settings.network_patches` lists the devices Network cues send

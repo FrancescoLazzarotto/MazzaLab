@@ -3781,3 +3781,123 @@ kbd {
 .hint.error {
   color: var(--danger);
 }
+
+/* The room of the speakers, seen from above */
+.room-view {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
+  background: var(--surface-0);
+  touch-action: none;
+  user-select: none;
+}
+
+.room-grid {
+  stroke: var(--text-2);
+  stroke-opacity: 0.1;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-axis {
+  stroke: var(--text-2);
+  stroke-opacity: 0.3;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-label {
+  fill: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.room-seat {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-seat-dot {
+  fill: var(--text-2);
+}
+
+.room-speaker rect {
+  fill: var(--surface-3);
+  stroke: var(--text-2);
+  stroke-opacity: 0.6;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-speaker text {
+  fill: var(--text);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-sound-dot {
+  fill: var(--focus);
+  fill-opacity: 0.85;
+  stroke: var(--focus);
+  stroke-width: 6;
+  stroke-opacity: 0.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-speaker.movable,
+.room-sound.movable {
+  cursor: grab;
+}
+
+.room-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+  gap: 6px;
+  align-items: end;
+}
+
+.room-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+}
+
+.room-editor legend {
+  padding: 0 6px;
+  color: var(--text-2);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.room-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.room-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) 28px;
+  gap: 6px;
+  align-items: center;
+}
+
+.room-row.head {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.cell {
+  width: 100%;
+  min-width: 0;
+}

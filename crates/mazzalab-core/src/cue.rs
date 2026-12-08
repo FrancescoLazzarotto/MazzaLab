@@ -709,6 +709,11 @@ pub struct AudioCue {
     /// used: mono to outputs 1 and 2, otherwise channel N to output N.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub matrix: Option<Vec<Vec<Option<f64>>>>,
+    /// Where the sound is put in the room of the show's audio settings. With
+    /// a room that has speakers it replaces `matrix`: the room works out the
+    /// crosspoints.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<crate::Placement>,
     /// Length of the media file, filled in once the media layer has probed it.
     #[serde(
         default,
@@ -740,6 +745,7 @@ impl Default for AudioCue {
             fade_in: Duration::ZERO,
             fade_out: Duration::ZERO,
             matrix: None,
+            placement: None,
             media_duration: None,
             media_channels: None,
             media_lufs: None,
@@ -919,6 +925,10 @@ pub struct FadeCue {
     /// `matrix[file channel][output channel]`; `None` entries fade out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub matrix: Option<Vec<Vec<Option<f64>>>>,
+    /// Where in the room the target's sound moves to; used instead of
+    /// `matrix` when the show has a room with speakers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<crate::Placement>,
     /// Target opacity, when the fade affects video.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f64>,

@@ -297,6 +297,20 @@ file goes channel for channel. A **Fade** cue aimed at an Audio cue fades its
 level to a target, over a time, along a linear or S curve, and can stop the
 target when done.
 
+**The room.** For more than a stereo pair, tell MazzaLab where the speakers are:
+Settings, *Audio*, *Room*. Add a speaker for each, give its place in metres from
+the listener's seat (*Across* to the right, *Ahead* towards the stage; or drag it
+in the picture) and the output of the device it is wired to. Then, in an Audio
+cue's *Levels*, tick **Put in the room** and drag the sound where you want it:
+MazzaLab works out the routing matrix, and follows if you move the speakers
+later. A stereo or wider file keeps its channels *Channels apart* from each
+other. Two ways of sharing the sound: **DBAP** plays it from every speaker, the
+nearest loudest, whatever the shape of the room; **VBAP** plays it from the two
+speakers on either side of it, sharper when the speakers stand round the seat.
+Either way the total loudness stays the same wherever the sound is. A **Fade**
+cue aimed at the sound can *Move the sound in the room* to another place over
+its time, so that it travels.
+
 ## 9. Lights
 
 MazzaLab drives lights over the network as **Art-Net** or **sACN**.

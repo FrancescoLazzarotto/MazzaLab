@@ -82,6 +82,10 @@ pub struct AudioSettings {
     /// master level and before the channels' own settings.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<OutputEffect>,
+    /// The speakers and where they stand: cues with a placement are panned
+    /// between them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<crate::Room>,
 }
 
 /// The most bands a parametric EQ has.
