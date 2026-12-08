@@ -129,9 +129,10 @@ fn common_audio_formats_open_have_a_length_and_decode_to_sound() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+    // On one line: CI annotations only keep the first line of a panic.
     assert!(
         problems.is_empty(),
-        "formats that do not work:\n{}",
-        problems.join("\n")
+        "formats that do not work: {}",
+        problems.join(" | ")
     );
 }
