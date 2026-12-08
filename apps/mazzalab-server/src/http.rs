@@ -1198,7 +1198,11 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
                 Ok(Update::Snapshot(snapshot)) => send(&ServerMessage::Snapshot { snapshot: &visible(&snapshot, access()) }),
                 Ok(Update::Status(status)) => send(&ServerMessage::Status { status: &status }),
                 Ok(Update::Events(events)) => send(&ServerMessage::Events { events: &events }),
-                Ok(Update::Meters(peaks)) => send(&ServerMessage::Meters { peaks: &peaks }),
+                Ok(Update::Meters(levels)) => send(&ServerMessage::Meters {
+                    peaks: &levels.peaks,
+                    rms: &levels.rms,
+                    lufs: levels.lufs,
+                }),
                 Ok(Update::Audio(audio)) => send(&ServerMessage::Audio { audio: &audio }),
                 Ok(Update::Notice(notice)) => send(&ServerMessage::Notice { notice: &notice }),
                 Ok(Update::Dmx(levels)) => send(&ServerMessage::Dmx { levels: &levels }),

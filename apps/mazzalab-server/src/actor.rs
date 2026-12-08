@@ -46,7 +46,7 @@ pub trait Output: Send {
     fn rebase(&mut self, _base: &Path) {}
 
     /// Peak level in dBFS of every audio output channel since the last call.
-    fn meters(&mut self) -> Option<Vec<f32>> {
+    fn meters(&mut self) -> Option<mazzalab_audio::MeterLevels> {
         None
     }
 
@@ -217,7 +217,7 @@ pub enum Update {
     /// `/update/...` messages for OSC clients that subscribed with `/updates 1`.
     Osc(Arc<Vec<OscMessage>>),
     /// Peak level in dBFS of every audio output channel.
-    Meters(Arc<Vec<f32>>),
+    Meters(Arc<mazzalab_audio::MeterLevels>),
     Audio(Arc<AudioStatus>),
     Notice(Arc<Notice>),
     /// The DMX slots that are lit, whenever they change.
@@ -1949,12 +1949,12 @@ impl Actor {
     /// Broadcasts the audio meters while there is signal, and once more when
     /// it ends so that clients see them fall.
     fn send_meters(&mut self) {
-        let Some(peaks) = self.outputs.iter_mut().find_map(|output| output.meters()) else {
+        let Some(levels) = self.outputs.iter_mut().find_map(|output| output.meters()) else {
             return;
         };
-        let live = peaks.iter().any(|peak| *peak > METER_SILENCE_DB);
+        let live = levels.peaks.iter().any(|peak| *peak > METER_SILENCE_DB);
         if live || self.meters_live {
-            let _ = self.updates.send(Update::Meters(Arc::new(peaks)));
+            let _ = self.updates.send(Update::Meters(Arc::new(levels)));
         }
         self.meters_live = live;
     }

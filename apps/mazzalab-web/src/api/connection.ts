@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type {
+  MeterLevels,
   AudioInfo,
   AudioStatus,
   Command,
@@ -46,7 +47,7 @@ export interface ShowState {
 
 type Pending = { resolve: () => void; reject: (error: Error) => void };
 type EventListener = (events: EngineEvent[]) => void;
-type MeterListener = (peaks: number[]) => void;
+type MeterListener = (levels: MeterLevels) => void;
 type MidiListener = (event: MidiEvent) => void;
 
 const MAX_TOASTS = 5;
@@ -397,7 +398,7 @@ export class ShowConnection {
         for (const listener of this.eventListeners) listener(message.events);
         break;
       case "meters":
-        for (const listener of this.meterListeners) listener(message.peaks);
+        for (const listener of this.meterListeners) listener({ peaks: message.peaks, rms: message.rms, lufs: message.lufs });
         break;
       case "audio":
         this.update({ audio: message.audio });

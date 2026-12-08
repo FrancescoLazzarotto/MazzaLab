@@ -19,9 +19,16 @@ pub enum ServerMessage<'a> {
     Status { status: &'a Status },
     /// Engine events, in order.
     Events { events: &'a [EventDto] },
-    /// Peak level in dBFS of every audio output channel, sent while there is
-    /// signal.
-    Meters { peaks: &'a [f32] },
+    /// Levels of the audio output, sent while there is signal: the peak in
+    /// dBFS of every channel since the previous message, their RMS over the
+    /// last 300 ms, and the loudness of the mix in LUFS over the last 400 ms
+    /// (absent for silence).
+    Meters {
+        peaks: &'a [f32],
+        rms: &'a [f32],
+        #[serde(skip_serializing_if = "Option::is_none")]
+        lufs: Option<f32>,
+    },
     /// The audio output: sent on connect and whenever it changes.
     Audio { audio: &'a AudioStatus },
     /// A message for the operator.

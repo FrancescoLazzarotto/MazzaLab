@@ -250,6 +250,11 @@ so. A second device can be chosen for **audition**: in the inspector, the
 headphone button plays the cue there, once, with its trims and fades, outside
 the show.
 
+**Meters.** Each output channel has a bar: the solid part is its RMS, which
+says how loud it sounds, and the faint part behind it the peak; a marker holds
+the recent peak and a light shows clipping. Under the bars, *Loudness* reads the
+mix in LUFS over about the last 400 ms (the K-weighted measure broadcasters use).
+
 **Output channels.** Below the master level, each channel of the device has a
 name, a trim in dB, a mute, a polarity switch and a delay (up to 500 ms; 1 ms is
 about 34 cm of air, so it lines speakers up with the ones nearer the audience).

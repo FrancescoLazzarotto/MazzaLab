@@ -47,6 +47,18 @@ pub use input::{InputDevice, LtcInput, LtcInputInfo, input_devices};
 pub use load::AudioLoad;
 pub use loudness::loudness;
 pub use mixer::Meters;
+
+/// What the output meters read, in dBFS (the loudness in LUFS).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MeterLevels {
+    /// The highest sample of each output channel since the last reading.
+    pub peaks: Vec<f32>,
+    /// The RMS of each output channel over about the last 300 ms.
+    pub rms: Vec<f32>,
+    /// The loudness of the whole mix over about the last 400 ms (K-weighted,
+    /// as BS.1770 measures it); `None` for silence.
+    pub lufs: Option<f32>,
+}
 pub use waveform::{Waveform, waveform};
 
 use decode::{DevampControl, Playback};
@@ -304,6 +316,25 @@ impl AudioOutput {
     /// anything.
     pub fn clock(&self) -> Option<Duration> {
         self.meters.load.clock()
+    }
+
+    /// What the output meters read: peaks since the previous call, and the
+    /// RMS and loudness of the last moments.
+    pub fn take_meter_levels(&self) -> MeterLevels {
+        let (squares, power) = self.meters.powers();
+        let db = |square: f32| {
+            if square > 0.0 {
+                (10.0 * square.log10()).max(METER_FLOOR_DB)
+            } else {
+                METER_FLOOR_DB
+            }
+        };
+        let lufs = (power > 0.0).then(|| loudness::power_to_lufs(f64::from(power)) as f32);
+        MeterLevels {
+            peaks: self.take_peaks_db(),
+            rms: squares.into_iter().map(db).collect(),
+            lufs: lufs.filter(|lufs| *lufs > METER_FLOOR_DB),
+        }
     }
 
     /// Peak level in dBFS of every output channel since the previous call.

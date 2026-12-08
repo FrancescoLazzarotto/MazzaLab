@@ -305,6 +305,12 @@ impl Routes {
 #[derive(Debug)]
 pub struct Meters {
     peaks: Vec<AtomicU32>,
+    /// Mean square of every channel, smoothed over about 300 ms, as float
+    /// bits. Written by the audio thread alone.
+    squares: Vec<AtomicU32>,
+    /// The K-weighted mean square of the mix, smoothed (see
+    /// [`crate::loudness::Momentary`]), as float bits.
+    momentary: AtomicU32,
     /// How hard the audio thread works.
     pub(crate) load: crate::load::CallbackLoad,
 }
@@ -315,6 +321,10 @@ impl Meters {
             peaks: (0..channels.min(MAX_OUTPUTS))
                 .map(|_| AtomicU32::new(0))
                 .collect(),
+            squares: (0..channels.min(MAX_OUTPUTS))
+                .map(|_| AtomicU32::new(0))
+                .collect(),
+            momentary: AtomicU32::new(0),
             load: crate::load::CallbackLoad::new(),
         }
     }
@@ -325,6 +335,17 @@ impl Meters {
         if let Some(slot) = self.peaks.get(channel) {
             slot.fetch_max(peak.to_bits(), Ordering::Relaxed);
         }
+    }
+
+    /// Smoothed mean squares of the channels, and of the K-weighted mix.
+    pub(crate) fn powers(&self) -> (Vec<f32>, f32) {
+        (
+            self.squares
+                .iter()
+                .map(|slot| f32::from_bits(slot.load(Ordering::Relaxed)))
+                .collect(),
+            f32::from_bits(self.momentary.load(Ordering::Relaxed)),
+        )
     }
 
     /// Linear peaks since the previous call; resets them.
@@ -737,6 +758,11 @@ pub(crate) struct Mixer {
     delay_line: Vec<f32>,
     delay_len: usize,
     delay_write: usize,
+    /// Smoothed mean square of each output channel.
+    squares: [f32; MAX_OUTPUTS],
+    /// Frames the RMS smoothing takes to move most of the way.
+    square_span: f32,
+    momentary: crate::loudness::Momentary,
 }
 
 /// Frames a channel's level takes to glide to a new one.
@@ -773,6 +799,9 @@ impl Mixer {
             delay_line: vec![0.0; delay_len * channels.min(MAX_OUTPUTS)],
             delay_len,
             delay_write: 0,
+            squares: [0.0; MAX_OUTPUTS],
+            square_span: sample_rate as f32 * 0.3,
+            momentary: crate::loudness::Momentary::new(sample_rate),
         }
     }
 
@@ -899,6 +928,7 @@ impl Mixer {
             }
         }
         let mut peaks = [0.0_f32; MAX_OUTPUTS];
+        let mut energy = [0.0_f32; MAX_OUTPUTS];
         let frames = out.len() / self.channels;
         let strips_on = !self.strips.is_neutral() || self.strips_settling > 0;
         self.strips_settling = self
@@ -924,6 +954,7 @@ impl Mixer {
                 }
                 if let Some(peak) = peaks.get_mut(channel) {
                     *peak = peak.max(sample.abs());
+                    energy[channel] += *sample * *sample;
                 }
             }
             if strips_on {
@@ -934,6 +965,18 @@ impl Mixer {
             if *peak > 0.0 {
                 self.meters.record(channel, *peak);
             }
+        }
+        if frames > 0 {
+            let follow = 1.0 - (-(frames as f32) / self.square_span).exp();
+            for (channel, slot) in self.meters.squares.iter().enumerate() {
+                let square = &mut self.squares[channel];
+                *square += (energy[channel] / frames as f32 - *square) * follow;
+                slot.store(square.to_bits(), Ordering::Relaxed);
+            }
+            let power = self.momentary.feed(out, self.channels);
+            self.meters
+                .momentary
+                .store((power as f32).to_bits(), Ordering::Relaxed);
         }
     }
 }
@@ -1186,6 +1229,42 @@ mod tests {
                 load * 100.0
             );
         }
+    }
+
+    #[test]
+    fn meters_read_rms_and_loudness_of_what_goes_out() {
+        const OUT_RATE: u32 = 48_000;
+        let (commands, command_rx) = RingBuffer::new(8);
+        let (event_tx, _events) = RingBuffer::new(8);
+        let meters = Arc::new(Meters::new(2));
+        let mut mixer = Mixer::new(command_rx, event_tx, 2, OUT_RATE, meters.clone());
+        let mut commands = commands;
+        // Two seconds of a full-scale 1 kHz tone on both channels.
+        let frames = OUT_RATE as usize * 2;
+        let tone: Vec<f32> = (0..frames)
+            .flat_map(|i| {
+                let sample = (i as f32 / OUT_RATE as f32 * 1000.0 * std::f32::consts::TAU).sin();
+                [sample, sample]
+            })
+            .collect();
+        let mut tone_config = config(1, 2, OUT_RATE, 0.0, 2);
+        tone_config.output_rate = OUT_RATE;
+        commands
+            .push(MixerCommand::Add(voice_with(tone_config, &tone)))
+            .unwrap();
+        let mut out = vec![0.0_f32; 512 * 2];
+        for _ in 0..frames / 512 - 4 {
+            mixer.process(&mut out);
+        }
+        let (squares, power) = meters.powers();
+        // A full-scale sine has a mean square of a half: -3 dBFS.
+        for square in &squares {
+            let db = 10.0 * square.log10();
+            assert!((db + 3.01).abs() < 0.2, "rms {db} dBFS");
+        }
+        // At 997 Hz in both channels, BS.1770 reads 0 LUFS.
+        let lufs = -0.691 + 10.0 * f64::from(power).log10();
+        assert!(lufs.abs() < 0.3, "loudness {lufs} LUFS");
     }
 
     #[test]

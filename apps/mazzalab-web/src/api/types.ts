@@ -292,6 +292,16 @@ export interface CueList {
   cues: Cue[];
 }
 
+/** What the output meters read, in dBFS (the loudness in LUFS). */
+export interface MeterLevels {
+  /** The highest sample of each channel since the previous message. */
+  peaks: number[];
+  /** The RMS of each channel over about the last 300 ms. */
+  rms?: number[];
+  /** The loudness of the mix over about the last 400 ms; absent for silence. */
+  lufs?: number;
+}
+
 export interface AudioSettings {
   device?: string;
   sample_rate?: number;
@@ -572,7 +582,7 @@ export type ServerMessage =
   | { type: "snapshot"; snapshot: Snapshot }
   | { type: "status"; status: Status }
   | { type: "events"; events: EngineEvent[] }
-  | { type: "meters"; peaks: number[] }
+  | ({ type: "meters" } & MeterLevels)
   | { type: "audio"; audio: AudioStatus }
   | { type: "notice"; notice: Notice }
   | { type: "dmx"; levels: DmxLevel[] }

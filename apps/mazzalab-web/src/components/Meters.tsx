@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ShowConnection } from "../api/connection";
+import { useI18n } from "../i18n";
 
 const FLOOR_DB = -60;
 /** How fast the bars fall once the signal drops, in dB per second. */
@@ -15,6 +16,8 @@ const SCALE = 15;
 const TICKS = [-48, -36, -24, -12, -6, 0];
 
 interface Channel {
+  /** The RMS, which the bars show solid; the peak level is drawn fainter behind it. */
+  rms: number;
   level: number;
   hold: number;
   heldAt: number;
@@ -22,7 +25,7 @@ interface Channel {
 }
 
 function blank(): Channel {
-  return { level: FLOOR_DB, hold: FLOOR_DB, heldAt: 0, clippedAt: -Infinity };
+  return { rms: FLOOR_DB, level: FLOOR_DB, hold: FLOOR_DB, heldAt: 0, clippedAt: -Infinity };
 }
 
 /** Position of a level along the bar, 0 at the floor and 1 at full scale. */
@@ -82,9 +85,10 @@ export function Meters({ connection, channels }: { connection: ShowConnection; c
 
       state.forEach((channel, index) => {
         channel.level = Math.max(FLOOR_DB, channel.level - FALL_DB_PER_SECOND * elapsed);
+        channel.rms = Math.max(FLOOR_DB, channel.rms - FALL_DB_PER_SECOND * elapsed);
         if (now - channel.heldAt > HOLD_MS) channel.hold = Math.max(channel.level, channel.hold - FALL_DB_PER_SECOND * elapsed);
         const clipping = now - channel.clippedAt < HOLD_MS;
-        if (channel.level > FLOOR_DB || channel.hold > FLOOR_DB || clipping) moving = true;
+        if (channel.level > FLOOR_DB || channel.rms > FLOOR_DB || channel.hold > FLOOR_DB || clipping) moving = true;
 
         const y = index * (ROW + GAP);
         context.textAlign = "left";
@@ -99,13 +103,18 @@ export function Meters({ connection, channels }: { connection: ShowConnection; c
           [-12, -3, colors.mid],
           [-3, 0, colors.high],
         ];
-        for (const [from, to, fill] of segments) {
-          if (channel.level <= from) break;
-          const start = meterFraction(from) * barWidth;
-          const end = meterFraction(Math.min(channel.level, to)) * barWidth;
-          context.fillStyle = fill;
-          context.fillRect(LABEL + start, y, end - start, ROW);
+        // The peak level is the faint bar; the RMS, which says more about how loud it sounds, is solid.
+        for (const [shown, alpha] of [[channel.level, 0.35], [channel.rms, 1]] as const) {
+          context.globalAlpha = alpha;
+          for (const [from, to, fill] of segments) {
+            if (shown <= from) break;
+            const start = meterFraction(from) * barWidth;
+            const end = meterFraction(Math.min(shown, to)) * barWidth;
+            context.fillStyle = fill;
+            context.fillRect(LABEL + start, y, end - start, ROW);
+          }
         }
+        context.globalAlpha = 1;
         if (channel.hold > FLOOR_DB) {
           context.fillStyle = channel.hold > -3 ? colors.high : channel.hold > -12 ? colors.mid : colors.low;
           context.fillRect(LABEL + Math.round(meterFraction(channel.hold) * barWidth) - 1, y, 1, ROW);
@@ -134,11 +143,12 @@ export function Meters({ connection, channels }: { connection: ShowConnection; c
         frame = requestAnimationFrame(draw);
       }
     };
-    const stopListening = connection.onMeters((peaks) => {
+    const stopListening = connection.onMeters(({ peaks, rms }) => {
       const now = performance.now();
       peaks.slice(0, channels).forEach((peak, index) => {
         const channel = state[index];
         channel.level = Math.max(channel.level, peak);
+        if (rms?.[index] !== undefined) channel.rms = rms[index];
         if (peak >= channel.hold) {
           channel.hold = peak;
           channel.heldAt = now;
@@ -159,4 +169,22 @@ export function Meters({ connection, channels }: { connection: ShowConnection; c
 
   if (channels === 0) return null;
   return <canvas ref={canvas} className="meters" style={{ height: heightFor(channels) }} role="img" aria-label="Output meters" />;
+}
+
+/** The loudness of the mix, in LUFS, over about the last 400 ms. */
+export function Loudness({ connection }: { connection: ShowConnection }) {
+  const { t } = useI18n();
+  const [lufs, setLufs] = useState<number | null>(null);
+  useEffect(() => {
+    return connection.onMeters(({ lufs: next }) => {
+      const rounded = next === undefined ? null : Math.round(next * 10) / 10;
+      setLufs((current) => (current === rounded ? current : rounded));
+    });
+  }, [connection]);
+  return (
+    <p className="loudness" title={t("audio.loudnessHint")}>
+      <span>{t("audio.loudness")}</span>
+      <strong>{lufs === null ? "—" : `${lufs.toFixed(1)} LUFS`}</strong>
+    </p>
+  );
 }

@@ -188,7 +188,10 @@ Parità con QLab e poi oltre.
       pannello Media).
 
 ### Misura ed effetti
-- [ ] Meter peak, RMS e LUFS per cue, patch e uscita.
+- [ ] Meter peak, RMS e LUFS: per ogni canale di uscita ci sono picco e RMS
+      (barra piena = RMS, barra tenue = picco) e la loudness momentanea del
+      mix (K-weighted su circa 400 ms) è nel pannello Audio. Mancano i meter
+      per singolo cue e per patch.
 - [ ] Effetti integrati sulle uscite: EQ parametrico, compressore,
       limitatore, delay.
 - [ ] **Plugin CLAP e VST3** su cue e uscite, su tutti i sistemi (QLab

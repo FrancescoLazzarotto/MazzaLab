@@ -2664,6 +2664,21 @@ button.audition.active {
   width: 100%;
 }
 
+.loudness {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 6px 0 0;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.loudness strong {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .active ul {
   margin: 0;
   padding: 0;

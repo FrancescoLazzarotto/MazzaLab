@@ -52,6 +52,8 @@
   "audio.none": "No audio output",
   "audio.fallback": "This show's device is not connected. Playing on the default output.",
   "audio.master": "Master",
+  "audio.loudness": "Loudness",
+  "audio.loudnessHint": "Momentary loudness of the mix, K-weighted over about 400 ms. The solid bars are RMS, the faint ones the peak.",
   "tab.basics": "Basics",
   "tab.time": "Time & loops",
   "tab.levels": "Levels",

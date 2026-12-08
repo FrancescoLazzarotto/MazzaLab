@@ -292,8 +292,8 @@ impl Output for AudioBackend {
         }
     }
 
-    fn meters(&mut self) -> Option<Vec<f32>> {
-        self.output.as_ref().map(AudioOutput::take_peaks_db)
+    fn meters(&mut self) -> Option<mazzalab_audio::MeterLevels> {
+        self.output.as_ref().map(AudioOutput::take_meter_levels)
     }
 
     fn audio_clock(&self) -> Option<Duration> {

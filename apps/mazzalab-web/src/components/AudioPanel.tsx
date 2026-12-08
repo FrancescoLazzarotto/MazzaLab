@@ -3,7 +3,7 @@ import type { AudioStatus } from "../api/types";
 import { useI18n } from "../i18n";
 import { LevelField } from "./fields";
 import { Icon } from "./icons";
-import { Meters } from "./Meters";
+import { Loudness, Meters } from "./Meters";
 
 /** The audio output at a glance: device, meters and the master level. */
 export function AudioPanel({
@@ -41,6 +41,7 @@ export function AudioPanel({
           </p>
           {audio.fallback && <p className="hint warn">{t("audio.fallback")}</p>}
           <Meters connection={connection} channels={audio.running ? audio.channels : 0} />
+          {audio.running && <Loudness connection={connection} />}
           <fieldset disabled={!editable}>
             <LevelField label={t("audio.master")} value={masterDb} onCommit={onMaster} />
           </fieldset>

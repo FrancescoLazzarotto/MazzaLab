@@ -89,6 +89,65 @@ fn weights(channels: usize) -> Vec<f64> {
     }
 }
 
+/// The loudness of what is going out right now, over about the last
+/// 400 ms: K-weighted like the integrated measure, followed by a smoothing
+/// that stands in for the sliding window. Fed by the audio thread, which
+/// is why nothing here allocates once it is built.
+pub(crate) struct Momentary {
+    filters: Vec<[Biquad; 2]>,
+    weights: Vec<f64>,
+    /// Weighted mean square, smoothed.
+    power: f64,
+    /// Frames the smoothing takes to move most of the way.
+    span: f64,
+}
+
+/// Channels past this many are left out of the loudness: a bound on the work
+/// the audio thread does for it.
+const MOMENTARY_CHANNELS: usize = 8;
+
+impl Momentary {
+    pub(crate) fn new(rate: u32) -> Self {
+        Self {
+            filters: vec![k_weighting(rate); MOMENTARY_CHANNELS],
+            weights: weights(MOMENTARY_CHANNELS),
+            power: 0.0,
+            span: f64::from(rate) * 0.2,
+        }
+    }
+
+    /// Takes a block of interleaved output of `channels`; returns the
+    /// weighted mean square so far.
+    pub(crate) fn feed(&mut self, out: &[f32], channels: usize) -> f64 {
+        let frames = out.len() / channels.max(1);
+        if frames == 0 {
+            return self.power;
+        }
+        let counted = channels.min(MOMENTARY_CHANNELS);
+        let mut sum = 0.0;
+        for frame in out.chunks_exact(channels) {
+            let counted_channels = self.filters.iter_mut().zip(&self.weights).zip(frame);
+            for ((filters, weight), sample) in counted_channels.take(counted) {
+                if *weight == 0.0 {
+                    continue;
+                }
+                let [shelf, high_pass] = filters;
+                let filtered = high_pass.process(shelf.process(f64::from(*sample)));
+                sum += weight * filtered * filtered;
+            }
+        }
+        let block = sum / frames as f64;
+        let follow = 1.0 - (-(frames as f64) / self.span).exp();
+        self.power += (block - self.power) * follow;
+        self.power
+    }
+}
+
+/// A weighted mean square as LUFS.
+pub(crate) fn power_to_lufs(power: f64) -> f64 {
+    -0.691 + 10.0 * power.log10()
+}
+
 /// Measures interleaved audio as it arrives.
 pub(crate) struct Meter {
     filters: Vec<[Biquad; 2]>,

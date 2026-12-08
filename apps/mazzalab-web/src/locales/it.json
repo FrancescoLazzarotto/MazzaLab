@@ -52,6 +52,8 @@
   "audio.none": "Nessuna uscita audio",
   "audio.fallback": "Il dispositivo di questo show non è collegato. Si usa l'uscita predefinita.",
   "audio.master": "Master",
+  "audio.loudness": "Loudness",
+  "audio.loudnessHint": "Loudness momentanea del mix, pesata K su circa 400 ms. Le barre piene sono l'RMS, quelle tenui il picco.",
   "tab.basics": "Generale",
   "tab.time": "Tempi e loop",
   "tab.levels": "Livelli",
