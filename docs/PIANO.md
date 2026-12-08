@@ -535,7 +535,7 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
 - **Cue list**: aggiungere, rinominare, eliminare, due liste affiancate.
 - **Impostazioni dello show**: nome, doppio GO, panic, audio, patch di
   rete, MIDI, luci, stage, parole d'ordine; i cue partono all'apertura
-  dello show (trigger). Manca la chiusura.
+  dello show (trigger) e alla chiusura del server.
 - **Modalità show/edit**: il blocco delle modifiche si protegge con un PIN
   per dispositivo; le parole d'ordine dello show danno i ruoli.
 - **Network cue**: OSC su UDP e TCP, testo su UDP e TCP, HTTP, WebSocket e
@@ -547,8 +547,9 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
   canali, gruppi anche annidati, chiamati per nome nei cue
   (`front wash @ 75`, `spot.pan @ 50`, `cyc @ #ff8000`, CMY compreso).
   Import delle fixture dalla Open Fixture Library e programmer nel pannello
-  DMX; effetti chase, onde e random sulle scene mantenute. Mancano
-  interfacce DMX USB, RDM, import GDTF e fixture a matrice.
+  DMX; effetti chase, onde, random, arcobaleno e cerchio sulle scene
+  mantenute, tempi e ritardi per riga, palette, import GDTF e un palco visto
+  dall'alto. Mancano interfacce DMX USB, RDM e fixture a matrice.
 - **MIDI**: in uscita note, CC, program change, SysEx e MSC verso le
   patch MIDI dello show; in ingresso note, CC, program change e MSC da
   tutti gli ingressi; il MIDI File cue suona file MIDI standard.
@@ -562,8 +563,8 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
 - **Trigger dei cue**: tasti rapidi e messaggi MIDI per cue, con
   apprendimento dal controller; GO, stop, panic e playhead comandabili via
   MIDI; trigger da timecode, da un indirizzo OSC qualsiasi (con `*` e
-  `?`) e dall'orario, nei giorni scelti. Mancano il second trigger, il
-  calendario con date e Stream Deck.
+  `?`) e dall'orario, nei giorni e nelle date scelti; all'apertura dello show
+  e alla chiusura del server. Manca il second trigger.
 - **Slice e Devamp**: un cue audio si divide in slice, ognuna con le sue
   ripetizioni o in loop fino al devamp; il Devamp chiude il passaggio in
   corso e passa alla slice successiva senza buchi, al campione (verificato
