@@ -419,9 +419,11 @@ selects, or `parameter @ value` for that parameter of the selected fixtures
 an unknown or empty one makes the line unreadable.
 
 A line may instead be an effect, `selection effect kind [rate hz] [period s]
-[depth %] [spread %]`, with kind `sine`, `ramp`, `square`, `chase` or `random`
+[depth %] [spread %]`, with kind `sine`, `ramp`, `square`, `chase`, `random` or `rainbow`
 (rate 0.01 to 20, default 1 Hz; depth and spread 0 to 100, default 100 and 0).
 It multiplies the level of the slots it names between 1 and `1 - depth`, one
 step per fixture (per channel of a range). Effects live in the layer of a cue
 with `hold` set, and end when that cue is stopped; in a cue without `hold`, and
-in the programmer, they are reported as unreadable.
+in the programmer, they are reported as unreadable. A `rainbow` does not dim:
+it takes the red, green and blue of each fixture that has them round the hue
+wheel once a cycle (`spread` offsets the fixtures), as far as `depth` says.

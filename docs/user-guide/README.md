@@ -356,7 +356,7 @@ cue that uses it the next time the cue runs.
 
 A held cue can also move its look with **effects**, one per line:
 `selection effect kind [rate hz] [period seconds] [depth %] [spread %]`, where
-the kind is `sine`, `ramp`, `square`, `chase` or `random`. An effect does not set
+the kind is `sine`, `ramp`, `square`, `chase`, `random` or `rainbow` (which takes the red, green and blue of each RGB fixture round the colour wheel, as far as the depth says, instead of dimming). An effect does not set
 a level, it multiplies the one the look gives, between full and `1 - depth`:
 `front wash @ full` with `front wash effect sine rate 0.5 depth 40` swells
 between full and 60%. Each fixture of the selection (each channel of a range)

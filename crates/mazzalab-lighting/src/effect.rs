@@ -24,6 +24,10 @@ pub enum Wave {
     Chase,
     /// Every step takes a new level at random each cycle.
     Random,
+    /// The colour of each step travels round the hue wheel, once a cycle.
+    /// Its steps are fixtures with red, green and blue, and it takes their
+    /// colour over (as much as the depth) instead of dimming it.
+    Rainbow,
 }
 
 impl Wave {
@@ -34,6 +38,7 @@ impl Wave {
             "square" | "flash" => Self::Square,
             "chase" => Self::Chase,
             "random" | "flicker" => Self::Random,
+            "rainbow" => Self::Rainbow,
             _ => return None,
         })
     }
@@ -73,13 +78,47 @@ impl Effect {
         }
     }
 
+    /// How far the effect takes over, from 0.0 to 1.0.
+    pub fn depth(&self) -> f32 {
+        self.depth
+    }
+
     /// What the level of `slot` is multiplied by `seconds` after the effect
     /// began; 1.0 for a slot the effect does not name.
     pub fn factor(&self, slot: Slot, seconds: f32) -> f32 {
+        if self.wave == Wave::Rainbow {
+            return 1.0;
+        }
         let Some(&step) = self.step_of.get(&slot) else {
             return 1.0;
         };
         1.0 - self.depth * (1.0 - self.level(step, seconds))
+    }
+
+    /// The level a rainbow gives `slot`, which is one of the red, green and
+    /// blue of a step; `None` for slots it does not colour and for the
+    /// other waves.
+    pub fn colour(&self, slot: Slot, seconds: f32) -> Option<f32> {
+        if self.wave != Wave::Rainbow {
+            return None;
+        }
+        let &step = self.step_of.get(&slot)?;
+        let component = self.steps[step].iter().position(|known| *known == slot)?;
+        let count = self.steps.len().max(1);
+        let cycles = f64::from(seconds) * f64::from(self.rate);
+        let hue = (cycles + f64::from(self.spread) * step as f64 / count as f64).rem_euclid(1.0);
+        // Hue at full saturation and value, one component of it.
+        let sector = hue * 6.0;
+        let rise = sector.fract() as f32;
+        let (red, green, blue) = match sector as u8 {
+            0 => (1.0, rise, 0.0),
+            1 => (1.0 - rise, 1.0, 0.0),
+            2 => (0.0, 1.0, rise),
+            3 => (0.0, 1.0 - rise, 1.0),
+            4 => (rise, 0.0, 1.0),
+            _ => (1.0, 0.0, 1.0 - rise),
+        };
+        [red, green, blue].get(component).copied()
     }
 
     /// The wave of a step, from 0.0 to 1.0.
@@ -97,6 +136,8 @@ impl Effect {
                 f32::from(u8::from((turn * count as f64) as usize == step))
             }
             Wave::Random => random(step as u64, cycles.floor() as i64 as u64),
+            // Handled by `colour`: the level of a step is not dimmed.
+            Wave::Rainbow => 1.0,
         }
     }
 }
@@ -184,6 +225,35 @@ mod tests {
         assert!(values.iter().any(|v| (*v - values[0]).abs() > 0.01));
         let later: Vec<f32> = (1..=8).map(|a| at(&effect, a, 1.5)).collect();
         assert_ne!(values, later);
+    }
+
+    #[test]
+    fn a_rainbow_takes_the_colour_round_the_wheel() {
+        let groups = vec![
+            vec![slot(1), slot(2), slot(3)],
+            vec![slot(4), slot(5), slot(6)],
+        ];
+        let effect = Effect::new(Wave::Rainbow, 1.0, 1.0, 0.5, groups);
+        let rgb = |step: u16, seconds: f32| {
+            [1, 2, 3].map(|c| effect.colour(slot(step * 3 + c), seconds).unwrap())
+        };
+        let near =
+            |got: [f32; 3], want: [f32; 3]| got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-4);
+        // Red at the start, then yellow, green, cyan, blue, magenta.
+        assert!(near(rgb(0, 0.0), [1.0, 0.0, 0.0]));
+        assert!(near(rgb(0, 1.0 / 6.0), [1.0, 1.0, 0.0]));
+        assert!(near(rgb(0, 2.0 / 6.0), [0.0, 1.0, 0.0]));
+        assert!(near(rgb(0, 0.5), [0.0, 1.0, 1.0]));
+        assert!(near(rgb(0, 4.0 / 6.0), [0.0, 0.0, 1.0]));
+        assert!(near(rgb(0, 5.0 / 6.0), [1.0, 0.0, 1.0]));
+        assert!(near(rgb(0, 1.0), [1.0, 0.0, 0.0]));
+        // The second step is a quarter of a turn on: spread 0.5 over two steps.
+        assert!(near(rgb(1, 0.0), [0.5, 1.0, 0.0]));
+        // It dims nothing, and colours nothing else.
+        assert_eq!(effect.factor(slot(1), 0.3), 1.0);
+        assert_eq!(effect.colour(slot(9), 0.0), None);
+        let sine = Effect::new(Wave::Sine, 1.0, 1.0, 0.0, steps(1));
+        assert_eq!(sine.colour(slot(1), 0.0), None);
     }
 
     #[test]

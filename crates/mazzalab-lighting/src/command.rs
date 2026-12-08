@@ -378,11 +378,11 @@ impl<'a> Patch<'a> {
         let bad = |message: String| LightError::BadEffect(message);
         let mut words = spec.split_whitespace();
         let kind = words.next().ok_or_else(|| {
-            bad("an effect needs a kind: sine, ramp, square, chase or random".to_owned())
+            bad("an effect needs a kind: sine, ramp, square, chase, random or rainbow".to_owned())
         })?;
         let wave = Wave::from_name(&kind.to_ascii_lowercase()).ok_or_else(|| {
             bad(format!(
-                "{kind:?} is not an effect; use sine, ramp, square, chase or random"
+                "{kind:?} is not an effect; use sine, ramp, square, chase, random or rainbow"
             ))
         })?;
         let (mut rate, mut depth, mut spread) = (1.0_f32, 1.0_f32, 0.0_f32);
@@ -733,6 +733,11 @@ mod tests {
         assert_eq!(rgb.steps.len(), 4);
         assert_eq!(rgb.steps[0].len(), 3);
         assert_eq!((rgb.rate, rgb.depth, rgb.spread), (0.25, 0.3, 0.5));
+
+        // A rainbow takes the red, green and blue of each fixture.
+        let rainbow = effect(&patch, "back effect rainbow period 5");
+        assert_eq!(rainbow.wave, Wave::Rainbow);
+        assert_eq!(rainbow.steps, vec![rgb.steps[0].clone()]);
 
         let fast = effect(&patch, "1 thru 3 EFFECT Random rate 5hz");
         assert_eq!(fast.rate, 5.0);

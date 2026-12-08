@@ -353,8 +353,9 @@ Parità con QLab e poi oltre.
       tempi per parametro.
 - [ ] Effetti: fatti chase, onde (sine, ramp, square) e random, come righe
       `selezione effect tipo rate/depth/spread` di un cue Luce con "mantieni la
-      scena" (moltiplicano il livello della scena). Mancano gli effetti su
-      colori e posizioni (cerchi, arcobaleno) e la modalità tracking opzionale.
+      scena" (moltiplicano il livello della scena). Fatto l'arcobaleno sui
+      colori RGB. Mancano gli effetti sulle posizioni (cerchi) e la modalità
+      tracking opzionale.
 - [x] Merge HTP/LTP tra più cue attivi: un cue Luci con "mantieni la scena"
       è un livello a parte (intensità HTP, colori e posizioni LTP) finché non
       viene fermato; i cue normali restano il livello di tracking.

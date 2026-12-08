@@ -368,7 +368,7 @@ Cambiare una palette cambia tutti i cue che la usano, la volta dopo che girano.
 
 Un cue mantenuto può anche muovere la scena con gli **effetti**, uno per riga:
 `selezione effect tipo [rate hz] [period secondi] [depth %] [spread %]`, dove il
-tipo è `sine`, `ramp`, `square`, `chase` o `random`. Un effetto non imposta un
+tipo è `sine`, `ramp`, `square`, `chase`, `random` o `rainbow` (che porta rosso, verde e blu di ogni fixture RGB in giro per la ruota dei colori, tanto quanto dice la profondità, invece di attenuare). Un effetto non imposta un
 livello: moltiplica quello della scena, tra il pieno e `1 - depth`:
 `front wash @ full` con `front wash effect sine rate 0.5 depth 40` va su e giù
 tra il pieno e il 60%. Ogni fixture della selezione (ogni canale di un

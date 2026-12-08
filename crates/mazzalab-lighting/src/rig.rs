@@ -255,7 +255,15 @@ impl Rig {
                 .max_by_key(|channel| channel.seq)
                 .map_or(0.0, |channel| channel.level)
         };
-        merged * self.effect_factor(slot)
+        let mut level = merged * self.effect_factor(slot);
+        // A rainbow takes the colour over, as far as its depth says.
+        for (effect, began) in self.layers.iter().flat_map(|layer| &layer.effects) {
+            let seconds = self.now.saturating_sub(*began).as_secs_f32();
+            if let Some(colour) = effect.colour(slot, seconds) {
+                level += effect.depth() * (colour - level);
+            }
+        }
+        level
     }
 
     /// What the effects running on a slot multiply its level by.
