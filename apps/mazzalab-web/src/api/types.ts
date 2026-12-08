@@ -674,5 +674,5 @@ export type ServerMessage =
   | { type: "midi_in"; event: MidiEvent }
   | ({ type: "timecode" } & TimecodeIn)
   | ({ type: "stage" } & StageState)
-  | { type: "presence"; you: number; peers: Peer[] }
+  | { type: "presence"; you: number; peers: Peer[]; locked: string | null }
   | { type: "result"; id: number; error?: string };

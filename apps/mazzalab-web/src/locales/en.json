@@ -309,6 +309,8 @@
   "programmer.record": "Record into the selected Light cue",
   "programmer.noCue": "Select one Light cue, in edit mode, to record into",
   "programmer.clear": "Clear",
+  "lock.lockShow": "Lock the show against changes by everyone",
+  "lock.lockedBy": "Locked by {name}: nobody can change the show. Click to unlock",
   "presence.title": "Others connected",
   "presence.view": "watching",
   "presence.control": "running the show",

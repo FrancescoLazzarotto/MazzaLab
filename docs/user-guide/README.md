@@ -512,7 +512,11 @@ link can carry the code: `...?view=show&passcode=1234`.
 initials in the top bar (the name is set in Settings, *Your name*; until then
 *Guest N*); a pencil on a cue says someone else has it open in the inspector. It
 is a courtesy, so that two people do not rework the same cue by accident: nothing
-is refused, and the last change wins.
+is refused, and the last change wins. For the show itself there is a real
+lock: the padlock in the top bar locks the show against changes by everyone (a
+bigger version of show mode, which only protects one screen). While it is locked
+no one can edit or save, though everyone can still run the show; anyone who could
+edit can unlock it, and it ends when the server restarts.
 
 Media can be added from a tablet in the Media panel (if its passcode may edit).
 

@@ -3773,3 +3773,7 @@ kbd {
   margin-left: 6px;
   color: var(--focus);
 }
+
+.icon-button.locked {
+  color: var(--warn);
+}

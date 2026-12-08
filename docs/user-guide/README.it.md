@@ -534,7 +534,11 @@ dispositivo e permette di cambiare codice. Un link può portare il codice:
 nella barra in alto (il nome si imposta in Impostazioni, *Il tuo nome*; prima è
 *Guest N*); una matita su un cue dice che qualcun altro lo ha aperto
 nell'ispettore. È una cortesia, perché due persone non rifacciano lo stesso cue
-per sbaglio: niente viene rifiutato, e vale l'ultima modifica.
+per sbaglio: niente viene rifiutato, e vale l'ultima modifica. Per lo show intero c'è un blocco
+vero: il lucchetto nella barra in alto blocca lo show contro le modifiche di tutti
+(una modalità show più forte, che protegge uno schermo solo). Finché è bloccato
+nessuno può modificare né salvare, ma tutti possono condurre lo show; chiunque
+potesse modificare può sbloccarlo, e finisce quando il server riparte.
 
 I media si possono aggiungere da un tablet nel pannello Media (se il suo codice
 può modificare).

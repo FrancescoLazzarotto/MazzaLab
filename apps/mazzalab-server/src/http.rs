@@ -214,9 +214,14 @@ fn denied(access: Access) -> Response {
 async fn access(
     State(state): State<AppState>,
     Extension(access): Extension<Access>,
+    Extension(Passcode(code, local)): Extension<Passcode>,
 ) -> Json<Value> {
     Json(json!({
         "required": state.handle.has_passcodes(),
+        // The name of whoever locked the show against changes, and whether
+        // this client may unlock (or lock) it.
+        "locked": state.handle.roster().locked,
+        "can_lock": state.handle.access_unlocked(code.as_deref(), local).edit,
         // A backup following another server: everyone only watches.
         "following": state.handle.is_following(),
         "view": access.view,
@@ -1141,7 +1146,10 @@ fn message_need(message: &ClientMessage) -> Need {
         ClientMessage::Command { command, .. } => command_need(command),
         ClientMessage::Save { .. } | ClientMessage::Audition { .. } => Need::Edit,
         ClientMessage::Programmer { .. } => Need::Control,
-        ClientMessage::StageEnded { .. } | ClientMessage::Presence { .. } => Need::View,
+        // Whether a client may lock is checked against what it could do unlocked.
+        ClientMessage::StageEnded { .. }
+        | ClientMessage::Presence { .. }
+        | ClientMessage::Lock { .. } => Need::View,
     }
 }
 
@@ -1186,10 +1194,11 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
     let stage = stage
         .as_ref()
         .map(|stage| send(&ServerMessage::Stage { stage }));
-    let peers = handle.peers();
+    let roster = handle.roster();
     let presence = send(&ServerMessage::Presence {
         you: me.id(),
-        peers: &peers,
+        peers: &roster.peers,
+        locked: roster.locked.as_deref(),
     });
     for message in initial
         .into_iter()
@@ -1230,6 +1239,14 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
                             me.set(name.as_deref(), editing);
                             (id, Ok(()))
                         }
+                        Ok(ClientMessage::Lock { id, on }) => {
+                            if handle.access_unlocked(code.as_deref(), local).edit {
+                                handle.set_locked(on.then(|| me.name()));
+                                (id, Ok(()))
+                            } else {
+                                (id, Err("not allowed with this passcode".to_owned()))
+                            }
+                        }
                         Err(error) => (0, Err(format!("invalid message: {error}"))),
                     };
                     send(&ServerMessage::Result { id, error: result.err() })
@@ -1253,7 +1270,7 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
                 Ok(Update::MidiIn(event)) => send(&ServerMessage::MidiIn { event }),
                 Ok(Update::Timecode(timecode)) => send(&ServerMessage::Timecode { timecode: &timecode }),
                 Ok(Update::Stage(stage)) => send(&ServerMessage::Stage { stage: &stage }),
-                Ok(Update::Presence(peers)) => send(&ServerMessage::Presence { you: me.id(), peers: &peers }),
+                Ok(Update::Presence(roster)) => send(&ServerMessage::Presence { you: me.id(), peers: &roster.peers, locked: roster.locked.as_deref() }),
                 Ok(Update::Osc(_)) => continue,
                 // Too slow to keep up: resynchronise with a fresh snapshot.
                 Err(RecvError::Lagged(_)) => match handle.snapshot().await {

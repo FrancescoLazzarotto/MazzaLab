@@ -14,6 +14,10 @@ export interface AccessReply extends Access {
   required: boolean;
   /** This server is a hot backup, following the main one: everyone only watches. */
   following?: boolean;
+  /** The name of whoever locked the show against changes; nobody can edit while it is locked. */
+  locked?: string | null;
+  /** This client could edit were the show not locked, so it may lock and unlock it. */
+  can_lock?: boolean;
 }
 
 /** What the interface does with an access. */

@@ -240,7 +240,7 @@ pub enum Update {
     /// What the stages show changed.
     Stage(Arc<StageState>),
     /// Who is connected and what they have open changed.
-    Presence(Arc<Vec<crate::presence::Peer>>),
+    Presence(Arc<crate::presence::Roster>),
 }
 
 enum Request {
@@ -441,6 +441,20 @@ impl ShowHandle {
     /// What a client that gave `passcode` may do; `local` clients run on
     /// the show's own machine.
     pub fn access(&self, passcode: Option<&str>, local: bool) -> Access {
+        let access = self.access_unlocked(passcode, local);
+        // A locked show is changed by no one, until it is unlocked.
+        if self.presence.locked().is_some() {
+            return Access {
+                edit: false,
+                ..access
+            };
+        }
+        access
+    }
+
+    /// What a client could do if the show were not locked: who may lock and
+    /// unlock it.
+    pub fn access_unlocked(&self, passcode: Option<&str>, local: bool) -> Access {
         let identity = self.identity();
         let access = Access::grant(&identity.passcodes, passcode, local && identity.trust_local);
         if identity.following {
@@ -519,9 +533,15 @@ impl ShowHandle {
         self.presence.join(role)
     }
 
-    /// Everyone connected now.
-    pub fn peers(&self) -> Vec<crate::presence::Peer> {
-        self.presence.peers()
+    /// Everyone connected now, and whether the show is locked.
+    pub fn roster(&self) -> crate::presence::Roster {
+        self.presence.roster()
+    }
+
+    /// Locks the show against changes, in the name of `by`, or lets it be
+    /// changed again.
+    pub fn set_locked(&self, by: Option<String>) {
+        self.presence.set_locked(by);
     }
 
     /// How the server is doing.

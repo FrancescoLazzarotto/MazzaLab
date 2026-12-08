@@ -59,6 +59,8 @@ pub enum ServerMessage<'a> {
     Presence {
         you: u64,
         peers: &'a [crate::presence::Peer],
+        /// The name of whoever locked the show against changes.
+        locked: Option<&'a str>,
     },
     /// Answer to a client request carrying the same `id`.
     Result {
@@ -108,6 +110,12 @@ pub enum ClientMessage {
         #[serde(default)]
         editing: Option<CueId>,
     },
+    /// Locks the show against changes by everyone (`on`), or unlocks it. A
+    /// client may do it if it could edit when the show is not locked.
+    Lock {
+        id: u64,
+        on: bool,
+    },
 }
 
 impl ClientMessage {
@@ -119,7 +127,8 @@ impl ClientMessage {
             | Self::Audition { id, .. }
             | Self::Programmer { id, .. }
             | Self::StageEnded { id, .. }
-            | Self::Presence { id, .. } => *id,
+            | Self::Presence { id, .. }
+            | Self::Lock { id, .. } => *id,
         }
     }
 }

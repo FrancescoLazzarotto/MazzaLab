@@ -309,6 +309,8 @@
   "programmer.record": "Registra nel cue Luce selezionato",
   "programmer.noCue": "Seleziona un cue Luce, in modalità edit, per registrarci",
   "programmer.clear": "Svuota",
+  "lock.lockShow": "Blocca lo show: nessuno potrà modificarlo",
+  "lock.lockedBy": "Bloccato da {name}: nessuno può modificare lo show. Clic per sbloccare",
   "presence.title": "Altri connessi",
   "presence.view": "guarda",
   "presence.control": "conduce lo show",

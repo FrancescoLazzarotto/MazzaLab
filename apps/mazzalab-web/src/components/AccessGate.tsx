@@ -17,7 +17,7 @@ export interface Granted {
  */
 export function AccessGate({ connection, host, children }: { connection: ShowConnection; host: string; children: (granted: Granted) => ReactNode }) {
   const { t } = useI18n();
-  const { connection: link, toasts } = useShow(connection);
+  const { connection: link, toasts, locked } = useShow(connection);
   const [reply, setReply] = useState<AccessReply | null>(null);
   const [error, setError] = useState(false);
   const [code, setCode] = useState("");
@@ -38,6 +38,11 @@ export function AccessGate({ connection, host, children }: { connection: ShowCon
     const timer = setTimeout(() => void refresh(), link === "closed" ? 800 : 0);
     return () => clearTimeout(timer);
   }, [link, refresh]);
+
+  // Whoever may edit changes with the lock: ask again when it does.
+  useEffect(() => {
+    void refresh();
+  }, [locked, refresh]);
 
   // A notice may say that a backup has taken over; ask again, so the banner goes. A backup is asked every two seconds too.
   useEffect(() => {

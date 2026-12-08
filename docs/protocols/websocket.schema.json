@@ -135,10 +135,11 @@
           "title": "presence",
           "description": "Who is connected and the cue each has open for editing. you is the id of the client it is sent to.",
           "type": "object",
-          "required": ["type", "you", "peers"],
+          "required": ["type", "you", "peers", "locked"],
           "properties": {
             "type": { "const": "presence" },
             "you": { "type": "integer", "minimum": 0 },
+            "locked": { "type": ["string", "null"], "description": "The name of whoever locked the show against changes." },
             "peers": {
               "type": "array",
               "items": {
@@ -231,6 +232,17 @@
             "id": { "type": "integer", "minimum": 0 },
             "name": { "type": "string" },
             "editing": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }
+          }
+        },
+        {
+          "title": "lock",
+          "description": "Locks the show against changes by everyone (on), or unlocks it. A client may if it could edit when the show is not locked.",
+          "type": "object",
+          "required": ["type", "id", "on"],
+          "properties": {
+            "type": { "const": "lock" },
+            "id": { "type": "integer", "minimum": 0 },
+            "on": { "type": "boolean" }
           }
         }
       ]

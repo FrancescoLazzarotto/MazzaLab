@@ -441,7 +441,10 @@ Parità con QLab e poi oltre.
       aperto per modificarlo (un segno sul cue e le iniziali nella barra, nome
       scelto in Impostazioni). È una cortesia, non un blocco: niente viene
       rifiutato. Mancano utenti con account e un blocco vero per cue.
-- [ ] Modalità show che rende i collaboratori solo spettatori.
+- [x] Modalità show che rende i collaboratori solo spettatori: il lucchetto
+      nella barra blocca lo show contro le modifiche di tutti (restano la
+      conduzione e la vista), chi potrebbe modificare lo sblocca; sta in
+      memoria e finisce al riavvio del server.
 - [x] **Backup caldo**: la macchina di backup riceve lo stesso registro di
       input (Fase 0), calcola lo stesso stato grazie al motore
       deterministico e subentra dopo un secondo di silenzio. Confronto

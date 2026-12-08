@@ -67,7 +67,7 @@ const NO_SELECTION: ReadonlySet<Id> = new Set();
 
 export function App({ connection, access, onChangePasscode }: { connection: ShowConnection; access: AccessReply; onChangePasscode: () => void }) {
   const { t } = useI18n();
-  const { snapshot, status, audio, dmx, timecode, toasts, peers, you, connection: connectionState } = useShow(connection);
+  const { snapshot, status, audio, dmx, timecode, toasts, peers, you, locked, connection: connectionState } = useShow(connection);
   // Selection and the visible list are per client, so several operators can
   // work on the same show without fighting over them.
   const [listId, setListId] = useState<Id | null>(null);
@@ -606,6 +606,9 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
     <div className={`app ${mode}-mode`}>
       <TopBar
         peers={othersOf(peers, you)}
+        locked={locked}
+        canLock={access.can_lock === true}
+        onLock={(on) => void connection.lock(on).catch(() => undefined)}
         snapshot={snapshot}
         mode={mode}
         canEdit={access.edit}

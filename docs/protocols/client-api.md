@@ -28,7 +28,7 @@ JSON text frames in both directions.
 | `stage` | what the stages show: `now` (the server's clock, seconds), `stages` (the names the show has), `items` (the Video and Text cues that are up, lowest layer first) | on connect and whenever it changes |
 | `timecode` | `timecode` (`HH:MM:SS:FF`) and `format` of the timecode coming in | as it arrives, every two frames for MTC |
 | `midi_in` | `event`: a channel message that arrived on a MIDI input, as `kind` (`note_on`, `note_off`, `control_change`, `program_change`), `channel`, `number`, `value` | as it arrives; lets a client learn a trigger from the controller |
-| `presence` | `you` (this client's id) and `peers`: everyone connected, each with `id`, `name`, `role` (`view`, `control`, `edit`) and `editing`, the cue open in its inspector | on connect and whenever someone comes, goes, is renamed or opens another cue |
+| `presence` | `you` (this client's id), `peers`: everyone connected, each with `id`, `name`, `role` (`view`, `control`, `edit`) and `editing`, the cue open in its inspector, and `locked`, the name of whoever locked the show or null | on connect and whenever someone comes, goes, is renamed or opens another cue, or the lock changes |
 | `result` | `id` of the request, `error` when it failed | in answer to each client message |
 
 ### Client to server
@@ -46,6 +46,12 @@ JSON text frames in both directions.
 editing (`null` or absent for none); a name that is absent or empty is left as it
 was (`Guest N` at first). It is a courtesy, not a lock: nothing is refused. It
 needs only view access.
+
+`lock` (`on`) locks the show against changes by everyone: no client has `edit`
+until it is unlocked (`on: false`), the transport and everything else go on, and
+`GET /api/access` says `locked` (the name of who locked it) and `can_lock`.
+Whoever could edit when the show is not locked may lock and unlock it; the lock
+is kept in memory only, so it ends when the server restarts.
 
 `audition` plays an audio cue by itself on the audition output, without
 running it in the show: no cue starts, the playhead stays, nothing is

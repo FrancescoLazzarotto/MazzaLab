@@ -690,10 +690,12 @@ components:
         error: { type: string }
     Access:
       type: object
-      required: [required, following, view, control, edit]
+      required: [required, following, locked, can_lock, view, control, edit]
       properties:
         required: { type: boolean, description: The show has passcodes. }
         following: { type: boolean, description: This server is a hot backup following another; everyone only watches. }
+        locked: { type: [string, "null"], description: The name of whoever locked the show against changes (nobody can edit while it is locked), or null. }
+        can_lock: { type: boolean, description: This client could edit were the show not locked, so it may lock and unlock it. }
         view: { type: boolean }
         control: { type: boolean }
         edit: { type: boolean }

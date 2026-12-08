@@ -25,9 +25,18 @@ pub struct Peer {
     pub editing: Option<CueId>,
 }
 
+/// Who is connected and whether the show is locked, as it is sent.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Roster {
+    pub peers: Vec<Peer>,
+    /// The name of whoever locked the show against changes, if it is locked.
+    pub locked: Option<String>,
+}
+
 #[derive(Debug)]
 pub struct Presence {
     peers: Mutex<(u64, Vec<Peer>)>,
+    locked: Mutex<Option<String>>,
     updates: broadcast::Sender<Update>,
 }
 
@@ -35,6 +44,7 @@ impl Presence {
     pub fn new(updates: broadcast::Sender<Update>) -> Arc<Self> {
         Arc::new(Self {
             peers: Mutex::new((0, Vec::new())),
+            locked: Mutex::new(None),
             updates,
         })
     }
@@ -69,8 +79,37 @@ impl Presence {
             .clone()
     }
 
+    /// Who locked the show, if it is locked.
+    pub fn locked(&self) -> Option<String> {
+        self.locked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Locks the show against changes (`Some(name)`) or lets it be changed
+    /// again (`None`).
+    pub fn set_locked(&self, by: Option<String>) {
+        let changed = {
+            let mut locked = self.locked.lock().unwrap_or_else(PoisonError::into_inner);
+            let changed = *locked != by;
+            *locked = by;
+            changed
+        };
+        if changed {
+            self.changed();
+        }
+    }
+
+    pub fn roster(&self) -> Roster {
+        Roster {
+            peers: self.peers(),
+            locked: self.locked(),
+        }
+    }
+
     fn changed(&self) {
-        let _ = self.updates.send(Update::Presence(Arc::new(self.peers())));
+        let _ = self.updates.send(Update::Presence(Arc::new(self.roster())));
     }
 }
 
@@ -84,6 +123,16 @@ pub struct PresenceGuard {
 impl PresenceGuard {
     pub fn id(&self) -> u64 {
         self.id
+    }
+
+    /// The name the others see this client by.
+    pub fn name(&self) -> String {
+        self.presence
+            .peers()
+            .into_iter()
+            .find(|peer| peer.id == self.id)
+            .map(|peer| peer.name)
+            .unwrap_or_default()
     }
 
     /// The client's role, which may change with the passcodes.
@@ -173,6 +222,10 @@ mod tests {
 
         bruno.set_role("control");
         assert_eq!(presence.peers()[1].role, "control");
+        presence.set_locked(Some("Anna".to_owned()));
+        assert_eq!(presence.roster().locked.as_deref(), Some("Anna"));
+        presence.set_locked(None);
+        assert_eq!(presence.locked(), None);
         drop(anna);
         let peers = presence.peers();
         assert_eq!(peers.len(), 1);

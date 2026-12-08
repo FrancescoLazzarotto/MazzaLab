@@ -122,6 +122,14 @@ try {
   await page.keyboard.press("Escape");
   watcher.close();
 
+  // Locking: nobody can change the show until it is unlocked again.
+  const access = async () => (await fetch(`${base}/api/access`)).json();
+  await page.getByTitle("Lock the show against changes by everyone").click();
+  await eventually(async () => (await access()).locked === "Anna" && (await access()).edit === false, "the show locked by Anna");
+  await page.getByTitle(/Locked by Anna/).click();
+  await eventually(async () => (await access()).locked === null && (await access()).edit === true, "the show unlocked");
+  await page.getByRole("button", { name: "Edit", exact: true }).waitFor({ timeout: 5000 });
+
   // The programmer: with a DMX output, a line runs at once and can be recorded into the selected Light cue.
   const settings = (await (await fetch(`${base}/api/snapshot`)).json()).workspace.settings;
   settings.dmx_outputs = [{ universe: 1, protocol: "art_net", host: "127.0.0.1:6454", net_universe: 0 }];

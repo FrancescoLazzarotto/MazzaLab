@@ -17,6 +17,9 @@ export function TopBar({
   onPreflight,
   onSettings,
   peers = [],
+  locked = null,
+  canLock = false,
+  onLock,
 }: {
   snapshot: Snapshot | null;
   mode: Preferences["mode"];
@@ -31,6 +34,11 @@ export function TopBar({
   onSettings: () => void;
   /** The others connected to the show. */
   peers?: Peer[];
+  /** Who locked the show against changes, if anyone. */
+  locked?: string | null;
+  /** This client may lock and unlock it. */
+  canLock?: boolean;
+  onLock?: (on: boolean) => void;
 }) {
   const { t } = useI18n();
   const editing = mode === "edit";
@@ -63,6 +71,17 @@ export function TopBar({
               </li>
             ))}
           </ul>
+        )}
+        {(canLock || locked !== null) && (
+          <button
+            className={locked !== null ? "icon-button locked" : "icon-button"}
+            onClick={() => onLock?.(locked === null)}
+            disabled={!canLock}
+            aria-pressed={locked !== null}
+            title={locked !== null ? t("lock.lockedBy").replace("{name}", locked) : t("lock.lockShow")}
+          >
+            <Icon name="lock" />
+          </button>
         )}
         <button className="icon-button" onClick={onUndo} disabled={!editing || !snapshot?.can_undo} title={`${t("action.undo")} (Ctrl+Z)`}>
           <Icon name="undo" />
