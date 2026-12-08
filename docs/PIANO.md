@@ -170,8 +170,10 @@ Parità con QLab e poi oltre.
 - [ ] Cambio di velocità con intonazione mantenuta (time-stretch; verificare
       la licenza della libreria scelta).
 - [x] Fade integrati in apertura e chiusura di ogni cue.
-- [ ] Formati: WAV, AIFF, FLAC, MP3, AAC, OGG, Opus, più l'audio dei file
-      video.
+- [ ] Formati: WAV (16 e 24 bit), AIFF, FLAC, MP3, AAC, Vorbis e l'audio di
+      MP4 e MOV si aprono e si decodificano (un test per formato, in CI con
+      FFmpeg). Manca Opus: symphonia non lo decodifica; serve `libopus` o
+      un decoder in Rust puro.
 - [x] Probe della durata anche quando un file viene cambiato dalla UI.
 
 ### Fade e dinamica

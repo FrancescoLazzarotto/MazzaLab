@@ -17,7 +17,6 @@ const FORMATS: &[(&str, &[&str])] = &[
     ("tone.ogg", &["-c:a", "libvorbis"]),
     ("tone.m4a", &["-c:a", "aac"]),
     ("tone.aac", &["-c:a", "aac", "-f", "adts"]),
-    ("tone.opus", &["-c:a", "libopus"]),
     // The sound of a video file.
     (
         "clip.mp4",
@@ -135,6 +134,27 @@ macro_rules! formats {
     };
 }
 
+/// Opus is the one common format the decoder does not read (symphonia has no
+/// Opus decoder). When it starts to, this fails: move it into `formats!`.
+#[test]
+fn opus_is_not_read_yet() {
+    if !ffmpeg_runs() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("mazzalab-formats-{}-opus", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Ok(path) = make(&dir, "tone.opus", &["-c:a", "libopus"]) else {
+        return;
+    };
+    let opened = mazzalab_audio::probe(&path);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        opened.is_err(),
+        "Opus opens now: make it one of the formats"
+    );
+}
+
 formats! {
     wav_16_bit: "tone.wav",
     wav_24_bit: "tone24.wav",
@@ -144,7 +164,6 @@ formats! {
     ogg_vorbis: "tone.ogg",
     aac_in_m4a: "tone.m4a",
     aac_adts: "tone.aac",
-    opus: "tone.opus",
     sound_of_an_mp4: "clip.mp4",
     sound_of_a_mov: "clip.mov",
 }

@@ -256,7 +256,7 @@ about 34 cm of air, so it lines speakers up with the ones nearer the audience).
 They apply to everything that plays, after the mix, and the meters show the
 result. A channel that is left alone is not stored in the show.
 
-**Files.** WAV, AIFF, FLAC, MP3, AAC, ALAC and Vorbis play. Cues standing by at
+**Files.** WAV, AIFF, FLAC, MP3, AAC, ALAC and Vorbis play, and so does the sound of MP4 and MOV videos. Opus does not yet. Cues standing by at
 the playhead are decoded before GO.
 
 **Time & loops.** The waveform shows the file with its built-in fades. Drag the

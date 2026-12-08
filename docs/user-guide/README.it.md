@@ -264,7 +264,7 @@ nome, un livello in dB, un muto, un inverti-polarità e un ritardo (fino a 500 m
 più vicini al pubblico). Valgono per tutto ciò che suona, dopo il mix, e i meter
 mostrano il risultato. Un canale lasciato com'è non viene salvato nello show.
 
-**File.** Si riproducono WAV, AIFF, FLAC, MP3, AAC, ALAC e Vorbis. I cue in
+**File.** Si riproducono WAV, AIFF, FLAC, MP3, AAC, ALAC e Vorbis, e anche l'audio dei video MP4 e MOV. Opus non ancora. I cue in
 standby sul playhead vengono decodificate prima del GO.
 
 **Tempi e loop.** La forma d'onda mostra il file con i fade integrati. Trascina
