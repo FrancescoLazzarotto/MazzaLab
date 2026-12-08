@@ -4,6 +4,7 @@ use mazzalab_core::{Fixture, FixtureGroup, WorkspaceSettings};
 use thiserror::Error;
 
 use crate::UNIVERSE_SIZE;
+use crate::effect::{Effect, Wave};
 
 /// One DMX slot: a universe (counted from 1) and an address in it (1–512).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -46,6 +47,31 @@ pub enum LightError {
     BadRange(String),
     #[error("no channels before the level")]
     NoChannels,
+    #[error("{0}")]
+    BadEffect(String),
+}
+
+/// One line of a Light cue: a look to set, or an effect on it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Line {
+    Look(Vec<Assignment>),
+    Effect(Effect),
+}
+
+/// A number with an optional unit, as in `2`, `2hz` or `30%`.
+fn effect_number(word: &str, what: &str, unit: &str) -> Result<f32, LightError> {
+    let bad = || {
+        LightError::BadEffect(format!(
+            "{word:?} is not a number for the {what} of an effect"
+        ))
+    };
+    let lower = word.to_ascii_lowercase();
+    let digits = lower.strip_suffix(unit).unwrap_or(&lower);
+    digits
+        .parse::<f32>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .ok_or_else(bad)
 }
 
 /// What a command sets its selection to.
@@ -296,6 +322,107 @@ impl<'a> Patch<'a> {
     /// assert_eq!(patch.parse("back @ #ff8000").unwrap().len(), 3);
     /// ```
     pub fn parse(&self, line: &str) -> Result<Vec<Assignment>, LightError> {
+        self.parse_look(line)
+    }
+
+    /// Reads a line of a Light cue: a look (see [`parse`](Self::parse)) or an
+    /// effect, `selection effect kind [rate hz] [period seconds] [depth %]
+    /// [spread %]`, where the kind is `sine`, `ramp`, `square`, `chase` or
+    /// `random`. Each fixture of the selection (each channel of a range) is
+    /// a step of the effect, in the order written.
+    ///
+    /// ```
+    /// use mazzalab_core::Fixture;
+    /// use mazzalab_lighting::{Line, Patch};
+    /// let fixtures = [Fixture::dimmer("A", 1, 1), Fixture::dimmer("B", 1, 2)];
+    /// let patch = Patch::new(&fixtures, &[]);
+    /// assert!(matches!(patch.parse_line("a + b effect chase rate 2").unwrap(), Line::Effect(_)));
+    /// assert!(matches!(patch.parse_line("a + b @ 50").unwrap(), Line::Look(_)));
+    /// ```
+    pub fn parse_line(&self, line: &str) -> Result<Line, LightError> {
+        if !line.contains('@') && !line.contains('=') {
+            let lower = line.to_ascii_lowercase();
+            let at = lower.find(" effect ").or_else(|| {
+                lower
+                    .trim_end()
+                    .ends_with(" effect")
+                    .then(|| lower.trim_end().len() - " effect".len())
+            });
+            if let Some(at) = at {
+                let spec = line[at..].trim().get("effect".len()..).unwrap_or("");
+                return self.parse_effect(&line[..at], spec).map(Line::Effect);
+            }
+        }
+        self.parse_look(line).map(Line::Look)
+    }
+
+    fn parse_effect(&self, selection: &str, spec: &str) -> Result<Effect, LightError> {
+        let bad = |message: String| LightError::BadEffect(message);
+        let mut words = spec.split_whitespace();
+        let kind = words.next().ok_or_else(|| {
+            bad("an effect needs a kind: sine, ramp, square, chase or random".to_owned())
+        })?;
+        let wave = Wave::from_name(&kind.to_ascii_lowercase()).ok_or_else(|| {
+            bad(format!(
+                "{kind:?} is not an effect; use sine, ramp, square, chase or random"
+            ))
+        })?;
+        let (mut rate, mut depth, mut spread) = (1.0_f32, 1.0_f32, 0.0_f32);
+        while let Some(key) = words.next() {
+            let value = words
+                .next()
+                .ok_or_else(|| bad(format!("{key:?} needs a value")))?;
+            match key.to_ascii_lowercase().as_str() {
+                "rate" | "speed" => rate = effect_number(value, "rate", "hz")?,
+                "period" => {
+                    let seconds = effect_number(value, "period", "s")?;
+                    rate = if seconds > 0.0 { 1.0 / seconds } else { 0.0 };
+                }
+                "depth" => depth = effect_number(value, "depth", "%")? / 100.0,
+                "spread" => spread = effect_number(value, "spread", "%")? / 100.0,
+                other => {
+                    return Err(bad(format!(
+                        "{other:?} is not an effect setting; use rate, period, depth or spread"
+                    )));
+                }
+            }
+        }
+        if !(0.01..=20.0).contains(&rate) {
+            return Err(bad(
+                "the rate of an effect runs from 0.01 to 20 cycles a second".to_owned(),
+            ));
+        }
+        if !(0.0..=1.0).contains(&depth) || !(0.0..=1.0).contains(&spread) {
+            return Err(bad(
+                "the depth and the spread of an effect go from 0 to 100".to_owned(),
+            ));
+        }
+        let mut steps: Vec<Vec<Slot>> = Vec::new();
+        for part in selection.split('+').flat_map(split_and) {
+            if part.trim().is_empty() {
+                return Err(LightError::NoChannels);
+            }
+            match self.term(part)? {
+                Term::Slots(slots) => steps.extend(slots.into_iter().map(|slot| vec![slot])),
+                Term::Fixtures {
+                    name,
+                    fixtures,
+                    parameter,
+                } => {
+                    for fixture in fixtures {
+                        let slots = parameter_slots(&name, &[fixture], parameter.as_deref())?;
+                        steps.push(slots.into_iter().map(|(slot, _)| slot).collect());
+                    }
+                }
+            }
+        }
+        if steps.is_empty() {
+            return Err(LightError::NoChannels);
+        }
+        Ok(Effect::new(wave, rate, depth, spread, steps))
+    }
+
+    fn parse_look(&self, line: &str) -> Result<Vec<Assignment>, LightError> {
         let (selection, value) = line
             .split_once('@')
             .or_else(|| line.split_once('='))
@@ -505,6 +632,62 @@ mod tests {
             .iter()
             .map(|slot| (slot.universe, slot.address))
             .collect()
+    }
+
+    fn effect(patch: &Patch, line: &str) -> Effect {
+        match patch.parse_line(line).unwrap() {
+            Line::Effect(effect) => effect,
+            other => panic!("{line}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn effect_lines_name_their_steps_and_settings() {
+        let fixtures = [
+            Fixture::dimmer("Left", 1, 1),
+            Fixture::dimmer("Right", 1, 2),
+            Fixture::dimmer("Back", 1, 3).with_parameters(["red", "green", "blue"]),
+        ];
+        let groups = [FixtureGroup {
+            name: "Front".into(),
+            members: vec!["Left".into(), "Right".into()],
+        }];
+        let patch = Patch::new(&fixtures, &groups);
+
+        let chase = effect(&patch, "front effect chase");
+        assert_eq!(chase.wave, Wave::Chase);
+        assert_eq!(chase.steps.len(), 2);
+        assert_eq!((chase.rate, chase.depth, chase.spread), (1.0, 1.0, 0.0));
+
+        // Each fixture is a step, with all its channels; ranges step per channel.
+        let rgb = effect(
+            &patch,
+            "back + 10 thru 12 effect sine period 4 depth 30% spread 50",
+        );
+        assert_eq!(rgb.steps.len(), 4);
+        assert_eq!(rgb.steps[0].len(), 3);
+        assert_eq!((rgb.rate, rgb.depth, rgb.spread), (0.25, 0.3, 0.5));
+
+        let fast = effect(&patch, "1 thru 3 EFFECT Random rate 5hz");
+        assert_eq!(fast.rate, 5.0);
+
+        // Lines with a level are still looks.
+        assert!(matches!(patch.parse_line("front @ 50"), Ok(Line::Look(_))));
+    }
+
+    #[test]
+    fn a_broken_effect_is_explained() {
+        let patch = Patch::default();
+        let explain = |line: &str| patch.parse_line(line).unwrap_err().to_string();
+        assert!(explain("1 effect").contains("needs a kind"));
+        assert!(explain("1 effect wobble").contains("not an effect"));
+        assert!(explain("1 effect sine rate").contains("needs a value"));
+        assert!(explain("1 effect sine rate fast").contains("not a number"));
+        assert!(explain("1 effect sine rate 100").contains("0.01 to 20"));
+        assert!(explain("1 effect sine depth 150").contains("0 to 100"));
+        assert!(explain("1 effect sine colour 3").contains("not an effect setting"));
+        assert!(explain("nowhere effect sine").contains("neither a fixture nor a group"));
+        assert!(explain(" effect sine").contains("no channels"));
     }
 
     #[test]

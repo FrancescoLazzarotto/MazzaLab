@@ -107,12 +107,19 @@ pub fn check_with(workspace: &Workspace, exists: &dyn Fn(&Path) -> bool) -> Vec<
             }
             CueKind::Light(light) => {
                 for line in light.commands.iter().filter(|line| !line.trim().is_empty()) {
-                    if let Err(error) = patch.parse(line) {
-                        add(
+                    match patch.parse_line(line) {
+                        Err(error) => add(
                             Severity::Error,
                             "bad_light_command",
                             format!("{line}: {error}"),
-                        );
+                        ),
+                        // An effect lives in the layer of a held look.
+                        Ok(mazzalab_lighting::Line::Effect(_)) if !light.hold => add(
+                            Severity::Error,
+                            "bad_light_command",
+                            format!("{line}: effects run in a Light cue that holds its look"),
+                        ),
+                        Ok(_) => {}
                     }
                 }
                 if light.commands.iter().all(|line| line.trim().is_empty()) {
@@ -531,6 +538,22 @@ mod tests {
         assert_eq!(found(&workspace, &[]).len(), 1);
         let empty = show(vec![Cue::new(CueKind::Light(LightCue::default()))]);
         assert_eq!(found(&empty, &[])[0].1, "no_commands");
+    }
+
+    #[test]
+    fn effects_need_a_look_that_is_held() {
+        let effect = |hold| {
+            show(vec![Cue::new(CueKind::Light(LightCue {
+                commands: vec!["1 thru 4 @ full".into(), "1 thru 4 effect chase".into()],
+                hold,
+                ..LightCue::default()
+            }))])
+        };
+        assert!(found(&effect(true), &[]).is_empty());
+        let loose = found(&effect(false), &[]);
+        assert_eq!(loose.len(), 1);
+        assert_eq!(loose[0].1, "bad_light_command");
+        assert!(loose[0].2.contains("holds its look"));
     }
 
     #[test]

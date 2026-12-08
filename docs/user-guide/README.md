@@ -344,6 +344,17 @@ counts as a layer too. Stopping the cue fades its intensities out over its
 *duration*, drops its colours at once, and the looks under it show again. A held
 cue runs until it is stopped, so a group or a follow does not wait for it.
 
+A held cue can also move its look with **effects**, one per line:
+`selection effect kind [rate hz] [period seconds] [depth %] [spread %]`, where
+the kind is `sine`, `ramp`, `square`, `chase` or `random`. An effect does not set
+a level, it multiplies the one the look gives, between full and `1 - depth`:
+`front wash @ full` with `front wash effect sine rate 0.5 depth 40` swells
+between full and 60%. Each fixture of the selection (each channel of a range)
+is one step; `spread` puts the steps behind one another by that share of a
+cycle, which makes a wave, and a `chase` lights one step at a time. The default
+is 1 Hz, depth 100 and no spread. Stopping the cue ends the effect with the look.
+Effects need **Hold the look**; Preflight flags them without it.
+
 ## 10. Video and stages
 
 A **stage** is a screen that shows Video and Text cues. Any browser can be a

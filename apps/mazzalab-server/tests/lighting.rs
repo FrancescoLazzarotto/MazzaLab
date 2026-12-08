@@ -24,7 +24,7 @@ fn light(number: &str, commands: &[&str], seconds: f64) -> Cue {
 }
 
 /// Reads Art-Net packets until one satisfies `done`; returns its DMX data.
-async fn dmx_until(socket: &UdpSocket, done: impl Fn(&[u8]) -> bool) -> Vec<u8> {
+async fn dmx_until(socket: &UdpSocket, mut done: impl FnMut(&[u8]) -> bool) -> Vec<u8> {
     let mut buffer = [0_u8; 1024];
     timeout(TIMEOUT, async {
         loop {
@@ -189,6 +189,99 @@ async fn held_looks_merge_and_going_brings_back_the_look_under() {
         .unwrap();
     let rest = dmx_until(&node, |data| data[0] == 77).await;
     assert_eq!(rest[..2], [77, 0]);
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn an_effect_of_a_held_look_moves_its_levels_until_the_cue_stops() {
+    let node = UdpSocket::bind((LOCALHOST, 0)).await.unwrap();
+    let mut workspace = Workspace::new("Effects");
+    workspace.settings.dmx_outputs = vec![DmxOutput {
+        universe: 1,
+        protocol: DmxProtocol::ArtNet,
+        host: format!("127.0.0.1:{}", node.local_addr().unwrap().port()),
+        net_universe: 0,
+        sync: false,
+    }];
+    let mut chase = light(
+        "1",
+        &["1 thru 4 @ full", "1 thru 4 effect chase rate 8"],
+        0.0,
+    );
+    if let CueKind::Light(light) = &mut chase.kind {
+        light.hold = true;
+    }
+    let chase_id = chase.id;
+    // An effect with nothing to hold it is pointed out.
+    let loose = light("2", &["5 @ full", "5 effect sine"], 0.0);
+    workspace.cue_lists[0].cues = vec![chase, loose];
+
+    let config = ServerConfig {
+        bind: LOCALHOST,
+        osc_port: 0,
+        udp_reply_port: None,
+        http_port: 0,
+        announce: false,
+        ..ServerConfig::default()
+    };
+    let server = mazzalab_server::start(config, workspace, |completion| {
+        vec![Box::new(LightingBackend::new(completion)) as Box<dyn Output>]
+    })
+    .await
+    .unwrap();
+    let mut updates = server.handle.subscribe();
+    server
+        .handle
+        .execute(Command::Go { list: None })
+        .await
+        .unwrap();
+
+    // One of the four is full at a time, and it travels along them.
+    let mut seen = std::collections::BTreeSet::new();
+    dmx_until(&node, |data| {
+        if let [one] = data[..4]
+            .iter()
+            .enumerate()
+            .filter(|(_, value)| **value == 255)
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>()[..]
+            && data[..4].iter().filter(|value| **value == 0).count() == 3
+        {
+            seen.insert(one);
+        }
+        seen.len() == 4
+    })
+    .await;
+
+    // Stopping the cue lets go of the look and of its effect.
+    server
+        .handle
+        .execute(Command::Stop { cue: chase_id })
+        .await
+        .unwrap();
+    dmx_until(&node, |data| data[..4].iter().all(|value| *value == 0)).await;
+
+    server
+        .handle
+        .execute(Command::Go { list: None })
+        .await
+        .unwrap();
+    let notice = timeout(TIMEOUT, async {
+        loop {
+            if let Update::Notice(notice) = updates.recv().await.unwrap()
+                && notice.level == NoticeLevel::Warning
+            {
+                break notice;
+            }
+        }
+    })
+    .await
+    .expect("no warning");
+    assert!(
+        notice.message.contains("holds its look"),
+        "{}",
+        notice.message
+    );
     server.stop().await;
 }
 

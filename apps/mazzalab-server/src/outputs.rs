@@ -880,21 +880,34 @@ impl Output for LightingBackend {
             // Lines that can be read are run; the others are pointed out.
             let patch = mazzalab_lighting::Patch::of(&workspace.settings);
             let mut assignments = Vec::new();
+            let mut effects = Vec::new();
             for line in light.commands.iter().filter(|line| !line.trim().is_empty()) {
-                match patch.parse(line) {
-                    Ok(more) => assignments.extend(more),
+                match patch.parse_line(line) {
+                    Ok(mazzalab_lighting::Line::Look(more)) => assignments.extend(more),
+                    // An effect needs a layer to live in, which a look that
+                    // is not held does not have.
+                    Ok(mazzalab_lighting::Line::Effect(_)) if !light.hold => {
+                        self.completion.notify(
+                            NoticeLevel::Warning,
+                            format!(
+                                "Cue {}: \"{line}\": effects run in a Light cue that holds its look",
+                                label(show, cue)
+                            ),
+                        );
+                    }
+                    Ok(mazzalab_lighting::Line::Effect(effect)) => effects.push(effect),
                     Err(error) => self.completion.notify(
                         NoticeLevel::Warning,
                         format!("Cue {}: \"{line}\": {error}", label(show, cue)),
                     ),
                 }
             }
-            if !assignments.is_empty() {
-                if light.hold {
-                    sender.hold(cue, assignments, light.duration);
-                } else {
-                    sender.apply(assignments, light.duration);
+            if light.hold {
+                if !assignments.is_empty() || !effects.is_empty() {
+                    sender.hold(cue, assignments, effects, light.duration);
                 }
+            } else if !assignments.is_empty() {
+                sender.apply(assignments, light.duration);
             }
         }
     }
@@ -905,8 +918,11 @@ impl Output for LightingBackend {
         let mut assignments = Vec::new();
         let mut problems = Vec::new();
         for line in lines.iter().filter(|line| !line.trim().is_empty()) {
-            match patch.parse(line) {
-                Ok(more) => assignments.extend(more),
+            match patch.parse_line(line) {
+                Ok(mazzalab_lighting::Line::Look(more)) => assignments.extend(more),
+                Ok(mazzalab_lighting::Line::Effect(_)) => problems.push(format!(
+                    "\"{line}\": effects run in a Light cue that holds its look, not in the programmer"
+                )),
                 Err(error) => problems.push(format!("\"{line}\": {error}")),
             }
         }

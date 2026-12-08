@@ -356,6 +356,18 @@ normali conta come un livello. Fermare il cue fa sfumare le sue intensità nella
 sua *durata*, toglie subito i colori, e le scene sotto tornano visibili. Un cue
 mantenuto dura finché non lo fermi, quindi un gruppo o un follow non lo aspetta.
 
+Un cue mantenuto può anche muovere la scena con gli **effetti**, uno per riga:
+`selezione effect tipo [rate hz] [period secondi] [depth %] [spread %]`, dove il
+tipo è `sine`, `ramp`, `square`, `chase` o `random`. Un effetto non imposta un
+livello: moltiplica quello della scena, tra il pieno e `1 - depth`:
+`front wash @ full` con `front wash effect sine rate 0.5 depth 40` va su e giù
+tra il pieno e il 60%. Ogni fixture della selezione (ogni canale di un
+intervallo) è un passo; `spread` mette i passi in ritardo l'uno dall'altro di
+quella parte di ciclo, e fa un'onda, mentre `chase` accende un passo alla volta.
+Di default: 1 Hz, depth 100 e nessuno spread. Fermare il cue chiude l'effetto
+insieme alla scena. Gli effetti vogliono **Mantieni la scena**; il Preflight li
+segnala senza.
+
 ## 10. Video e stage
 
 Uno **stage** è uno schermo che mostra i cue Video e Text. Qualunque browser

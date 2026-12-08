@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use mazzalab_core::{CueId, DmxOutput, DmxProtocol};
 
 use crate::command::{Assignment, Slot};
+use crate::effect::Effect;
 use crate::protocol::{
     ARTNET_PORT, SACN_PORT, SACN_SYNC_UNIVERSE, artnet_dmx, artnet_sync, sacn_data, sacn_multicast,
     sacn_sync,
@@ -34,6 +35,7 @@ enum Command {
     Hold {
         owner: CueId,
         assignments: Vec<Assignment>,
+        effects: Vec<Effect>,
         fade: Duration,
     },
     Release {
@@ -92,10 +94,17 @@ impl Sender {
 
     /// Holds a look as a layer of its own for `owner`, merged with the other
     /// held looks, until [`release`](Self::release).
-    pub fn hold(&self, owner: CueId, assignments: Vec<Assignment>, fade: Duration) {
+    pub fn hold(
+        &self,
+        owner: CueId,
+        assignments: Vec<Assignment>,
+        effects: Vec<Effect>,
+        fade: Duration,
+    ) {
         let _ = self.commands.send(Command::Hold {
             owner,
             assignments,
+            effects,
             fade,
         });
     }
@@ -204,8 +213,9 @@ impl Worker {
             Command::Hold {
                 owner,
                 assignments,
+                effects,
                 fade,
-            } => self.rig.hold(owner, &assignments, fade, now),
+            } => self.rig.hold(owner, &assignments, &effects, fade, now),
             Command::Release { owner, fade } => self.rig.release(owner, fade, now),
             Command::Outputs(outputs) => {
                 self.outputs = outputs;

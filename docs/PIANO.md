@@ -341,7 +341,10 @@ Parità con QLab e poi oltre.
 - [x] Light cue con comandi testuali in stile console (`1 thru 10 @ 50`),
       fixture e gruppi per nome, parametri e colori. Mancano palette e
       tempi per parametro.
-- [ ] Effetti (chase, onde, random) e modalità tracking opzionale.
+- [ ] Effetti: fatti chase, onde (sine, ramp, square) e random, come righe
+      `selezione effect tipo rate/depth/spread` di un cue Luce con "mantieni la
+      scena" (moltiplicano il livello della scena). Mancano gli effetti su
+      colori e posizioni (cerchi, arcobaleno) e la modalità tracking opzionale.
 - [x] Merge HTP/LTP tra più cue attivi: un cue Luci con "mantieni la scena"
       è un livello a parte (intensità HTP, colori e posizioni LTP) finché non
       viene fermato; i cue normali restano il livello di tracking.
@@ -520,8 +523,8 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
   canali, gruppi anche annidati, chiamati per nome nei cue
   (`front wash @ 75`, `spot.pan @ 50`, `cyc @ #ff8000`, CMY compreso).
   Import delle fixture dalla Open Fixture Library e programmer nel pannello
-  DMX. Mancano interfacce DMX USB, RDM, import GDTF, fixture a matrice,
-  palette ed effetti.
+  DMX; effetti chase, onde e random sulle scene mantenute. Mancano
+  interfacce DMX USB, RDM, import GDTF, fixture a matrice e palette.
 - **MIDI**: in uscita note, CC, program change, SysEx e MSC verso le
   patch MIDI dello show; in ingresso note, CC, program change e MSC da
   tutti gli ingressi; il MIDI File cue suona file MIDI standard.

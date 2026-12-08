@@ -7,6 +7,7 @@ use mazzalab_core::CueId;
 
 use crate::UNIVERSE_SIZE;
 use crate::command::{Assignment, Slot};
+use crate::effect::Effect;
 
 #[derive(Debug, Clone, Copy)]
 struct Fade {
@@ -36,6 +37,8 @@ struct Layer {
     channels: BTreeMap<Slot, Channel>,
     /// Being let go: its intensities are fading out, and it goes when done.
     releasing: bool,
+    /// Effects that move what this layer names, with when each began.
+    effects: Vec<(Effect, Duration)>,
 }
 
 /// Every slot a show has touched, from two kinds of look.
@@ -57,6 +60,8 @@ pub struct Rig {
     /// The tracking looks first, then held ones in the order they came.
     layers: Vec<Layer>,
     seq: u64,
+    /// The last time the rig was told, which effects run on.
+    now: Duration,
 }
 
 impl Default for Rig {
@@ -64,6 +69,7 @@ impl Default for Rig {
         Self {
             layers: vec![Layer::default()],
             seq: 0,
+            now: Duration::ZERO,
         }
     }
 }
@@ -105,12 +111,13 @@ impl Rig {
     }
 
     /// Holds a look as a layer of its own, owned by `owner`, which merges
-    /// with the others until it is released. Holding again replaces what
-    /// that owner held.
+    /// with the others until it is released, with `effects` moving what it
+    /// names from `now` on. Holding again replaces what that owner held.
     pub fn hold(
         &mut self,
         owner: CueId,
         assignments: &[Assignment],
+        effects: &[Effect],
         fade: Duration,
         now: Duration,
     ) {
@@ -132,6 +139,7 @@ impl Rig {
             }
         };
         layer.releasing = false;
+        layer.effects = effects.iter().map(|effect| (effect.clone(), now)).collect();
         start(layer, assignments, fade, now, seq);
     }
 
@@ -173,7 +181,10 @@ impl Rig {
     /// Moves every running fade to where it is at `now`. Returns whether any
     /// level changed.
     pub fn advance(&mut self, now: Duration) -> bool {
-        let mut changed = false;
+        // Effects move with every moment.
+        let mut changed =
+            now != self.now && self.layers.iter().any(|layer| !layer.effects.is_empty());
+        self.now = now;
         for layer in &mut self.layers {
             for channel in layer.channels.values_mut() {
                 let Some(fade) = channel.fade else {
@@ -200,10 +211,13 @@ impl Rig {
 
     /// Whether any slot is still on its way to a level.
     pub fn is_fading(&self) -> bool {
-        self.layers
-            .iter()
-            .flat_map(|layer| layer.channels.values())
-            .any(|channel| channel.fade.is_some())
+        self.layers.iter().any(|layer| {
+            !layer.effects.is_empty()
+                || layer
+                    .channels
+                    .values()
+                    .any(|channel| channel.fade.is_some())
+        })
     }
 
     fn slots(&self) -> BTreeSet<Slot> {
@@ -231,7 +245,7 @@ impl Rig {
             return 0.0;
         }
         let named: Vec<&Channel> = named.collect();
-        if named.iter().all(|channel| channel.intensity) {
+        let merged = if named.iter().all(|channel| channel.intensity) {
             named
                 .iter()
                 .fold(0.0, |most, channel| channel.level.max(most))
@@ -240,7 +254,19 @@ impl Rig {
                 .iter()
                 .max_by_key(|channel| channel.seq)
                 .map_or(0.0, |channel| channel.level)
-        }
+        };
+        merged * self.effect_factor(slot)
+    }
+
+    /// What the effects running on a slot multiply its level by.
+    fn effect_factor(&self, slot: Slot) -> f32 {
+        self.layers
+            .iter()
+            .flat_map(|layer| &layer.effects)
+            .map(|(effect, began)| {
+                effect.factor(slot, self.now.saturating_sub(*began).as_secs_f32())
+            })
+            .product()
     }
 
     /// One universe as the bytes that go on the wire.
@@ -357,8 +383,14 @@ mod tests {
     fn held_looks_merge_highest_takes_precedence_for_intensities() {
         let (a, b) = (CueId::new(), CueId::new());
         let mut rig = Rig::new();
-        rig.hold(a, &look(&["1 @ 50"]), Duration::ZERO, secs(0.0));
-        rig.hold(b, &look(&["1 @ 30", "2 @ 80"]), Duration::ZERO, secs(1.0));
+        rig.hold(a, &look(&["1 @ 50"]), &[], Duration::ZERO, secs(0.0));
+        rig.hold(
+            b,
+            &look(&["1 @ 30", "2 @ 80"]),
+            &[],
+            Duration::ZERO,
+            secs(1.0),
+        );
         assert_eq!(rig.frame(1)[..3], [128, 204, 0]);
         // The tracking looks merge with them too.
         rig.apply(&look(&["1 @ 90"]), Duration::ZERO, secs(2.0));
@@ -378,18 +410,47 @@ mod tests {
     fn for_anything_else_the_latest_wins_and_going_brings_back_the_one_under() {
         let (a, b) = (CueId::new(), CueId::new());
         let mut rig = Rig::new();
-        rig.hold(a, &[colour(5, 1.0)], Duration::ZERO, secs(0.0));
-        rig.hold(b, &[colour(5, 0.2)], Duration::ZERO, secs(1.0));
+        rig.hold(a, &[colour(5, 1.0)], &[], Duration::ZERO, secs(0.0));
+        rig.hold(b, &[colour(5, 0.2)], &[], Duration::ZERO, secs(1.0));
         assert_eq!(rig.frame(1)[4], 51);
         rig.release(b, Duration::ZERO, secs(2.0));
         assert_eq!(rig.frame(1)[4], 255);
     }
 
     #[test]
+    fn an_effect_modulates_a_held_look_and_goes_with_it() {
+        use crate::effect::{Effect, Wave};
+        let a = CueId::from_u128(1);
+        let at = |address| slot(1, address);
+        let mut rig = Rig::new();
+        let square = Effect::new(Wave::Square, 1.0, 1.0, 0.0, vec![vec![at(1)]]);
+        rig.hold(
+            a,
+            &look(&["1 @ full", "2 @ full"]),
+            &[square],
+            Duration::ZERO,
+            secs(10.0),
+        );
+        // Slot 1 follows the square from when the effect began; 2 is not named.
+        assert!(rig.advance(secs(10.25)) || rig.level(at(1)) == 1.0);
+        assert_eq!(rig.level(at(1)), 1.0);
+        assert!(rig.advance(secs(10.75)));
+        assert_eq!(rig.level(at(1)), 0.0);
+        assert_eq!(rig.level(at(2)), 1.0);
+        assert!(rig.is_fading(), "an effect keeps the rig moving");
+        assert_eq!(rig.frame(1)[..2], [0, 255]);
+        // Holding again replaces the effects, and letting go ends them.
+        rig.hold(a, &look(&["1 @ full"]), &[], Duration::ZERO, secs(11.0));
+        rig.advance(secs(11.75));
+        assert_eq!(rig.level(at(1)), 1.0);
+        assert!(!rig.is_fading());
+    }
+
+    #[test]
     fn a_released_layer_fades_out_and_then_is_gone() {
         let a = CueId::new();
         let mut rig = Rig::new();
-        rig.hold(a, &look(&["1 @ full"]), Duration::ZERO, secs(0.0));
+        rig.hold(a, &look(&["1 @ full"]), &[], Duration::ZERO, secs(0.0));
         rig.release(a, secs(4.0), secs(10.0));
         assert!(rig.is_fading());
         assert!(!rig.holds(a));
@@ -400,9 +461,9 @@ mod tests {
         assert!(!rig.is_fading());
         // Holding the same look again while it fades out takes it back.
         let mut rig = Rig::new();
-        rig.hold(a, &look(&["1 @ full"]), Duration::ZERO, secs(0.0));
+        rig.hold(a, &look(&["1 @ full"]), &[], Duration::ZERO, secs(0.0));
         rig.release(a, secs(4.0), secs(10.0));
-        rig.hold(a, &look(&["1 @ full"]), Duration::ZERO, secs(11.0));
+        rig.hold(a, &look(&["1 @ full"]), &[], Duration::ZERO, secs(11.0));
         assert!(rig.holds(a));
         rig.advance(secs(20.0));
         assert_eq!(rig.level(slot(1, 1)), 1.0);

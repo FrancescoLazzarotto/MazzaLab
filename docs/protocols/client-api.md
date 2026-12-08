@@ -403,3 +403,11 @@ A cue takes over the slots it names and leaves the others where they are,
 so looks build on each other. Lines that cannot be read are reported as a
 notice and the rest of the cue still runs. Stopping a cue, or a panic, does
 not change the lights: a cue with `all @ out` is a blackout.
+
+A line may instead be an effect, `selection effect kind [rate hz] [period s]
+[depth %] [spread %]`, with kind `sine`, `ramp`, `square`, `chase` or `random`
+(rate 0.01 to 20, default 1 Hz; depth and spread 0 to 100, default 100 and 0).
+It multiplies the level of the slots it names between 1 and `1 - depth`, one
+step per fixture (per channel of a range). Effects live in the layer of a cue
+with `hold` set, and end when that cue is stopped; in a cue without `hold`, and
+in the programmer, they are reported as unreadable.
