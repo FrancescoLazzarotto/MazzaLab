@@ -442,6 +442,8 @@
   "trigger.osc": "Trigger OSC",
   "trigger.badOsc": "Un indirizzo OSC inizia con /",
   "trigger.oscHint": "Un messaggio a questo indirizzo, sulla porta OSC dello show, avvia il cue; * e ? corrispondono a qualsiasi carattere.",
+  "trigger.onClose": "Parti alla chiusura del server",
+  "trigger.onCloseHint": "Gira quando il server viene chiuso in modo ordinato (Ctrl+C), che aspetta prima che finisca.",
   "trigger.onOpen": "Parti all'apertura dello show",
   "trigger.onOpenHint": "Gira una volta quando il server parte o lo show viene aperto, come se fosse avviato a mano.",
   "trigger.wallClock": "Orario",

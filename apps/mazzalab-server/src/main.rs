@@ -66,6 +66,9 @@ struct Args {
     /// (default: next to its show file, or in the temporary folder).
     #[arg(long, requires = "follow")]
     follow_media: Option<PathBuf>,
+    /// How long to wait, on Ctrl+C, for the cues that run at the close.
+    #[arg(long, default_value_t = 30)]
+    close_wait: u64,
 }
 
 #[tokio::main]
@@ -151,6 +154,17 @@ async fn main() -> ExitCode {
     );
 
     let _ = tokio::signal::ctrl_c().await;
+    let (ran, finished) = server
+        .handle
+        .close(std::time::Duration::from_secs(args.close_wait))
+        .await;
+    if ran > 0 {
+        if finished {
+            tracing::info!(cues = ran, "the closing cues have ended");
+        } else {
+            tracing::warn!(cues = ran, "closing without waiting for the closing cues");
+        }
+    }
     if server
         .handle
         .snapshot()

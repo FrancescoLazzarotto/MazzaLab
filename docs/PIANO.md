@@ -244,8 +244,9 @@ Parità con QLab e poi oltre.
 - [ ] Pannello impostazioni dello show: nome, doppio GO e durata del panic
       ci sono (Impostazioni, Show). I cue di apertura (che QLab non ha) sono
       un trigger "all'apertura dello show": il cue parte quando il server si
-      avvia o si apre lo show. Manca la chiusura, che chiede una chiusura
-      ordinata del server con il tempo di far girare i cue.
+      avvia o si apre lo show. Anche la chiusura: un trigger "alla chiusura" che il server
+      (`mazzalab-server`, Ctrl+C) esegue aspettando che i cue finiscano, fino a
+      `--close-wait`. L'app desktop non lo fa ancora.
 
 ### Modalità di lavoro
 - [x] Modalità show e modalità edit; la modalità show si blocca con un PIN

@@ -94,7 +94,9 @@ export function TriggerFields({ connection, cue, set }: { connection: ShowConnec
           </>
         )}
         <CheckField label={t("trigger.onOpen")} checked={cue.triggers?.on_open ?? false} onChange={(on) => set({ triggers: triggers({ on_open: on || undefined }) })} />
+        <CheckField label={t("trigger.onClose")} checked={cue.triggers?.on_close ?? false} onChange={(on) => set({ triggers: triggers({ on_close: on || undefined }) })} />
         <p className="hint">{t("trigger.onOpenHint")}</p>
+        <p className="hint">{t("trigger.onCloseHint")}</p>
       </div>
     </div>
   );

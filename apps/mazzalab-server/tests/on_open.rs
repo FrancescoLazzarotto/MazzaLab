@@ -59,3 +59,54 @@ async fn cues_that_ask_start_when_the_show_opens() {
     assert!(server.handle.status().await.unwrap().running.is_empty());
     server.stop().await;
 }
+
+#[tokio::test]
+async fn cues_that_ask_run_when_the_server_closes_and_it_waits_for_them() {
+    let config = ServerConfig {
+        bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        osc_port: 0,
+        udp_reply_port: None,
+        http_port: 0,
+        announce: false,
+        ..ServerConfig::default()
+    };
+    let mut workspace = Workspace::new("Closing");
+    let mut goodnight = Cue::new(CueKind::Wait(WaitCue {
+        duration: Duration::from_secs(60),
+    }))
+    .with_number("1");
+    goodnight.triggers = Triggers {
+        on_close: true,
+        ..Triggers::default()
+    };
+    let other = Cue::new(CueKind::Wait(WaitCue {
+        duration: Duration::from_secs(60),
+    }))
+    .with_number("2");
+    let closing = goodnight.id;
+    workspace.cue_lists[0].cues = vec![goodnight, other];
+    let server = mazzalab_server::start(config, workspace, |_| Vec::new())
+        .await
+        .unwrap();
+    // Nothing runs until the close.
+    assert!(server.handle.status().await.unwrap().running.is_empty());
+
+    // A minute-long cue is not waited for beyond the time given.
+    let (ran, finished) = server.handle.close(Duration::from_millis(300)).await;
+    assert_eq!((ran, finished), (1, false));
+    let running: Vec<_> = server
+        .handle
+        .status()
+        .await
+        .unwrap()
+        .running
+        .iter()
+        .map(|run| run.cue)
+        .collect();
+    assert_eq!(running, vec![closing]);
+
+    // A show with none closes at once.
+    server.handle.open(show("Plain", false), None, false).await;
+    assert_eq!(server.handle.close(Duration::from_secs(5)).await, (0, true));
+    server.stop().await;
+}

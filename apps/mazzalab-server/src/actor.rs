@@ -260,6 +260,10 @@ enum Request {
     Status {
         reply: oneshot::Sender<Status>,
     },
+    /// Starts the cues that run when the server closes; says which.
+    StartCloseCues {
+        reply: oneshot::Sender<Vec<CueId>>,
+    },
     Save {
         reply: oneshot::Sender<Result<(), String>>,
     },
@@ -655,6 +659,32 @@ impl ShowHandle {
 
     pub async fn snapshot(&self) -> Option<Snapshot> {
         self.ask(|reply| Request::Snapshot { reply }).await
+    }
+
+    /// Closes in good order: starts the cues that ask to run at the close
+    /// and waits until they have ended, or `wait` has passed. Returns how
+    /// many ran, and whether they all ended.
+    pub async fn close(&self, wait: std::time::Duration) -> (usize, bool) {
+        let started = self
+            .ask(|reply| Request::StartCloseCues { reply })
+            .await
+            .unwrap_or_default();
+        if started.is_empty() {
+            return (0, true);
+        }
+        let deadline = tokio::time::Instant::now() + wait;
+        loop {
+            let running = self.status().await.map_or(Vec::new(), |status| {
+                status.running.iter().map(|run| run.cue).collect()
+            });
+            if !started.iter().any(|cue| running.contains(cue)) {
+                return (started.len(), true);
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return (started.len(), false);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
     }
 
     pub async fn status(&self) -> Option<Status> {
@@ -1241,6 +1271,17 @@ impl Actor {
             }
             Request::Status { reply } => {
                 let _ = reply.send(self.show.status());
+            }
+            Request::StartCloseCues { reply } => {
+                let mut started = Vec::new();
+                if !self.following() {
+                    for cue in self.show.close_cues() {
+                        if self.show.execute(Command::Start { cue }).is_ok() {
+                            started.push(cue);
+                        }
+                    }
+                }
+                let _ = reply.send(started);
             }
             Request::Save { reply } => {
                 let _ = reply.send(self.save_now());

@@ -126,6 +126,11 @@ pub struct Triggers {
     /// a light state, a message to a device.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub on_open: bool,
+    /// Starts the cue when the server is asked to close in good order (Ctrl+C
+    /// at the server, `close` from the API), which then waits for it to end:
+    /// a light state to leave behind, a message to a device.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_close: bool,
 }
 
 impl Triggers {
@@ -136,6 +141,7 @@ impl Triggers {
             && self.osc.is_none()
             && self.wall_clock.is_none()
             && !self.on_open
+            && !self.on_close
     }
 }
 

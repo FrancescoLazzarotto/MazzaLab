@@ -450,7 +450,12 @@ GO. Un cue ne può avere più d'uno.
   o quando si apre lo show, come se fosse avviato a mano. Serve per ciò che lo
   show vuole dal primo momento (uno stato delle luci, un messaggio a un
   dispositivo). Un backup che segue il principale non lo avvia: prende ciò che
-  il principale ha fatto. Non c'è un trigger di chiusura.
+  il principale ha fatto.
+- **Alla chiusura del server**: il cue parte quando `mazzalab-server` viene
+  fermato con Ctrl+C, che poi aspetta che finisca (fino a `--close-wait`
+  secondi, 30 di default) prima di fermarsi. Serve per lasciare le cose come
+  devono stare: uno stato delle luci, un messaggio che spegne un proiettore.
+  Chiudere l'app desktop non lo esegue ancora.
 
 **Controllo remoto via OSC.** Il server risponde sulla porta 53000 agli stessi
 indirizzi del dizionario OSC pubblico di QLab 5 (`/go`, `/cue/1/start`,

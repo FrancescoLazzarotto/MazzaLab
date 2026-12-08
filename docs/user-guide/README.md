@@ -432,8 +432,12 @@ can have several.
 - **When the show opens**: the cue starts once as the server starts or the show
   is opened, as if started by hand. It is for what a show needs from the first
   moment (a light state, a message to a device). A backup that follows the main
-  server does not start it: it takes what the main server did. There is no
-  closing trigger.
+  server does not start it: it takes what the main server did.
+- **When the server closes**: the cue starts when `mazzalab-server` is stopped
+  with Ctrl+C, which then waits for it to end (up to `--close-wait` seconds,
+  30 by default) before it stops. For leaving things as they should be: a light
+  state, a message that turns a projector off. Closing the desktop app does not
+  run it yet.
 
 **Remote control by OSC.** The server answers on port 53000 the same
 addresses as QLab 5's public OSC dictionary (`/go`, `/cue/1/start`,

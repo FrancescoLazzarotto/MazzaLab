@@ -116,6 +116,15 @@ impl Show {
             .collect()
     }
 
+    /// The cues that start when the server closes in good order.
+    pub fn close_cues(&self) -> Vec<CueId> {
+        self.workspace()
+            .cues()
+            .filter(|cue| cue.triggers.on_close)
+            .map(|cue| cue.id)
+            .collect()
+    }
+
     /// The cues whose OSC trigger matches `address`.
     fn osc_listeners(&self, address: &str) -> Vec<CueId> {
         self.workspace()
