@@ -49,7 +49,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("HTTP calls", () => {
   it("sends the passcode as a bearer token and reads the answer", async () => {
-    const { calls, fetcher } = mockFetch({ "/api/access": [200, { required: true, following: false, view: true, control: true, edit: false }] });
+    const { calls, fetcher } = mockFetch({ "/api/access": [200, { required: true, following: false, locked: null, can_lock: false, view: true, control: true, edit: false }] });
     const show = connect("http://host:53080/", { passcode: "1234", fetch: fetcher });
     expect(await show.access()).toMatchObject({ control: true, edit: false });
     expect(calls[0].url).toBe("http://host:53080/api/access");

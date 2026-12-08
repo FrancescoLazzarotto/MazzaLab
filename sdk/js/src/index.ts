@@ -11,6 +11,10 @@ export interface Access {
   required: boolean;
   /** This server is a hot backup following another: everyone only watches. */
   following: boolean;
+  /** The name of whoever locked the show against changes (nobody can edit while it is locked), or null. */
+  locked: string | null;
+  /** This client could edit were the show not locked, so it may lock and unlock it. */
+  can_lock: boolean;
   view: boolean;
   control: boolean;
   edit: boolean;

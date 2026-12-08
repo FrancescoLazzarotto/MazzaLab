@@ -11,7 +11,7 @@ import { connect } from "./src/index";
 
 const show = connect("http://show-machine:53080", { passcode: "1234" });
 
-const access = await show.access(); // { required, following, view, control, edit }
+const access = await show.access(); // { required, following, locked, can_lock, view, control, edit }
 const snapshot = await show.snapshot(); // the cue lists, cues and settings
 const status = await show.status(); // what is running, the playheads
 
