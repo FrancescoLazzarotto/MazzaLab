@@ -78,6 +78,136 @@ pub struct AudioSettings {
     /// past the end of the list are left as they are.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<OutputChannel>,
+    /// Processing applied to the mix of all outputs, in order, after the
+    /// master level and before the channels' own settings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<OutputEffect>,
+}
+
+/// The most bands a parametric EQ has.
+pub const MAX_EQ_BANDS: usize = 8;
+
+/// One processor on the mix of the outputs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OutputEffect {
+    /// Passes the sound through untouched, keeping the settings.
+    #[serde(default)]
+    pub bypass: bool,
+    #[serde(flatten)]
+    pub kind: EffectKind,
+}
+
+/// What an output effect does, and how.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum EffectKind {
+    /// A parametric equalizer, up to [`MAX_EQ_BANDS`] bands.
+    Eq {
+        #[serde(default)]
+        bands: Vec<EqBand>,
+    },
+    /// Turns what goes over the threshold down by the ratio. Every channel
+    /// is turned down together, so the stereo image holds.
+    Compressor {
+        /// Where it starts to act, in dBFS.
+        #[serde(default = "default_threshold")]
+        threshold_db: f64,
+        /// 2 turns 2 dB over the threshold into 1 dB.
+        #[serde(default = "default_ratio")]
+        ratio: f64,
+        #[serde(default = "default_attack")]
+        attack_ms: f64,
+        #[serde(default = "default_release")]
+        release_ms: f64,
+        /// Added after, to make up for what was turned down.
+        #[serde(default)]
+        makeup_db: f64,
+    },
+    /// Keeps the mix from going above the ceiling, by looking ahead about a
+    /// millisecond and turning it down in time.
+    Limiter {
+        #[serde(default = "default_ceiling")]
+        ceiling_db: f64,
+        #[serde(default = "default_limiter_release")]
+        release_ms: f64,
+    },
+    /// An echo.
+    Delay {
+        #[serde(default = "default_delay_time")]
+        time_ms: f64,
+        /// How much of the echo comes back around, 0 to 0.95.
+        #[serde(default)]
+        feedback: f64,
+        /// How much of the echo is heard, 0 to 1.
+        #[serde(default = "default_mix")]
+        mix: f64,
+    },
+}
+
+fn default_threshold() -> f64 {
+    -18.0
+}
+fn default_ratio() -> f64 {
+    3.0
+}
+fn default_attack() -> f64 {
+    10.0
+}
+fn default_release() -> f64 {
+    120.0
+}
+fn default_ceiling() -> f64 {
+    -1.0
+}
+fn default_limiter_release() -> f64 {
+    80.0
+}
+fn default_delay_time() -> f64 {
+    250.0
+}
+fn default_mix() -> f64 {
+    0.3
+}
+
+/// The longest echo, in milliseconds.
+pub const MAX_ECHO_MS: f64 = 2000.0;
+
+/// One band of a parametric EQ.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EqBand {
+    #[serde(default)]
+    pub shape: EqShape,
+    /// Centre or corner frequency in Hz.
+    #[serde(default = "default_frequency")]
+    pub frequency: f64,
+    /// Boost or cut in dB (peak and shelves).
+    #[serde(default)]
+    pub gain_db: f64,
+    /// Width: higher is narrower.
+    #[serde(default = "default_q")]
+    pub q: f64,
+}
+
+fn default_frequency() -> f64 {
+    1000.0
+}
+fn default_q() -> f64 {
+    1.0
+}
+
+/// How an EQ band shapes the sound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EqShape {
+    /// A bump or a dip around the frequency.
+    #[default]
+    Peak,
+    LowShelf,
+    HighShelf,
+    /// Removes what is below the frequency.
+    HighPass,
+    /// Removes what is above the frequency.
+    LowPass,
 }
 
 /// The longest delay an output channel can have, in milliseconds.

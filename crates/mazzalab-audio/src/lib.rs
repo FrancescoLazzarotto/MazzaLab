@@ -19,6 +19,7 @@
 
 mod decode;
 mod device;
+mod effects;
 mod input;
 mod load;
 mod loudness;
@@ -247,6 +248,7 @@ impl AudioOutput {
                             }
                             MixerEvent::Garbage(garbage) => drop(garbage),
                             MixerEvent::OldStrips(old) => drop(old),
+                            MixerEvent::OldEffects(old) => drop(old),
                         }
                     }
                     if events.is_abandoned() {
@@ -295,6 +297,13 @@ impl AudioOutput {
 
     pub fn set_master_db(&mut self, db: f32) {
         self.send(MixerCommand::Master(db));
+    }
+
+    /// The effects on the mix from now on, in order, after the master level:
+    /// what was there before is replaced and starts from silence.
+    pub fn set_effects(&mut self, effects: &[mazzalab_core::OutputEffect]) {
+        let chain = effects::Chain::build(effects, self.info.sample_rate, self.info.channels);
+        self.send(MixerCommand::Effects(Box::new(chain)));
     }
 
     /// What the output channels do to the mix from now on: trim, mute,

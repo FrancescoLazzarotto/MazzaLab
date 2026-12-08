@@ -682,6 +682,8 @@ pub(crate) enum MixerCommand {
     Master(f32),
     /// Replaces what the output channels do to the mix.
     Strips(Box<StripSettings>),
+    /// Replaces the effects on the mix.
+    Effects(Box<crate::effects::Chain>),
 }
 
 /// What the output channels do to the mix, as the audio thread uses it.
@@ -735,6 +737,8 @@ pub(crate) enum MixerEvent {
     Garbage(Box<Routes>),
     /// Output channel settings that were replaced.
     OldStrips(Box<StripSettings>),
+    /// Effects that were replaced.
+    OldEffects(Option<Box<crate::effects::Chain>>),
 }
 
 pub(crate) struct Mixer {
@@ -758,6 +762,8 @@ pub(crate) struct Mixer {
     delay_line: Vec<f32>,
     delay_len: usize,
     delay_write: usize,
+    /// The effects on the mix, after the master level.
+    chain: Option<Box<crate::effects::Chain>>,
     /// Smoothed mean square of each output channel.
     squares: [f32; MAX_OUTPUTS],
     /// Frames the RMS smoothing takes to move most of the way.
@@ -799,6 +805,7 @@ impl Mixer {
             delay_line: vec![0.0; delay_len * channels.min(MAX_OUTPUTS)],
             delay_len,
             delay_write: 0,
+            chain: None,
             squares: [0.0; MAX_OUTPUTS],
             square_span: sample_rate as f32 * 0.3,
             momentary: crate::loudness::Momentary::new(sample_rate),
@@ -888,6 +895,10 @@ impl Mixer {
             }
             // A short glide keeps master moves free of zipper noise.
             MixerCommand::Master(db) => self.master.fade_to(db, 512, FadeCurve::Linear),
+            MixerCommand::Effects(chain) => {
+                let old = self.chain.replace(chain).filter(|old| !old.is_empty());
+                let _ = self.events.push(MixerEvent::OldEffects(old));
+            }
             MixerCommand::Strips(mut settings) => {
                 let was_neutral = self.strips.is_neutral();
                 for (level, db) in self.strip_levels.iter_mut().zip(settings.level_db) {
@@ -937,8 +948,15 @@ impl Mixer {
         let lines = self.channels.min(MAX_OUTPUTS);
         for frame in out.chunks_exact_mut(self.channels) {
             let gain = self.master.next_gain();
-            for (channel, sample) in frame.iter_mut().enumerate() {
+            for sample in frame {
                 *sample *= gain;
+            }
+        }
+        if let Some(chain) = &mut self.chain {
+            chain.process(out, self.channels);
+        }
+        for frame in out.chunks_exact_mut(self.channels) {
+            for (channel, sample) in frame.iter_mut().enumerate() {
                 if strips_on && channel < lines {
                     let level = self.strip_levels[channel].next_gain();
                     let sign = if self.strips.invert[channel] {
@@ -1265,6 +1283,41 @@ mod tests {
         // At 997 Hz in both channels, BS.1770 reads 0 LUFS.
         let lufs = -0.691 + 10.0 * f64::from(power).log10();
         assert!(lufs.abs() < 0.3, "loudness {lufs} LUFS");
+    }
+
+    #[test]
+    fn effects_work_on_the_mix_after_the_master_level() {
+        let mut rig = rig(2);
+        let limiter = mazzalab_core::OutputEffect {
+            bypass: false,
+            kind: mazzalab_core::EffectKind::Limiter {
+                ceiling_db: -6.0,
+                release_ms: 50.0,
+            },
+        };
+        rig.commands
+            .push(MixerCommand::Effects(Box::new(
+                crate::effects::Chain::build(&[limiter], RATE, 2),
+            )))
+            .unwrap();
+        rig.commands
+            .push(MixerCommand::Add(voice(
+                1,
+                &vec![0.9; 2 * 400],
+                2,
+                RATE,
+                0.0,
+            )))
+            .unwrap();
+        let out = render(&mut rig, 400, 2);
+        let ceiling = 10_f32.powf(-6.0 / 20.0);
+        assert!(out.iter().all(|sample| sample.abs() <= ceiling * 1.001));
+        // A chain that was replaced is handed back to be freed elsewhere.
+        let mut freed = false;
+        while let Ok(event) = rig.events.pop() {
+            freed |= matches!(event, MixerEvent::OldEffects(None));
+        }
+        assert!(freed);
     }
 
     #[test]

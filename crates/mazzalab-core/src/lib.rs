@@ -28,7 +28,8 @@ pub use id::{CueId, WorkspaceId};
 pub use slice::{Position, Segment, SliceMarker};
 pub use validate::{Issue, validate};
 pub use workspace::{
-    AudioSettings, Container, CueList, CueTemplate, DmxOutput, DmxProtocol, Fixture, FixtureGroup,
-    LtcInput, MAX_CHANNEL_DELAY_MS, MAX_NORMALIZE_DB, MidiControls, MidiPatch, NetworkPatch,
-    NetworkProtocol, OutputChannel, Passcode, Stage, Workspace, WorkspaceSettings,
+    AudioSettings, Container, CueList, CueTemplate, DmxOutput, DmxProtocol, EffectKind, EqBand,
+    EqShape, Fixture, FixtureGroup, LtcInput, MAX_CHANNEL_DELAY_MS, MAX_ECHO_MS, MAX_EQ_BANDS,
+    MAX_NORMALIZE_DB, MidiControls, MidiPatch, NetworkPatch, NetworkProtocol, OutputChannel,
+    OutputEffect, Passcode, Stage, Workspace, WorkspaceSettings,
 };

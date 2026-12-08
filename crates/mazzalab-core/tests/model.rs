@@ -336,3 +336,41 @@ fn output_channels_are_optional_and_keep_their_settings() {
     assert!(!sparse.channels[0].is_neutral());
     assert!(sparse.channels[1].is_neutral());
 }
+
+#[test]
+fn output_effects_round_trip_and_fill_in_what_is_missing() {
+    use mazzalab_core::{AudioSettings, EffectKind, EqShape};
+    let audio: AudioSettings = serde_json::from_str(
+        r#"{"effects": [
+            {"type": "limiter", "ceiling_db": -3.0},
+            {"type": "compressor", "bypass": true},
+            {"type": "eq", "bands": [{"shape": "high_pass", "frequency": 80.0}]}
+        ]}"#,
+    )
+    .unwrap();
+    assert_eq!(audio.effects.len(), 3);
+    assert!(matches!(
+        audio.effects[0].kind,
+        EffectKind::Limiter { ceiling_db, release_ms } if ceiling_db == -3.0 && release_ms == 80.0
+    ));
+    assert!(audio.effects[1].bypass);
+    assert!(matches!(
+        audio.effects[1].kind,
+        EffectKind::Compressor { ratio, .. } if ratio == 3.0
+    ));
+    let EffectKind::Eq { bands } = &audio.effects[2].kind else {
+        panic!("not an EQ")
+    };
+    assert_eq!(bands[0].shape, EqShape::HighPass);
+    assert_eq!(bands[0].q, 1.0);
+    let again: AudioSettings =
+        serde_json::from_str(&serde_json::to_string(&audio).unwrap()).unwrap();
+    assert_eq!(again, audio);
+    // Shows from before there were effects have none.
+    assert!(
+        serde_json::from_str::<AudioSettings>("{}")
+            .unwrap()
+            .effects
+            .is_empty()
+    );
+}
