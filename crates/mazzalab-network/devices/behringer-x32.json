@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "id": "behringer-x32",
+  "name": "Mixer (Behringer X32, Midas M32)",
+  "manufacturer": "Behringer / Midas",
+  "category": "audio mixer",
+  "description": "The X32 and M32 digital mixers over their OSC port. Channels are written with two digits (01 to 32).",
+  "protocol": "osc_udp",
+  "port": 10023,
+  "commands": [
+    {
+      "name": "Channel fader",
+      "message": "/ch/{channel}/mix/fader {level}",
+      "description": "Level from 0 (off) to 1 (top); 0.75 is 0 dB.",
+      "parameters": [
+        {
+          "name": "channel",
+          "type": "string",
+          "default": "01"
+        },
+        {
+          "name": "level",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "name": "Channel on or mute",
+      "message": "/ch/{channel}/mix/on {on}",
+      "description": "1 lets the channel through, 0 mutes it.",
+      "parameters": [
+        {
+          "name": "channel",
+          "type": "string",
+          "default": "01"
+        },
+        {
+          "name": "on",
+          "type": "integer",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "name": "Main fader",
+      "message": "/main/st/mix/fader {level}",
+      "parameters": [
+        {
+          "name": "level",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "name": "Recall a scene",
+      "message": "/-action/goscene {scene}",
+      "parameters": [
+        {
+          "name": "scene",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 99
+        }
+      ]
+    },
+    {
+      "name": "Keep the connection alive",
+      "message": "/xremote",
+      "description": "Asks the mixer to send its changes for 10 seconds."
+    }
+  ]
+}

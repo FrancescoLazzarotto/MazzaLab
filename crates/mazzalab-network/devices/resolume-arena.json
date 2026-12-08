@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "resolume-arena",
+  "name": "Media server (Resolume Arena)",
+  "manufacturer": "Resolume",
+  "category": "media server",
+  "description": "Resolume Arena over OSC. Turn on OSC input in its preferences; 7000 is the port it listens on unless changed.",
+  "protocol": "osc_udp",
+  "port": 7000,
+  "commands": [
+    {
+      "name": "Play a clip",
+      "message": "/composition/layers/{layer}/clips/{clip}/connect 1",
+      "parameters": [
+        {
+          "name": "layer",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "clip",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "Clear a layer",
+      "message": "/composition/layers/{layer}/clear 1",
+      "parameters": [
+        {
+          "name": "layer",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "Layer opacity",
+      "message": "/composition/layers/{layer}/video/opacity {level}",
+      "parameters": [
+        {
+          "name": "layer",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "level",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "name": "Master level",
+      "message": "/composition/master {level}",
+      "parameters": [
+        {
+          "name": "level",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    }
+  ]
+}

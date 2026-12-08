@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "id": "qlab",
+  "name": "QLab (as the other show)",
+  "manufacturer": "Figure 53",
+  "category": "show control",
+  "description": "Another show running QLab, which listens for OSC on port 53000.",
+  "protocol": "osc_udp",
+  "port": 53000,
+  "commands": [
+    {
+      "name": "GO",
+      "message": "/go"
+    },
+    {
+      "name": "Stop all",
+      "message": "/stop"
+    },
+    {
+      "name": "Panic",
+      "message": "/panic"
+    },
+    {
+      "name": "Start a cue",
+      "message": "/cue/{cue}/start",
+      "parameters": [
+        {
+          "name": "cue",
+          "type": "string",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "name": "Go to a cue",
+      "message": "/playhead/{cue}",
+      "parameters": [
+        {
+          "name": "cue",
+          "type": "string",
+          "default": "1"
+        }
+      ]
+    }
+  ]
+}

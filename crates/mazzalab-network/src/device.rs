@@ -208,8 +208,13 @@ pub fn parse_device(json: &str) -> Result<DeviceDescription, DeviceError> {
 }
 
 const BUILT_IN: &[&str] = &[
+    include_str!("../devices/behringer-x32.json"),
+    include_str!("../devices/bitfocus-companion.json"),
+    include_str!("../devices/etc-eos.json"),
     include_str!("../devices/mazzalab.json"),
     include_str!("../devices/pjlink-projector.json"),
+    include_str!("../devices/qlab.json"),
+    include_str!("../devices/resolume-arena.json"),
     include_str!("../devices/shelly-gen1-relay.json"),
     include_str!("../devices/shelly-gen2-switch.json"),
 ];
@@ -238,6 +243,24 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), BUILT_IN.len(), "ids are unique");
+    }
+
+    #[test]
+    fn every_command_of_the_library_renders_with_its_defaults() {
+        for device in library() {
+            for command in &device.commands {
+                let message = command
+                    .render(&[])
+                    .unwrap_or_else(|error| panic!("{} / {}: {error}", device.id, command.name));
+                assert!(!message.contains('{'), "{}: {message}", device.id);
+                if matches!(
+                    device.protocol,
+                    NetworkProtocol::OscUdp | NetworkProtocol::OscTcp
+                ) {
+                    assert!(message.starts_with('/'), "{}: {message}", device.id);
+                }
+            }
+        }
     }
 
     #[test]

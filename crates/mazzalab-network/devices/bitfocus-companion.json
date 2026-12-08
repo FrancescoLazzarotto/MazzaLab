@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": "bitfocus-companion",
+  "name": "Button panel (Bitfocus Companion)",
+  "manufacturer": "Bitfocus",
+  "category": "control surface",
+  "description": "Presses a button of Companion (version 3 and later), which in turn can do anything it has a module for. Set the OSC port in Companion's settings; 12321 is the default.",
+  "protocol": "osc_udp",
+  "port": 12321,
+  "commands": [
+    {
+      "name": "Press a button",
+      "message": "/location/{page}/{row}/{column}/press",
+      "parameters": [
+        {
+          "name": "page",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "row",
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "column",
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "name": "Press and hold",
+      "message": "/location/{page}/{row}/{column}/down",
+      "parameters": [
+        {
+          "name": "page",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "row",
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "column",
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "name": "Release",
+      "message": "/location/{page}/{row}/{column}/up",
+      "parameters": [
+        {
+          "name": "page",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "row",
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "column",
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        }
+      ]
+    }
+  ]
+}

@@ -335,8 +335,9 @@ Parità con QLab e poi oltre.
       elenca (`GET /api/devices`); nell'interfaccia si aggiunge una patch da un
       dispositivo noto e un cue Network ne sceglie i comandi. Non c'è ancora un
       editor per scriverne di nuovi: si copia un file JSON.
-- [ ] Libreria iniziale di dispositivi (mixer, media server, PTZ,
-      processori audio) in un repository pubblico aperto ai contributi.
+- [ ] Libreria iniziale di dispositivi (ci sono: proiettore PJLink, relè
+      Shelly, mixer X32/M32, Resolume Arena, consolle ETC Eos, Companion, QLab,
+      un altro MazzaLab; mancano PTZ e processori audio) in un repository pubblico aperto ai contributi.
 
 ## Fase 5 — Luci (XL)
 

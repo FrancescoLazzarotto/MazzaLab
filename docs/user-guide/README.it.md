@@ -471,7 +471,8 @@ stringa), oppure il testo stesso per i protocolli semplici (con `\n`, `\r`, `\t`
 
 **Dispositivi noti.** *Aggiungi un dispositivo noto…* nella scheda Rete crea una
 patch col protocollo e la porta giusti per un dispositivo della libreria (un
-proiettore PJLink, un relè Shelly, un altro MazzaLab); l'indirizzo lo scrivi tu.
+proiettore PJLink, un relè Shelly, un mixer Behringer X32, Resolume Arena, una
+consolle ETC Eos, Bitfocus Companion, QLab o un altro MazzaLab); l'indirizzo lo scrivi tu.
 Una cue Network su una patch così ha un menu **Comando del dispositivo** che
 aggiunge il messaggio del comando, coi valori di default, da modificare. La
 libreria è un insieme di file JSON in un formato aperto e versionato

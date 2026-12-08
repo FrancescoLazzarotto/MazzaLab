@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "etc-eos",
+  "name": "Lighting console (ETC Eos family)",
+  "manufacturer": "ETC",
+  "category": "lighting console",
+  "description": "An Eos-family console over OSC. Turn on OSC receiving in its settings and match the port (8000 by default).",
+  "protocol": "osc_udp",
+  "port": 8000,
+  "commands": [
+    {
+      "name": "GO",
+      "message": "/eos/key/go_0"
+    },
+    {
+      "name": "Stop or back",
+      "message": "/eos/key/stop"
+    },
+    {
+      "name": "Fire a cue",
+      "message": "/eos/cue/{list}/{cue}/fire",
+      "parameters": [
+        {
+          "name": "list",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "cue",
+          "type": "string",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "name": "Fire a macro",
+      "message": "/eos/macro/{macro}/fire",
+      "parameters": [
+        {
+          "name": "macro",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        }
+      ]
+    }
+  ]
+}
