@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The output arguments for each format, for a second of a 440 Hz tone at
-/// 44.1 kHz.
+/// 44.1 kHz (FFmpeg's sine source peaks at 0.125).
 const FORMATS: &[(&str, &[&str])] = &[
     ("tone.wav", &["-c:a", "pcm_s16le"]),
     ("tone24.wav", &["-c:a", "pcm_s24le"]),
@@ -123,7 +123,7 @@ fn check(name: &str) {
         .iter()
         .fold(0.0_f32, |top, peak| top.max(peak.abs()));
     assert!(
-        loudest > 0.2,
+        loudest > 0.05,
         "{name}: decoded to near silence (peak {loudest})"
     );
     let _ = std::fs::remove_dir_all(&dir);
