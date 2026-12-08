@@ -202,7 +202,10 @@ Parità con QLab e poi oltre.
       della latenza.
 
 ### Prove
-- [ ] Benchmark del mixer e test di carico (128 voci).
+- [x] Benchmark del mixer e test di carico (128 voci): 128 voci stereo, metà
+      ricampionate, con fade e canali di uscita attivi, occupano il 30% di un
+      core in release (una macchina di sviluppo); il test in CI fallisce sopra
+      il 60%. Il costo grosso era il calcolo del guadagno da dB a ogni frame.
 - [ ] Misura della latenza GO → suono su hardware vero.
 - [ ] Test di durata di 8 ore senza xrun.
 

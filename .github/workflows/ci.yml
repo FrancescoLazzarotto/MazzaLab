@@ -37,9 +37,15 @@ jobs:
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             summary=$(grep -E '^test .*FAILED|panicked at|^error|STATUS_|SIGSEGV|SIGABRT|process didn.t exit|Running ' test.log | grep -B1 -E 'FAILED|panicked|^error|STATUS_|SIG|process didn' | grep -v '^--' | head -14 | cut -c1-200 | awk 'BEGIN { ORS = "%0A" } { print }')
-            echo "::error title=tests (${{ matrix.os }})::$summary"
+            # The message of a panic is on the line after it.
+            detail=$(grep -A2 'panicked at' test.log | head -12 | cut -c1-300 | awk 'BEGIN { ORS = "%0A" } { print }')
+            echo "::error title=tests (${{ matrix.os }})::$summary%0A$detail"
           fi
           exit $status
+      - name: Mixer load test (optimized)
+        # 128 voices must fit well inside the audio callback's time.
+        if: runner.os == 'Linux'
+        run: cargo test --release -p mazzalab-audio --lib hundred_and_twenty --locked -- --nocapture
 
   asio:
     # ASIO drivers are a build option: cpal fetches the SDK, bindgen needs
