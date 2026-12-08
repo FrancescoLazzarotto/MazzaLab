@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "blackmagic-hyperdeck",
+  "name": "Recorder (Blackmagic HyperDeck)",
+  "manufacturer": "Blackmagic Design",
+  "category": "recorder",
+  "description": "A HyperDeck over its Ethernet protocol (text over TCP, port 9993). Set the patch's host to the deck's address.",
+  "protocol": "plain_tcp",
+  "port": 9993,
+  "commands": [
+    {
+      "name": "Play",
+      "message": "play\\r\\n"
+    },
+    {
+      "name": "Stop",
+      "message": "stop\\r\\n"
+    },
+    {
+      "name": "Record",
+      "message": "record\\r\\n"
+    },
+    {
+      "name": "Record with a name",
+      "message": "record: name: {name}\\r\\n",
+      "parameters": [
+        {
+          "name": "name",
+          "type": "string",
+          "default": "take"
+        }
+      ]
+    },
+    {
+      "name": "Go to clip",
+      "message": "goto: clip id: {clip}\\r\\n",
+      "parameters": [
+        {
+          "name": "clip",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "Go to the start",
+      "message": "goto: clip: start\\r\\n"
+    },
+    {
+      "name": "Go to the next clip",
+      "message": "goto: clip id: +1\\r\\n"
+    }
+  ]
+}

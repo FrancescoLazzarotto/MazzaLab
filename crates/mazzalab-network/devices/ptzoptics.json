@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "id": "ptzoptics",
+  "name": "PTZ camera (PTZOptics, HTTP-CGI)",
+  "manufacturer": "PTZOptics",
+  "category": "camera",
+  "description": "A PTZOptics camera over its HTTP-CGI control. Set the patch's address to http://<its address>.",
+  "protocol": "http_get",
+  "commands": [
+    {
+      "name": "Recall a preset",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&poscall&{preset}",
+      "parameters": [
+        {
+          "name": "preset",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 254
+        }
+      ]
+    },
+    {
+      "name": "Store a preset",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&posset&{preset}",
+      "parameters": [
+        {
+          "name": "preset",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 254
+        }
+      ]
+    },
+    {
+      "name": "Stop",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&ptzstop"
+    },
+    {
+      "name": "Home",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&home"
+    },
+    {
+      "name": "Pan left",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&left&{pan}&{tilt}",
+      "description": "Pan speed 1 to 24, tilt speed 1 to 20.",
+      "parameters": [
+        {
+          "name": "pan",
+          "type": "integer",
+          "default": 8,
+          "min": 1,
+          "max": 24
+        },
+        {
+          "name": "tilt",
+          "type": "integer",
+          "default": 8,
+          "min": 1,
+          "max": 20
+        }
+      ]
+    },
+    {
+      "name": "Pan right",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&right&{pan}&{tilt}",
+      "parameters": [
+        {
+          "name": "pan",
+          "type": "integer",
+          "default": 8,
+          "min": 1,
+          "max": 24
+        },
+        {
+          "name": "tilt",
+          "type": "integer",
+          "default": 8,
+          "min": 1,
+          "max": 20
+        }
+      ]
+    },
+    {
+      "name": "Tilt up",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&up&{pan}&{tilt}",
+      "parameters": [
+        {
+          "name": "pan",
+          "type": "integer",
+          "default": 8,
+          "min": 1,
+          "max": 24
+        },
+        {
+          "name": "tilt",
+          "type": "integer",
+          "default": 8,
+          "min": 1,
+          "max": 20
+        }
+      ]
+    },
+    {
+      "name": "Tilt down",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&down&{pan}&{tilt}",
+      "parameters": [
+        {
+          "name": "pan",
+          "type": "integer",
+          "default": 8,
+          "min": 1,
+          "max": 24
+        },
+        {
+          "name": "tilt",
+          "type": "integer",
+          "default": 8,
+          "min": 1,
+          "max": 20
+        }
+      ]
+    },
+    {
+      "name": "Zoom in",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&zoomin&{speed}",
+      "parameters": [
+        {
+          "name": "speed",
+          "type": "integer",
+          "default": 4,
+          "min": 1,
+          "max": 7
+        }
+      ]
+    },
+    {
+      "name": "Zoom out",
+      "message": "/cgi-bin/ptzctrl.cgi?ptzcmd&zoomout&{speed}",
+      "parameters": [
+        {
+          "name": "speed",
+          "type": "integer",
+          "default": 4,
+          "min": 1,
+          "max": 7
+        }
+      ]
+    }
+  ]
+}

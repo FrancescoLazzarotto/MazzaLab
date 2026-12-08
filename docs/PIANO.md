@@ -338,7 +338,8 @@ Parità con QLab e poi oltre.
       accanto allo show; non c'è ancora un editor nell'interfaccia.
 - [ ] Libreria iniziale di dispositivi (ci sono: proiettore PJLink, relè
       Shelly, mixer X32/M32, Resolume Arena, consolle ETC Eos, Companion, QLab,
-      un altro MazzaLab; PTZ Panasonic, Q-SYS Core; mancano altri PTZ e processori audio) in un repository pubblico aperto ai contributi.
+      un altro MazzaLab; PTZ Panasonic e PTZOptics, Q-SYS Core, registratore HyperDeck; mancano altri
+      PTZ e processori audio) in un repository pubblico aperto ai contributi.
 
 ## Fase 5 — Luci (XL)
 

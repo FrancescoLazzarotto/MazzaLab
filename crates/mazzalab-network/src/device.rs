@@ -254,11 +254,13 @@ pub fn parse_device(json: &str) -> Result<DeviceDescription, DeviceError> {
 
 const BUILT_IN: &[&str] = &[
     include_str!("../devices/behringer-x32.json"),
+    include_str!("../devices/blackmagic-hyperdeck.json"),
     include_str!("../devices/bitfocus-companion.json"),
     include_str!("../devices/etc-eos.json"),
     include_str!("../devices/mazzalab.json"),
     include_str!("../devices/panasonic-ptz.json"),
     include_str!("../devices/pjlink-projector.json"),
+    include_str!("../devices/ptzoptics.json"),
     include_str!("../devices/qlab.json"),
     include_str!("../devices/qsys-core.json"),
     include_str!("../devices/resolume-arena.json"),
