@@ -376,6 +376,63 @@ fn osc_playback_properties_of_media_cues() {
 }
 
 #[test]
+fn osc_levels_of_an_audio_cue_and_its_matrix() {
+    let mut show = show();
+    let made = osc(&mut show, "/new", &[Arg::String("audio".into())]);
+    let audio: CueId = made.data.unwrap().as_str().unwrap().parse().unwrap();
+    let at = |property: &str| format!("/cue_id/{audio}/{property}");
+
+    // The main level is 0/0; with no matrix the routing is the default one.
+    osc(&mut show, &at("level/0/0"), &[Arg::Float(-6.0)]);
+    assert_eq!(
+        osc(&mut show, &at("level/0/0"), &[]).data,
+        Some(json!(-6.0))
+    );
+    assert_eq!(osc(&mut show, &at("level/1/1"), &[]).data, Some(json!(0.0)));
+    assert_eq!(
+        osc(&mut show, &at("level/1/2"), &[]).data,
+        Some(json!(-120.0))
+    );
+    // Writing a crosspoint makes the matrix, keeping what the default had.
+    osc(&mut show, &at("level/1/2"), &[Arg::Float(-3.0)]);
+    osc(&mut show, &at("level/2/2"), &[Arg::Float(-120.0)]);
+    assert_eq!(
+        osc(&mut show, &at("level/1/2"), &[]).data,
+        Some(json!(-3.0))
+    );
+    assert_eq!(osc(&mut show, &at("level/1/1"), &[]).data, Some(json!(0.0)));
+    assert_eq!(
+        osc(&mut show, &at("level/2/2"), &[]).data,
+        Some(json!(-120.0))
+    );
+    osc(
+        &mut show,
+        &format!("{}/-", at("level/1/2")),
+        &[Arg::Float(3.0)],
+    );
+    assert_eq!(
+        osc(&mut show, &at("level/1/2"), &[]).data,
+        Some(json!(-6.0))
+    );
+    // A matrix grows to reach a crosspoint beyond it.
+    osc(&mut show, &at("level/3/4"), &[Arg::Float(0.0)]);
+    assert_eq!(osc(&mut show, &at("level/3/4"), &[]).data, Some(json!(0.0)));
+    // The master row and column are not separate levels here; and only
+    // audio cues have them.
+    for bad in ["level/0/1", "level/1/0", "level/x/1", "level/1/1/1"] {
+        assert_eq!(
+            osc(&mut show, &at(bad), &[Arg::Float(0.0)]).status,
+            ReplyStatus::Error,
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        osc(&mut show, "/cue/1/level/0/0", &[Arg::Float(0.0)]).status,
+        ReplyStatus::Error
+    );
+}
+
+#[test]
 fn live_properties_change_the_run_and_not_the_saved_show() {
     let mut show = show();
     osc(&mut show, "/cue/1/preWait", &[Arg::Float(1.0)]);

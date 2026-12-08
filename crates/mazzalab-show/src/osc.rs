@@ -490,6 +490,10 @@ impl Show {
                 CueKind::Text(c) => json!(c.opacity),
                 _ => return None,
             },
+            name if name.starts_with("level/") => match (&cue.kind, crosspoint(name)) {
+                (CueKind::Audio(audio), Some(point)) => json!(crosspoint_level(audio, point)),
+                _ => return None,
+            },
             "parent" => json!(
                 self.workspace()
                     .locate(id)
@@ -619,6 +623,74 @@ fn set_playback(kind: &mut CueKind, name: &str, op: &PropertyOp) -> Result<(), S
     Ok(())
 }
 
+/// What a level in the matrix at or under this reads as silent.
+const SILENT_DB: f64 = -120.0;
+
+/// The crosspoint `level/{row}/{column}` names: `(0, 0)` is the cue's main
+/// level; from 1, row is a channel of the file and column an output.
+fn crosspoint(name: &str) -> Option<(usize, usize)> {
+    let mut parts = name.strip_prefix("level/")?.split('/');
+    let row = parts.next()?.parse().ok()?;
+    let column = parts.next()?.parse().ok()?;
+    // Rows and columns past a mixer's size are not worth a matrix.
+    (parts.next().is_none() && row <= 64 && column <= 64 && (row == 0) == (column == 0))
+        .then_some((row, column))
+}
+
+/// The routing a cue with no matrix has: mono to both of the first two
+/// outputs, otherwise channel for channel.
+fn default_matrix(channels: usize) -> Vec<Vec<Option<f64>>> {
+    if channels <= 1 {
+        vec![vec![Some(0.0), Some(0.0)]]
+    } else {
+        (0..channels)
+            .map(|row| {
+                (0..channels)
+                    .map(|column| (row == column).then_some(0.0))
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+fn crosspoint_level(audio: &mazzalab_core::AudioCue, (row, column): (usize, usize)) -> f64 {
+    if row == 0 {
+        return audio.level_db;
+    }
+    let channels = usize::from(audio.media_channels.unwrap_or(2));
+    let default;
+    let matrix = match &audio.matrix {
+        Some(matrix) => matrix,
+        None => {
+            default = default_matrix(channels);
+            &default
+        }
+    };
+    matrix
+        .get(row - 1)
+        .and_then(|cells| cells.get(column - 1))
+        .copied()
+        .flatten()
+        .unwrap_or(SILENT_DB)
+}
+
+fn set_crosspoint(audio: &mut mazzalab_core::AudioCue, (row, column): (usize, usize), db: f64) {
+    if row == 0 {
+        audio.level_db = db;
+        return;
+    }
+    let channels = usize::from(audio.media_channels.unwrap_or(2));
+    let matrix = audio.matrix.get_or_insert_with(|| default_matrix(channels));
+    if matrix.len() < row {
+        matrix.resize(row, Vec::new());
+    }
+    let cells = &mut matrix[row - 1];
+    if cells.len() < column {
+        cells.resize(column, None);
+    }
+    cells[column - 1] = (db > SILENT_DB).then_some(db.min(24.0));
+}
+
 /// How far along, from 0 to 100; 0 when the length is not known.
 fn percent(elapsed: f64, length: f64) -> f64 {
     if length > 0.0 {
@@ -740,6 +812,18 @@ fn set_property(cue: &mut Cue, name: &str, op: &PropertyOp) -> Result<(), String
         }
         "startTime" | "endTime" | "rate" | "infiniteLoop" | "playCount" | "layer" | "opacity" => {
             set_playback(&mut cue.kind, name, op)?;
+        }
+        name if name.starts_with("level/") => {
+            let point =
+                crosspoint(name).ok_or_else(|| format!("{name:?} is not level/row/column"))?;
+            let CueKind::Audio(audio) = &mut cue.kind else {
+                return Err(format!("a {} cue has no {name}", cue.type_name()));
+            };
+            let db = number(crosspoint_level(audio, point))?;
+            if !db.is_finite() {
+                return Err(format!("{name} expects a number"));
+            }
+            set_crosspoint(audio, point, db);
         }
         "fileTarget" => {
             let text = arg_text(set_arg()?);

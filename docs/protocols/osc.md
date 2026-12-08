@@ -90,6 +90,11 @@ After `/updates 1` a client receives:
 read-only. `startTime`, `endTime` (0 clears it), `rate`, `playCount` and
 `infiniteLoop` of Audio and Video cues (`rate` also of MIDI File cues), and
 `layer` and `opacity` of Video and Text cues, can be read and written.
+`level/0/0` is the main level of an Audio cue in dB and `level/{row}/{column}`
+(from 1: a channel of the file, an output) a crosspoint of its matrix; at or
+under -120 a crosspoint is silent, and writing one makes the matrix (starting
+from the default routing) and grows it as needed. `level/0/{column}` and
+`level/{row}/0` do not exist: the matrix has no separate master row or column.
 `cueTargetNumber`, `cueTargetID` (an empty value clears the target)
 and `fileTarget` (a file of an Audio, Video or MIDI File cue; it forgets the
 length of the old file) can be written. `number`,
