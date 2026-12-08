@@ -167,10 +167,17 @@ impl Merger<'_> {
         };
         let (b, o, t) = (by_id(base), by_id(ours), by_id(theirs));
         let mut merged: HashMap<String, Value> = HashMap::new();
-        let mut ids: Vec<&String> = b.keys().chain(o.keys()).chain(t.keys()).collect();
-        ids.sort();
-        ids.dedup();
-        for id in ids {
+        // In the order of the document (ours, then theirs, then what only the
+        // base had), so that what is reported comes in a stable order.
+        let mut ids: Vec<String> = Vec::new();
+        let mut known = HashSet::new();
+        for item in ours.iter().chain(theirs).chain(base) {
+            let id = id_of(item).to_owned();
+            if known.insert(id.clone()) {
+                ids.push(id);
+            }
+        }
+        for id in &ids {
             let (in_base, in_ours, in_theirs) = (b.get(id), o.get(id), t.get(id));
             let shown = in_ours
                 .or(in_theirs)
