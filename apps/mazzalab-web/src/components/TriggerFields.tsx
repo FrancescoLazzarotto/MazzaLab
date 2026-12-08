@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { hotkeyOf, isReserved } from "../hotkeys";
 import { normalizeTimecode } from "../timecode";
 import { normalizeClockTime, normalizeDate, toggleWeekday, WEEKDAYS } from "../triggers";
-import { HotkeyField, TextField } from "./fields";
+import { CheckField, HotkeyField, TextField } from "./fields";
 import { MidiTriggerField } from "./MidiTriggerField";
 
 /** Everything that can start a cue besides GO: keys, MIDI, timecode, OSC and the time of day. */
@@ -93,6 +93,8 @@ export function TriggerFields({ connection, cue, set }: { connection: ShowConnec
             <TextField label={t("trigger.until")} value={clock.until ?? ""} placeholder={t("trigger.dateNone")} onCommit={(text) => commitDate("until", text)} />
           </>
         )}
+        <CheckField label={t("trigger.onOpen")} checked={cue.triggers?.on_open ?? false} onChange={(on) => set({ triggers: triggers({ on_open: on || undefined }) })} />
+        <p className="hint">{t("trigger.onOpenHint")}</p>
       </div>
     </div>
   );

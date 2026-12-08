@@ -959,6 +959,7 @@ impl Actor {
         for output in &mut self.outputs {
             output.rebase(&base);
         }
+        self.start_open_cues();
         loop {
             self.sync();
             let wake = self.next_wake();
@@ -1040,6 +1041,17 @@ impl Actor {
             None => self.audio_clock.reset(),
         }
         self.show.advance_to(self.start.elapsed());
+    }
+
+    /// Starts the cues that ask to start when the show opens. A follower
+    /// takes what the main server did from its record instead.
+    fn start_open_cues(&mut self) {
+        if self.following() || self.catching_up {
+            return;
+        }
+        for cue in self.show.open_cues() {
+            let _ = self.show.execute(Command::Start { cue });
+        }
     }
 
     fn following(&self) -> bool {
@@ -1621,6 +1633,7 @@ impl Actor {
             output.rebase(&base);
         }
         tracing::info!(show = %name, path = ?self.path, "show opened");
+        self.start_open_cues();
         let _ = self.updates.send(Update::Notice(Arc::new(Notice {
             level: NoticeLevel::Info,
             message: format!("Opened “{name}”"),

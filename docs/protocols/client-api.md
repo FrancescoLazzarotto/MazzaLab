@@ -217,6 +217,10 @@ any characters, so `/scene/*/go` answers `/scene/12/go`. A message that a
 cue takes is not refused even when it is not one of the show's own
 addresses.
 
+A cue's `triggers.on_open` (a boolean) starts it once when the show opens: as
+the server starts, and when `open` replaces the show. A follower does not start
+it; it replays what the main server did.
+
 A cue's `triggers.wall_clock` starts it at a time of day on the show
 machine's clock: `time` (`HH:MM` or `HH:MM:SS`) and `days` (`monday` …
 `sunday`; none means every day) and, optionally, `from` and `until`

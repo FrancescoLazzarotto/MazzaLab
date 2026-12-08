@@ -437,6 +437,8 @@
   "trigger.osc": "Trigger OSC",
   "trigger.badOsc": "Un indirizzo OSC inizia con /",
   "trigger.oscHint": "Un messaggio a questo indirizzo, sulla porta OSC dello show, avvia il cue; * e ? corrispondono a qualsiasi carattere.",
+  "trigger.onOpen": "Parti all'apertura dello show",
+  "trigger.onOpenHint": "Gira una volta quando il server parte o lo show viene aperto, come se fosse avviato a mano.",
   "trigger.wallClock": "Orario",
   "trigger.wallClockNone": "Nessuno, es. 19:30",
   "trigger.badTime": "Scrivi l'orario come 19:30 o 19:30:15",

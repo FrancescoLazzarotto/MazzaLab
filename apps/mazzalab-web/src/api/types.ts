@@ -183,6 +183,8 @@ export interface Triggers {
   osc?: string;
   /** A time of day that starts the cue. */
   wall_clock?: WallClockTrigger;
+  /** Starts the cue when the show opens. */
+  on_open?: boolean;
 }
 
 export type Weekday = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";

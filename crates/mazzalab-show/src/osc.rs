@@ -107,6 +107,15 @@ impl Show {
         started
     }
 
+    /// The cues that start when the show opens, in the order of the show.
+    pub fn open_cues(&self) -> Vec<CueId> {
+        self.workspace()
+            .cues()
+            .filter(|cue| cue.triggers.on_open)
+            .map(|cue| cue.id)
+            .collect()
+    }
+
     /// The cues whose OSC trigger matches `address`.
     fn osc_listeners(&self, address: &str) -> Vec<CueId> {
         self.workspace()

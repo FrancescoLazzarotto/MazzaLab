@@ -242,9 +242,10 @@ Parità con QLab e poi oltre.
       "Sfuma" (comando `fade_out`, che non tocca lo show) e il livello di ogni
       suono in corsa (picco di ogni voce, nel messaggio `meters`) ci sono.
 - [ ] Pannello impostazioni dello show: nome, doppio GO e durata del panic
-      ci sono (Impostazioni, Show). Mancano i cue di apertura e chiusura, che
-      QLab non ha: da decidere quando partono (all'apertura dello show, alla
-      chiusura ordinata del server) prima di scriverli.
+      ci sono (Impostazioni, Show). I cue di apertura (che QLab non ha) sono
+      un trigger "all'apertura dello show": il cue parte quando il server si
+      avvia o si apre lo show. Manca la chiusura, che chiede una chiusura
+      ordinata del server con il tempo di far girare i cue.
 
 ### Modalità di lavoro
 - [x] Modalità show e modalità edit; la modalità show si blocca con un PIN
@@ -512,8 +513,8 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
   Manca lo scrub.
 - **Cue list**: aggiungere, rinominare, eliminare, due liste affiancate.
 - **Impostazioni dello show**: nome, doppio GO, panic, audio, patch di
-  rete, MIDI, luci, stage, parole d'ordine. Mancano i cue di apertura e
-  chiusura.
+  rete, MIDI, luci, stage, parole d'ordine; i cue partono all'apertura
+  dello show (trigger). Manca la chiusura.
 - **Modalità show/edit**: il blocco delle modifiche si protegge con un PIN
   per dispositivo; le parole d'ordine dello show danno i ruoli.
 - **Network cue**: OSC su UDP e TCP, testo su UDP e TCP, HTTP, WebSocket e

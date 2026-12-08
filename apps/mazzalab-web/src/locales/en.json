@@ -437,6 +437,8 @@
   "trigger.osc": "OSC trigger",
   "trigger.badOsc": "An OSC address starts with /",
   "trigger.oscHint": "A message to this address, on the show's OSC port, starts the cue; * and ? match any characters.",
+  "trigger.onOpen": "Start when the show opens",
+  "trigger.onOpenHint": "Runs once as the server starts or the show is opened, as if it were started by hand.",
   "trigger.wallClock": "Time of day",
   "trigger.wallClockNone": "None, e.g. 19:30",
   "trigger.badTime": "Write the time as 19:30 or 19:30:15",

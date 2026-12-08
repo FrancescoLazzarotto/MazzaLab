@@ -121,6 +121,11 @@ pub struct Triggers {
     /// A time of day that starts the cue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall_clock: Option<WallClockTrigger>,
+    /// Starts the cue when the show is opened (by the server at start-up,
+    /// or by opening the file), for what a show needs from the first moment:
+    /// a light state, a message to a device.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_open: bool,
 }
 
 impl Triggers {
@@ -130,6 +135,7 @@ impl Triggers {
             && self.timecode.is_none()
             && self.osc.is_none()
             && self.wall_clock.is_none()
+            && !self.on_open
     }
 }
 

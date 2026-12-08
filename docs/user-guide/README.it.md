@@ -441,6 +441,11 @@ GO. Un cue ne può avere più d'uno.
   nessuno vale ogni giorno. *Dalla data* e *Fino alla data* (inclusa) lo
   limitano a una serie di repliche o a una stagione. Scatta quando l'orologio della macchina passa
   dall'orario; una macchina in sospensione in quel momento non avvia nulla.
+- **All'apertura dello show**: il cue parte una volta quando il server si avvia
+  o quando si apre lo show, come se fosse avviato a mano. Serve per ciò che lo
+  show vuole dal primo momento (uno stato delle luci, un messaggio a un
+  dispositivo). Un backup che segue il principale non lo avvia: prende ciò che
+  il principale ha fatto. Non c'è un trigger di chiusura.
 
 **Controllo remoto via OSC.** Il server risponde sulla porta 53000 agli stessi
 indirizzi del dizionario OSC pubblico di QLab 5 (`/go`, `/cue/1/start`,

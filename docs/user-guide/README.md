@@ -424,6 +424,11 @@ can have several.
   none means every day. Optionally *From date* and *Until date* (included)
   limit it to a run of performances or a season. It fires as the machine's clock goes past the time; a
   machine that was asleep at that moment starts nothing.
+- **When the show opens**: the cue starts once as the server starts or the show
+  is opened, as if started by hand. It is for what a show needs from the first
+  moment (a light state, a message to a device). A backup that follows the main
+  server does not start it: it takes what the main server did. There is no
+  closing trigger.
 
 **Remote control by OSC.** The server answers on port 53000 the same
 addresses as QLab 5's public OSC dictionary (`/go`, `/cue/1/start`,
