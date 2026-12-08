@@ -15,6 +15,9 @@ export const ACTION_LABELS: Record<TransportAction, Label> = {
   resumeAll: "action.resumeAll",
   playheadNext: "action.playheadNext",
   playheadPrevious: "action.playheadPrevious",
+  standbySelected: "action.standbySelected",
+  startSelected: "action.startSelected",
+  reset: "action.reset",
   panic: "action.panic",
 };
 

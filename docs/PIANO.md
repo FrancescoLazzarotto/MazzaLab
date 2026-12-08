@@ -252,7 +252,8 @@ Parità con QLab e poi oltre.
       (per dispositivo: chi lo ha fa tornare in edit), e le parole d'ordine
       dello show danno ruoli diversi (vista, controllo, modifica).
 - [ ] Mappa dei tasti configurabile: i tasti del trasporto (GO, stop, pausa,
-      standby, panic) si cambiano per dispositivo; mancano gli altri tasti.
+      standby, panic) si cambiano per dispositivo, e si può dare un tasto anche a
+      standby, avvio e reset del cue selezionato; mancano gli altri tasti.
 - [x] Vista "solo show" per tablet (`/?view=show`): GO grande, standby, note,
       cue in corso, stop e panic.
 - [x] App web installabile (PWA): manifest e service worker che tiene la

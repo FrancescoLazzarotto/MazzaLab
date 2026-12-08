@@ -1,9 +1,9 @@
 import { isReserved } from "./hotkeys";
 
 /** The transport actions a key can be given to. */
-export type TransportAction = "go" | "stopAll" | "panic" | "pauseAll" | "resumeAll" | "playheadNext" | "playheadPrevious";
+export type TransportAction = "go" | "stopAll" | "panic" | "pauseAll" | "resumeAll" | "playheadNext" | "playheadPrevious" | "standbySelected" | "startSelected" | "reset";
 
-export const TRANSPORT_ACTIONS: TransportAction[] = ["go", "stopAll", "pauseAll", "resumeAll", "playheadNext", "playheadPrevious", "panic"];
+export const TRANSPORT_ACTIONS: TransportAction[] = ["go", "stopAll", "pauseAll", "resumeAll", "playheadNext", "playheadPrevious", "standbySelected", "startSelected", "reset", "panic"];
 
 /** A key name as `hotkeyOf` writes it, or null for an action without a key. */
 export type KeyMap = Record<TransportAction, string | null>;
@@ -15,6 +15,9 @@ export const DEFAULT_KEYMAP: KeyMap = {
   resumeAll: null,
   playheadNext: null,
   playheadPrevious: null,
+  standbySelected: null,
+  startSelected: null,
+  reset: null,
   panic: "Escape",
 };
 

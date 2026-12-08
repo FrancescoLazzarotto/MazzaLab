@@ -466,6 +466,9 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
           else if (action === "stopAll") run({ command: "stop_all" });
           else if (action === "pauseAll") run({ command: "pause_all" });
           else if (action === "resumeAll") run({ command: "resume_all" });
+          else if (action === "reset") run({ command: "reset" });
+          else if (action === "standbySelected") focus && run({ command: "set_playhead", cue: focus });
+          else if (action === "startSelected") focus && run({ command: "start", cue: focus });
           else run({ command: action === "playheadNext" ? "playhead_next" : "playhead_previous", list: list?.id });
         }
         return;
