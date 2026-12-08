@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "qsys-core",
+  "name": "Audio processor (QSC Q-SYS Core)",
+  "manufacturer": "QSC",
+  "category": "audio processor",
+  "description": "Sets named controls of a Q-SYS design over its external control protocol (JSON-RPC over TCP, each message ended by a zero byte). Name a control in the design and use it here.",
+  "protocol": "plain_tcp",
+  "port": 1710,
+  "commands": [
+    {
+      "name": "Set a control",
+      "message": "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"Control.Set\",\"params\":{{\"Name\":\"{control}\",\"Value\":{value}}}}}\\x00",
+      "description": "The value is a number: a gain in dB, 0 or 1 for a mute.",
+      "parameters": [
+        {
+          "name": "control",
+          "type": "string",
+          "default": "gain"
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "name": "Recall a snapshot",
+      "message": "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"Snapshot.Load\",\"params\":{{\"Name\":\"{bank}\",\"Bank\":{snapshot},\"Ramp\":{ramp}}}}}\\x00",
+      "parameters": [
+        {
+          "name": "bank",
+          "type": "string",
+          "default": "Snapshots"
+        },
+        {
+          "name": "snapshot",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "ramp",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "name": "Keep the connection alive",
+      "message": "{{\"jsonrpc\":\"2.0\",\"method\":\"NoOp\",\"params\":{{}}}}\\x00"
+    }
+  ]
+}

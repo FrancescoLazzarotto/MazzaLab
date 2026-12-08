@@ -1,13 +1,11 @@
 import type { DeviceCommand, DeviceDescription, NetworkPatch } from "./api/types";
 import { usesUrl } from "./networkPatch";
 
-/** The message of a command with each `{placeholder}` filled by the parameter's default. */
+/** The message of a command with each `{placeholder}` filled by the parameter's default, `{{` and `}}` being braces. */
 export function renderCommand(command: DeviceCommand): string {
-  let message = command.message;
-  for (const parameter of command.parameters ?? []) {
-    message = message.split(`{${parameter.name}}`).join(String(parameter.default));
-  }
-  return message;
+  const defaults = new Map((command.parameters ?? []).map((parameter) => [parameter.name, String(parameter.default)]));
+  // `{{` and `}}` are braces of the message itself.
+  return command.message.replace(/\{\{|\}\}|\{([^{}]*)\}/g, (found, name?: string) => (name === undefined ? found[0] : (defaults.get(name) ?? found)));
 }
 
 /** A patch for a device: its protocol and port, and a place for the address to be typed. */

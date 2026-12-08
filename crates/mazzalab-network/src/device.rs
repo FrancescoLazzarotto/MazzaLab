@@ -85,18 +85,51 @@ pub struct DeviceDescription {
     pub commands: Vec<DeviceCommand>,
 }
 
-/// The placeholders a message names, in order.
-fn placeholders(message: &str) -> Vec<&str> {
+/// The pieces of a message: text (where `{{` and `}}` stand for a brace of
+/// the message itself) and the placeholders between single braces.
+enum Piece<'a> {
+    Text(String),
+    Placeholder(&'a str),
+}
+
+fn pieces(message: &str) -> Vec<Piece<'_>> {
     let mut found = Vec::new();
-    let mut rest = message;
-    while let Some(open) = rest.find('{') {
-        let Some(close) = rest[open..].find('}') else {
-            break;
-        };
-        found.push(&rest[open + 1..open + close]);
-        rest = &rest[open + close + 1..];
+    let mut text = String::new();
+    let mut at = 0;
+    while at < message.len() {
+        let rest = &message[at..];
+        if rest.starts_with("{{") || rest.starts_with("}}") {
+            text.push_str(&rest[..1]);
+            at += 2;
+        } else if let Some(inner) = rest.strip_prefix('{')
+            && let Some(close) = inner.find('}')
+        {
+            if !text.is_empty() {
+                found.push(Piece::Text(std::mem::take(&mut text)));
+            }
+            found.push(Piece::Placeholder(&inner[..close]));
+            at += close + 2;
+        } else {
+            let c = rest.chars().next().unwrap_or_default();
+            text.push(c);
+            at += c.len_utf8().max(1);
+        }
+    }
+    if !text.is_empty() {
+        found.push(Piece::Text(text));
     }
     found
+}
+
+/// The placeholders a message names, in order.
+fn placeholders(message: &str) -> Vec<&str> {
+    pieces(message)
+        .into_iter()
+        .filter_map(|piece| match piece {
+            Piece::Placeholder(name) => Some(name),
+            Piece::Text(_) => None,
+        })
+        .collect()
 }
 
 impl DeviceCommand {
@@ -104,7 +137,7 @@ impl DeviceCommand {
     /// else with the parameter's default. A value outside the parameter's
     /// range, or text where it takes a number, is refused.
     pub fn render(&self, values: &[(&str, &str)]) -> Result<String, DeviceError> {
-        let mut message = self.message.clone();
+        let mut filled: Vec<(&str, String)> = Vec::new();
         for parameter in &self.parameters {
             let given = values
                 .iter()
@@ -140,7 +173,19 @@ impl DeviceCommand {
                     )));
                 }
             }
-            message = message.replace(&format!("{{{}}}", parameter.name), text.trim());
+            filled.push((&parameter.name, text.trim().to_owned()));
+        }
+        let mut message = String::new();
+        for piece in pieces(&self.message) {
+            match piece {
+                Piece::Text(text) => message.push_str(&text),
+                Piece::Placeholder(name) => match filled.iter().find(|(known, _)| *known == name) {
+                    Some((_, value)) => message.push_str(value),
+                    None => {
+                        return Err(DeviceError::Mistake(format!("{name} is not a parameter")));
+                    }
+                },
+            }
         }
         Ok(message)
     }
@@ -212,8 +257,10 @@ const BUILT_IN: &[&str] = &[
     include_str!("../devices/bitfocus-companion.json"),
     include_str!("../devices/etc-eos.json"),
     include_str!("../devices/mazzalab.json"),
+    include_str!("../devices/panasonic-ptz.json"),
     include_str!("../devices/pjlink-projector.json"),
     include_str!("../devices/qlab.json"),
+    include_str!("../devices/qsys-core.json"),
     include_str!("../devices/resolume-arena.json"),
     include_str!("../devices/shelly-gen1-relay.json"),
     include_str!("../devices/shelly-gen2-switch.json"),
@@ -246,13 +293,30 @@ mod tests {
     }
 
     #[test]
+    fn doubled_braces_are_braces_of_the_message() {
+        let qsys = library()
+            .into_iter()
+            .find(|device| device.id == "qsys-core")
+            .unwrap();
+        let set = qsys
+            .commands
+            .iter()
+            .find(|c| c.name == "Set a control")
+            .unwrap();
+        assert_eq!(
+            set.render(&[("control", "main"), ("value", "-6.5")])
+                .unwrap(),
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"Control.Set\",\"params\":{\"Name\":\"main\",\"Value\":-6.5}}\\x00"
+        );
+    }
+
+    #[test]
     fn every_command_of_the_library_renders_with_its_defaults() {
         for device in library() {
             for command in &device.commands {
                 let message = command
                     .render(&[])
                     .unwrap_or_else(|error| panic!("{} / {}: {error}", device.id, command.name));
-                assert!(!message.contains('{'), "{}: {message}", device.id);
                 if matches!(
                     device.protocol,
                     NetworkProtocol::OscUdp | NetworkProtocol::OscTcp

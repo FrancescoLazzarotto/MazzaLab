@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "id": "panasonic-ptz",
+  "name": "PTZ camera (Panasonic AW series)",
+  "manufacturer": "Panasonic",
+  "category": "camera",
+  "description": "A Panasonic PTZ camera over its HTTP control. Set the patch's address to http://<its address>.",
+  "protocol": "http_get",
+  "commands": [
+    {
+      "name": "Recall a preset",
+      "message": "/cgi-bin/aw_ptz?cmd=%23R{preset}&res=1",
+      "parameters": [
+        {
+          "name": "preset",
+          "type": "string",
+          "default": "00"
+        }
+      ]
+    },
+    {
+      "name": "Store a preset",
+      "message": "/cgi-bin/aw_ptz?cmd=%23M{preset}&res=1",
+      "description": "Two digits, 00 to 99.",
+      "parameters": [
+        {
+          "name": "preset",
+          "type": "string",
+          "default": "00"
+        }
+      ]
+    },
+    {
+      "name": "Pan and tilt",
+      "message": "/cgi-bin/aw_ptz?cmd=%23PTS{pan}{tilt}&res=1",
+      "description": "Speeds from 01 to 99, 50 is still, below goes left and down.",
+      "parameters": [
+        {
+          "name": "pan",
+          "type": "string",
+          "default": "50"
+        },
+        {
+          "name": "tilt",
+          "type": "string",
+          "default": "50"
+        }
+      ]
+    },
+    {
+      "name": "Stop",
+      "message": "/cgi-bin/aw_ptz?cmd=%23PTS5050&res=1"
+    },
+    {
+      "name": "Zoom",
+      "message": "/cgi-bin/aw_ptz?cmd=%23Z{speed}&res=1",
+      "description": "Speed from 01 to 99, 50 is still.",
+      "parameters": [
+        {
+          "name": "speed",
+          "type": "string",
+          "default": "50"
+        }
+      ]
+    }
+  ]
+}

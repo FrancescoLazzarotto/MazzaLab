@@ -2,7 +2,8 @@
 
 A Network cue sends a message to a device, and every device wants it its own way.
 A **device description** says how: the protocol and port a device is reached on, and
-the commands it takes, each as a message with `{placeholders}` for what changes. A
+the commands it takes, each as a message with `{placeholders}` for what changes (a brace of the message
+itself is written twice, `{{` and `}}`, as in a JSON message). A
 show then picks a command from a list instead of typing the message by hand.
 
 A description is a JSON file in the format of [`device.schema.json`](device.schema.json),

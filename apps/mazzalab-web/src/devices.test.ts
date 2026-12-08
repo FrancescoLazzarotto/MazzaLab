@@ -15,6 +15,7 @@ describe("devices", () => {
   it("fills a command with its defaults", () => {
     expect(renderCommand(projector.commands[0])).toBe("%1INPT 31\\r");
     expect(renderCommand({ name: "x", message: "/go/{a}/{a}", parameters: [{ name: "a", default: "7" }] })).toBe("/go/7/7");
+    expect(renderCommand({ name: "x", message: "{{\"v\":{a}}}", parameters: [{ name: "a", default: 1 }] })).toBe('{"v":1}');
   });
 
   it("makes a patch with the device's protocol and port, and a name that is free", () => {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mazzalab.example/schemas/device-1.json",
   "title": "MazzaLab device description, version 1",
-  "description": "What Network cues can send to a device: how it is reached and the commands it takes. A message is written in the form of the protocol (an OSC line, text for a plain connection, a path for HTTP) with {placeholders} for its parameters.",
+  "description": "What Network cues can send to a device: how it is reached and the commands it takes. A message is written in the form of the protocol (an OSC line, text for a plain connection, a path for HTTP) with {placeholders} for its parameters; a brace of the message itself is written twice ({{ and }}).",
   "type": "object",
   "required": ["schema", "id", "name", "protocol", "commands"],
   "additionalProperties": false,
