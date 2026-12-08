@@ -321,8 +321,10 @@ universo e primo indirizzo, e di' cosa fanno i suoi canali in ordine
 (intensity, red, green, blue...). **Importa file fixture** legge il file `.json`
 di una fixture della [Open Fixture Library](https://open-fixture-library.org)
 (scegli la modalità se ce n'è più d'una) e la patcha al primo indirizzo libero,
-con i canali già nominati (`intensity`, `red`, `pan`, `pan fine`...); le fixture
-con matrice di pixel non si leggono ancora. I **gruppi** riuniscono fixture o
+con i canali già nominati (`intensity`, `red`, `pan`, `pan fine`...). Legge allo
+stesso modo un file **GDTF** (`.gdtf`), le cui modalità DMX sono quelle tra cui
+scegliere; una modalità con matrice di pixel viene lasciata fuori, come le
+fixture che hanno solo quella. I **gruppi** riuniscono fixture o
 altri gruppi sotto un nome.
 
 **Cue Light.** Un comando per riga, `selezione @ valore`:

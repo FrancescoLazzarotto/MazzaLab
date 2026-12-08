@@ -17,6 +17,7 @@ import {
 } from "../fixtures";
 import { useI18n } from "../i18n";
 import { OflError, parseOflFixture, type OflFixture } from "../ofl";
+import { parseGdtfFile } from "../gdtf";
 import { NumberField, SelectField, TextField } from "./fields";
 import { Icon } from "./icons";
 
@@ -49,7 +50,7 @@ export function FixturesTab({
     setImportError(null);
     setImported(null);
     try {
-      const fixture = parseOflFixture(await file.text());
+      const fixture = file.name.toLowerCase().endsWith(".gdtf") ? await parseGdtfFile(new Uint8Array(await file.arrayBuffer())) : parseOflFixture(await file.text());
       if (fixture.modes.length === 1) addImported(fixture, 0);
       else {
         setMode(0);
@@ -202,7 +203,7 @@ export function FixturesTab({
         <input
           ref={picker}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.gdtf,application/json"
           hidden
           onChange={(event) => {
             const chosen = event.target.files?.[0];

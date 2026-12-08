@@ -346,8 +346,9 @@ Parità con QLab e poi oltre.
 - [ ] RDM: scoperta e indirizzamento delle fixture dalla rete.
 - [ ] Patch delle fixture con import di **GDTF** e della **Open Fixture
       Library** (formati aperti, dove QLab usa un formato suo). Fatto l'import
-      dei file `.json` della Open Fixture Library (modalità, canali fini,
-      nomi dei parametri); mancano le fixture a matrice e GDTF.
+      dei file `.json` della Open Fixture Library e dei file `.gdtf`
+      (modalità, canali fini, nomi dei parametri); mancano le fixture a
+      matrice, la geometria e i valori dei canali di GDTF.
 - [x] Light cue con comandi testuali in stile console (`1 thru 10 @ 50`),
       fixture e gruppi per nome, parametri e colori. Palette con nome
       (`front wash @ $warm`, anche per un parametro: `pan @ 25`). Una riga può

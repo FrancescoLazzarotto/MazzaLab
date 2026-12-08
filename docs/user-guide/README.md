@@ -310,8 +310,9 @@ first address, and say what its channels do in order (intensity, red, green,
 blue...). **Import fixture file** reads a fixture's `.json` file from the
 [Open Fixture Library](https://open-fixture-library.org) (choose the mode if it
 has several) and patches it at the next free address, with its channels named
-for you (`intensity`, `red`, `pan`, `pan fine`...); fixtures with a pixel matrix
-are not read yet. **Groups** gather fixtures or other groups under one name.
+for you (`intensity`, `red`, `pan`, `pan fine`...). It reads a **GDTF** file
+(`.gdtf`) the same way, its DMX modes being the modes to choose from; a mode
+with a pixel matrix is left out, as are fixtures that have only that. **Groups** gather fixtures or other groups under one name.
 
 **Light cues.** One command per line, `selection @ value`:
 
