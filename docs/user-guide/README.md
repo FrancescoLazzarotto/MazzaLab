@@ -303,7 +303,11 @@ group for sACN) and the universe number on the wire.
 
 **Fixtures** (Settings, *Fixtures*): name each fixture, give its universe and
 first address, and say what its channels do in order (intensity, red, green,
-blue...). **Groups** gather fixtures or other groups under one name.
+blue...). **Import fixture file** reads a fixture's `.json` file from the
+[Open Fixture Library](https://open-fixture-library.org) (choose the mode if it
+has several) and patches it at the next free address, with its channels named
+for you (`intensity`, `red`, `pan`, `pan fine`...); fixtures with a pixel matrix
+are not read yet. **Groups** gather fixtures or other groups under one name.
 
 **Light cues.** One command per line, `selection @ value`:
 

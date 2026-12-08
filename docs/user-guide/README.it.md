@@ -313,8 +313,12 @@ gruppo multicast) e il numero di universo sul cavo.
 
 **Fixture** (Impostazioni, *Fixture*): dai un nome a ogni fixture, indica
 universo e primo indirizzo, e di' cosa fanno i suoi canali in ordine
-(intensity, red, green, blue...). I **gruppi** riuniscono fixture o altri gruppi
-sotto un nome.
+(intensity, red, green, blue...). **Importa file fixture** legge il file `.json`
+di una fixture della [Open Fixture Library](https://open-fixture-library.org)
+(scegli la modalità se ce n'è più d'una) e la patcha al primo indirizzo libero,
+con i canali già nominati (`intensity`, `red`, `pan`, `pan fine`...); le fixture
+con matrice di pixel non si leggono ancora. I **gruppi** riuniscono fixture o
+altri gruppi sotto un nome.
 
 **Cue Light.** Un comando per riga, `selezione @ valore`:
 

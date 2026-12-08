@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import type { Fixture, FixtureGroup } from "../api/types";
 import {
   FIXTURE_TYPES,
@@ -8,12 +9,14 @@ import {
   normalize,
   parametersOf,
   parseParameters,
+  placeFixture,
   removeMember,
   renameMember,
   toggleMember,
   typeOf,
 } from "../fixtures";
 import { useI18n } from "../i18n";
+import { OflError, parseOflFixture, type OflFixture } from "../ofl";
 import { NumberField, SelectField, TextField } from "./fields";
 import { Icon } from "./icons";
 
@@ -28,6 +31,30 @@ export function FixturesTab({
   onChange: (fixtures: Fixture[], groups: FixtureGroup[]) => void;
 }) {
   const { t } = useI18n();
+  const picker = useRef<HTMLInputElement>(null);
+  // A fixture read from the Open Fixture Library that has several modes waits for one to be chosen.
+  const [imported, setImported] = useState<OflFixture | null>(null);
+  const [mode, setMode] = useState(0);
+  const [importError, setImportError] = useState<string | null>(null);
+  const addImported = (fixture: OflFixture, modeIndex: number) => {
+    const chosen = fixture.modes[modeIndex];
+    onChange([...fixtures, placeFixture(fixtures, groups, fixture.name, chosen.parameters)], groups);
+    setImported(null);
+  };
+  const readImport = async (file: File) => {
+    setImportError(null);
+    setImported(null);
+    try {
+      const fixture = parseOflFixture(await file.text());
+      if (fixture.modes.length === 1) addImported(fixture, 0);
+      else {
+        setMode(0);
+        setImported(fixture);
+      }
+    } catch (error) {
+      setImportError(error instanceof OflError && error.reason === "matrix" ? t("settings.oflMatrix") : t("settings.oflInvalid"));
+    }
+  };
   const clashing = clashes(fixtures);
   const twice = duplicateNames(fixtures, groups);
 
@@ -164,8 +191,37 @@ export function FixturesTab({
         >
           <Icon name="plus" size={12} />
           {t("settings.addFixture")}
+        </button>{" "}
+        <button onClick={() => picker.current?.click()} title={t("settings.importFixtureHint")}>
+          {t("settings.importFixture")}
         </button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(event) => {
+            const chosen = event.target.files?.[0];
+            event.target.value = "";
+            if (chosen) void readImport(chosen);
+          }}
+        />
       </div>
+      {imported && (
+        <div className="row">
+          <SelectField
+            label={`${imported.name}: ${t("settings.oflMode")}`}
+            value={String(mode)}
+            options={imported.modes.map((candidate, index) => ({ value: String(index), label: `${candidate.name} (${candidate.parameters.length})` }))}
+            onChange={(next) => setMode(Number(next))}
+          />
+          <button onClick={() => addImported(imported, mode)}>{t("settings.oflAdd")}</button>
+          <button className="quiet" onClick={() => setImported(null)}>
+            {t("action.cancel")}
+          </button>
+        </div>
+      )}
+      {importError && <p className="hint warn">{importError}</p>}
       {clashing.size > 0 && (
         <p className="hint warn">{t("settings.fixtureClash")}</p>
       )}

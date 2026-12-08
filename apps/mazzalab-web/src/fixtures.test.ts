@@ -5,6 +5,7 @@ import {
   duplicateNames,
   lastAddress,
   nextFixture,
+  placeFixture,
   parseParameters,
   removeMember,
   renameMember,
@@ -65,5 +66,16 @@ describe("the fixture patch", () => {
     expect(labels.get("1/1")).toBe("Front");
     expect(labels.get("2/11")).toBe("Cyc.green");
     expect(labels.get("1/2")).toBeUndefined();
+  });
+});
+
+describe("placing an imported fixture", () => {
+  const rgb = ["red", "green", "blue"];
+  it("goes after the last one, on the next universe when it does not fit, under a free name", () => {
+    const patched = [{ name: "Spot", address: 1, parameters: rgb }];
+    expect(placeFixture(patched, [], "Wash", rgb)).toEqual({ name: "Wash", universe: 1, address: 4, parameters: rgb });
+    expect(placeFixture([{ name: "Edge", address: 500, parameters: rgb }], [], "Wide", Array(20).fill("intensity"))).toMatchObject({ universe: 2, address: 1 });
+    expect(placeFixture(patched, [{ name: "Wash", members: [] }], "wash", rgb).name).toBe("wash 2");
+    expect(placeFixture([], [], "  ", ["intensity"])).toMatchObject({ name: "Fixture", universe: 1, address: 1 });
   });
 });
