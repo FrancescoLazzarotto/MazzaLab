@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// `(file name, output arguments)` for a second of a 440 Hz tone, in stereo
-/// at 44.1 kHz.
+/// The output arguments for each format, for a second of a 440 Hz tone at
+/// 44.1 kHz.
 const FORMATS: &[(&str, &[&str])] = &[
     ("tone.wav", &["-c:a", "pcm_s16le"]),
     ("tone24.wav", &["-c:a", "pcm_s24le"]),
@@ -83,8 +83,9 @@ fn make(dir: &Path, name: &str, output: &[&str]) -> Result<PathBuf, String> {
     }
 }
 
-#[test]
-fn common_audio_formats_open_have_a_length_and_decode_to_sound() {
+/// Makes the file with FFmpeg and checks it through the decoder. One test
+/// per format, so a failure says which format it was.
+fn check(name: &str) {
     if !ffmpeg_runs() {
         assert!(
             std::env::var_os("MAZZALAB_REQUIRE_FFMPEG").is_none_or(|value| value.is_empty()),
@@ -93,46 +94,57 @@ fn common_audio_formats_open_have_a_length_and_decode_to_sound() {
         eprintln!("skipped: no FFmpeg that runs");
         return;
     }
-    let dir = std::env::temp_dir().join(format!("mazzalab-formats-{}", std::process::id()));
+    let output = FORMATS
+        .iter()
+        .find(|(candidate, _)| *candidate == name)
+        .map(|(_, output)| *output)
+        .unwrap();
+    let dir = std::env::temp_dir().join(format!("mazzalab-formats-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-
-    let mut problems = Vec::new();
-    for (name, output) in FORMATS {
-        let path = match make(&dir, name, output) {
-            Ok(path) => path,
-            // This FFmpeg was built without the encoder: nothing to say about our side.
-            Err(reason) => {
-                eprintln!("{name}: not made here ({reason})");
-                continue;
-            }
-        };
-        let checked = (|| -> Result<(), String> {
-            let info = mazzalab_audio::probe(&path).map_err(|error| error.to_string())?;
-            let length = info.duration.ok_or("no length")?.as_secs_f64();
-            if !(0.9..=1.15).contains(&length) {
-                return Err(format!("length {length}"));
-            }
-            let wave = mazzalab_audio::waveform(&path, 20).map_err(|error| error.to_string())?;
-            let loudest = wave
-                .peaks
-                .iter()
-                .fold(0.0_f32, |top, peak| top.max(peak.abs()));
-            if loudest < 0.2 {
-                return Err(format!("decoded to near silence (peak {loudest})"));
-            }
-            Ok(())
-        })();
-        match checked {
-            Ok(()) => eprintln!("{name}: ok"),
-            Err(reason) => problems.push(format!("{name}: {reason}")),
+    let path = match make(&dir, name, output) {
+        Ok(path) => path,
+        // This FFmpeg was built without the encoder: nothing to say about our side.
+        Err(reason) => {
+            eprintln!("{name}: not made here ({reason})");
+            return;
         }
-    }
-    let _ = std::fs::remove_dir_all(&dir);
-    // On one line: CI annotations only keep the first line of a panic.
+    };
+    let info = mazzalab_audio::probe(&path).unwrap_or_else(|error| panic!("{name}: {error}"));
+    let length = info
+        .duration
+        .unwrap_or_else(|| panic!("{name}: no length"))
+        .as_secs_f64();
+    assert!((0.9..=1.15).contains(&length), "{name}: length {length}");
+    let wave =
+        mazzalab_audio::waveform(&path, 20).unwrap_or_else(|error| panic!("{name}: {error}"));
+    let loudest = wave
+        .peaks
+        .iter()
+        .fold(0.0_f32, |top, peak| top.max(peak.abs()));
     assert!(
-        problems.is_empty(),
-        "formats that do not work: {}",
-        problems.join(" | ")
+        loudest > 0.2,
+        "{name}: decoded to near silence (peak {loudest})"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+macro_rules! formats {
+    ($($test:ident: $name:literal,)*) => {
+        $(#[test] fn $test() { check($name); })*
+    };
+}
+
+formats! {
+    wav_16_bit: "tone.wav",
+    wav_24_bit: "tone24.wav",
+    aiff: "tone.aiff",
+    flac: "tone.flac",
+    mp3: "tone.mp3",
+    ogg_vorbis: "tone.ogg",
+    aac_in_m4a: "tone.m4a",
+    aac_adts: "tone.aac",
+    opus: "tone.opus",
+    sound_of_an_mp4: "clip.mp4",
+    sound_of_a_mov: "clip.mov",
 }
