@@ -32,6 +32,9 @@ pub struct OscOutcome {
     /// actions are only answered when the client asked for all replies.
     pub is_query: bool,
     pub session: Option<SessionRequest>,
+    /// The request was `preview`: the cue to play by itself on the audition
+    /// output, which belongs to the server and not to the show.
+    pub audition: Option<CueId>,
 }
 
 impl OscOutcome {
@@ -41,6 +44,7 @@ impl OscOutcome {
             data: None,
             is_query: false,
             session: None,
+            audition: None,
         }
     }
 
@@ -331,6 +335,12 @@ impl Show {
         };
         if let CueMethod::Property { name, op, live } = method {
             return self.property(&cues, name, op, *live);
+        }
+        if matches!(method, CueMethod::Preview) {
+            return OscOutcome {
+                audition: Some(cues[0]),
+                ..OscOutcome::ok()
+            };
         }
         if action(cues[0]).is_none() {
             return OscOutcome::error("not supported yet");

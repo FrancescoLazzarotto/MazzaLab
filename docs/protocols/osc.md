@@ -46,7 +46,7 @@ changes that for the client (by its address) from then on; the port must be
 | `/playhead/next`, `/playhead/previous`, `/playhead/nextSequence`, `/playhead/previousSequence` | Move the playhead (`/playbackPosition/...` also accepted) |
 | `/playhead/{number}`, `/playheadID/{id}` | Set the playhead |
 | `/select/next`, `/select/previous`, `/select/{number}`, `/select_id/{id}` | Selection |
-| `/cue/{number\|selected\|active\|playhead}/{action}` | `start`, `stop`, `hardStop`, `pause`, `resume`, `load {seconds}`, `panic` (fades the cue out), `reset` (`preview` is not supported yet) |
+| `/cue/{number\|selected\|active\|playhead}/{action}` | `start`, `stop`, `hardStop`, `pause`, `resume`, `load {seconds}`, `panic` (fades the cue out), `reset`, `preview` (plays the cue by itself on the audition output, as the Audition button does; the show does not change) |
 | `/new {type}` | Makes a cue of the type (`audio`, `midi file`, `group`…) after the selected cue, selects it and replies with its id |
 | `/delete/{number}`, `/delete_id/{id}` | Deletes the cues it matches |
 | `/undo`, `/redo` | Undo or redo the last edit |

@@ -1186,7 +1186,14 @@ impl Actor {
                 let _ = reply.send(result);
             }
             Request::Osc { request, reply } => {
-                let _ = reply.send(self.show.handle_osc(&request));
+                let outcome = self.show.handle_osc(&request);
+                if let Some(cue) = outcome.as_ref().and_then(|outcome| outcome.audition) {
+                    for output in &mut self.outputs {
+                        output.audition(&self.show, Some(cue));
+                    }
+                    self.send_audio_status();
+                }
+                let _ = reply.send(outcome);
             }
             Request::OscTrigger { address, reply } => {
                 let started = if self.following() {

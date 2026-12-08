@@ -128,5 +128,13 @@ async fn auditioning_plays_outside_the_show_and_clients_follow_it() {
             .await
             .is_err()
     );
+
+    // And over OSC, as a control surface asks for it.
+    let preview = mazzalab_osc::parse(&format!("/cue_id/{}/preview", CueId::from_u128(1)), &[])
+        .expect("a preview request");
+    let outcome = server.handle.osc(preview).await.unwrap();
+    assert_eq!(outcome.status, mazzalab_osc::ReplyStatus::Ok);
+    told(Some(CueId::from_u128(1))).await;
+    assert_eq!(*playing.lock().unwrap(), Some(CueId::from_u128(1)));
     server.stop().await;
 }

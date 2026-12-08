@@ -376,6 +376,22 @@ fn osc_playback_properties_of_media_cues() {
 }
 
 #[test]
+fn osc_preview_asks_for_an_audition_and_changes_nothing() {
+    let mut show = show();
+    let made = osc(&mut show, "/new", &[Arg::String("audio".into())]);
+    let audio: CueId = made.data.unwrap().as_str().unwrap().parse().unwrap();
+    let revision = show.revision();
+    let outcome = osc(&mut show, &format!("/cue_id/{audio}/preview"), &[]);
+    assert_eq!(outcome.status, ReplyStatus::Ok);
+    assert_eq!(outcome.audition, Some(audio));
+    assert_eq!(show.revision(), revision);
+    assert_eq!(
+        osc(&mut show, "/cue/nonexistent/preview", &[]).status,
+        ReplyStatus::Error
+    );
+}
+
+#[test]
 fn osc_levels_of_an_audio_cue_and_its_matrix() {
     let mut show = show();
     let made = osc(&mut show, "/new", &[Arg::String("audio".into())]);
