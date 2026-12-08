@@ -237,9 +237,9 @@ Parità con QLab e poi oltre.
 - [x] Vista timeline per i gruppi timeline, con i pre-wait modificabili
       graficamente (trascinando le barre).
 - [x] Cue cart: griglia di pulsanti per gli effetti a chiamata.
-- [ ] Pannello dei cue attivi: pausa, stop, avanzamento e tempo residuo
-      ci sono. Mancano fade out e livelli dal vivo: servono comandi nel
-      server che non sporchino lo show.
+- [ ] Pannello dei cue attivi: pausa, stop, avanzamento, tempo residuo e
+      "Sfuma" (comando `fade_out`, che non tocca lo show) ci sono. Mancano i
+      livelli dal vivo: serve un evento nuovo per il livello di un cue in corsa.
 - [ ] Pannello impostazioni dello show: doppio GO, durata del panic, nome,
       cue di apertura e chiusura.
 

@@ -96,6 +96,7 @@ pub fn command_need(command: &Command) -> Need {
         | Command::Start { .. }
         | Command::Stop { .. }
         | Command::Pause { .. }
+        | Command::FadeOut { .. }
         | Command::Resume { .. }
         | Command::Load { .. }
         | Command::StopAll

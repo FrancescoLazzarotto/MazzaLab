@@ -46,6 +46,8 @@
   "list.renameHint": "Doppio clic per rinominare",
   "drop.notAudio": "Per ora si possono importare solo file audio.",
   "drop.importing": "Importazione di",
+  "active.fadeOut": "Sfuma",
+  "active.fadeOutHint": "La sfuma con la durata di sfumo del panic e poi la ferma. Lo show non cambia.",
   "active.title": "Cue attivi",
   "active.none": "Nessun cue in esecuzione",
   "audio.title": "Uscita audio",

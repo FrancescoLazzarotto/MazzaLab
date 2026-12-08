@@ -91,6 +91,14 @@ class Client:
     def pause(self, cue: str) -> None:
         self.command("pause", cue=cue)
 
+    def fade_out(self, cue: str, duration: float | None = None) -> None:
+        """Fades a running sound or video out and stops it, over `duration`
+        seconds (the show's panic fade by default). The show is not changed."""
+        if duration is None:
+            self.command("fade_out", cue=cue)
+        else:
+            self.command("fade_out", cue=cue, duration=duration)
+
     def resume(self, cue: str) -> None:
         self.command("resume", cue=cue)
 

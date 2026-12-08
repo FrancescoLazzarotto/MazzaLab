@@ -56,6 +56,7 @@ export interface PreflightIssue {
 export type Command =
   | { command: "go"; list?: Id }
   | { command: "start" | "stop" | "pause" | "resume"; cue: Id }
+  | { command: "fade_out"; cue: Id; duration?: number }
   | { command: "load"; cue: Id; time?: number }
   | { command: "stop_all" | "pause_all" | "resume_all" | "panic" | "reset" | "undo" | "redo" }
   | { command: "set_playhead"; list?: Id; cue: Id | null }
@@ -203,6 +204,11 @@ export class MazzaLab {
 
   pause(cue: Id): Promise<void> {
     return this.command({ command: "pause", cue });
+  }
+
+  /** Fades a running sound or video out over `duration` seconds (the show's panic fade by default) and stops it. */
+  fadeOut(cue: Id, duration?: number): Promise<void> {
+    return this.command({ command: "fade_out", cue, duration });
   }
 
   resume(cue: Id): Promise<void> {

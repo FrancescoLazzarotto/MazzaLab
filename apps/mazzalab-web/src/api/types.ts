@@ -575,6 +575,7 @@ export type Command =
   | { command: "go"; list?: Id }
   | { command: "start" | "stop" | "pause" | "resume"; cue: Id }
   | { command: "load"; cue: Id; time?: number }
+  | { command: "fade_out"; cue: Id; duration?: number }
   | { command: "stop_all" | "pause_all" | "resume_all" | "panic" | "reset" | "undo" | "redo" }
   | { command: "set_playhead"; list?: Id; cue: Id | null }
   | { command: "playhead_next" | "playhead_previous"; list?: Id }

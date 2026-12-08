@@ -13,6 +13,7 @@ export function ActiveCues({
   onPause,
   onResume,
   onStop,
+  onFadeOut,
 }: {
   running: RunningCue[];
   cues: Cue[];
@@ -22,6 +23,8 @@ export function ActiveCues({
   onPause: (cue: Id) => void;
   onResume: (cue: Id) => void;
   onStop: (cue: Id) => void;
+  /** Fades the sound out over the show's panic fade and stops it; nothing in the show changes. */
+  onFadeOut: (cue: Id) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -56,6 +59,11 @@ export function ActiveCues({
                   ) : (
                     <button className="icon-button" disabled={disabled} onClick={() => onPause(run.cue)} title={t("action.pause")}>
                       <Icon name="pause" size={11} />
+                    </button>
+                  )}
+                  {(cue.type === "audio" || cue.type === "video") && (
+                    <button className="active-fade" disabled={disabled} onClick={() => onFadeOut(run.cue)} title={t("active.fadeOutHint")}>
+                      {t("active.fadeOut")}
                     </button>
                   )}
                   <button className="icon-button" disabled={disabled} onClick={() => onStop(run.cue)} title={t("action.stop")}>

@@ -48,6 +48,14 @@ pub enum Command {
     Pause {
         cue: CueId,
     },
+    /// Fades a running sound or video out and stops it, over `duration`
+    /// seconds (the show's panic fade when absent). Nothing in the show
+    /// changes.
+    FadeOut {
+        cue: CueId,
+        #[serde(default)]
+        duration: Option<f64>,
+    },
     Resume {
         cue: CueId,
     },
@@ -441,6 +449,14 @@ impl Show {
             Command::Start { cue } => self.engine.start(cue)?,
             Command::Stop { cue } => self.engine.stop(cue)?,
             Command::Pause { cue } => self.engine.pause(cue)?,
+            Command::FadeOut { cue, duration } => {
+                let fade = match duration {
+                    Some(seconds) => Duration::try_from_secs_f64(seconds)
+                        .map_err(|_| ShowError::Invalid(format!("{seconds} is not a time")))?,
+                    None => self.engine.workspace().settings.panic_duration,
+                };
+                self.engine.fade_out(cue, fade)?;
+            }
             Command::Resume { cue } => self.engine.resume(cue)?,
             Command::Load { cue, time } => {
                 let time = Duration::try_from_secs_f64(time)

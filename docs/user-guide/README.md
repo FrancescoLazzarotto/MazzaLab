@@ -228,7 +228,9 @@ next cue in the list.
 - **Panic** (Esc) fades out everything and stops it, over the *Panic fade
   time* of the Settings.
 - **Active cues** (side panel) lists what is running, with progress and time
-  left, and pause, resume and stop for each.
+  left, and pause, resume and stop for each. **Fade out** on a sound or video
+  brings it down over the panic fade time and stops it, without touching the
+  show: for the moment when the cue that should have done it does not exist.
 - **Load**: clicking the waveform of an audio cue loads it to that time; its
   next start picks up from there.
 

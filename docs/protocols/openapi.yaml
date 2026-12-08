@@ -794,6 +794,7 @@ components:
         - { $ref: "#/components/schemas/CommandGo" }
         - { $ref: "#/components/schemas/CommandCue" }
         - { $ref: "#/components/schemas/CommandLoad" }
+        - { $ref: "#/components/schemas/CommandFadeOut" }
         - { $ref: "#/components/schemas/CommandPlain" }
         - { $ref: "#/components/schemas/CommandSetPlayhead" }
         - { $ref: "#/components/schemas/CommandPlayhead" }
@@ -822,6 +823,13 @@ components:
       properties:
         command: { enum: [start, stop, pause, resume] }
         cue: { $ref: "#/components/schemas/Id" }
+    CommandFadeOut:
+      type: object
+      required: [command, cue]
+      properties:
+        command: { const: fade_out }
+        cue: { $ref: "#/components/schemas/Id" }
+        duration: { type: number, description: Seconds; the show's panic fade when absent. }
     CommandLoad:
       type: object
       required: [command, cue]

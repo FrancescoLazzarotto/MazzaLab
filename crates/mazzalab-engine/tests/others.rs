@@ -157,3 +157,32 @@ fn ducked_sounds_come_back_when_the_ducking_cue_ends() {
     assert_eq!(engine.duck_of(id(1)), None);
     assert!(engine.is_active(id(1)));
 }
+
+#[test]
+fn an_operator_fades_a_running_sound_out_and_it_stops_at_the_end() {
+    let mut engine = engine(vec![sound(1), sound(2)], vec![]);
+    engine.start(id(1)).unwrap();
+    engine.take_events();
+    engine.fade_out(id(1), secs(3.0)).unwrap();
+    assert!(events(&mut engine).contains(&EventKind::FadingOut {
+        cue: id(1),
+        fade: secs(3.0)
+    }));
+    // A second request while it fades changes nothing.
+    engine.fade_out(id(1), secs(1.0)).unwrap();
+    assert!(events(&mut engine).is_empty());
+    engine.advance_to(secs(2.9));
+    assert!(engine.is_active(id(1)));
+    engine.advance_to(secs(3.0));
+    assert!(!engine.is_active(id(1)));
+
+    // A cue that does not run is left alone; no fade means stop now.
+    engine.take_events();
+    engine.fade_out(id(2), secs(3.0)).unwrap();
+    assert!(events(&mut engine).is_empty());
+    engine.start(id(2)).unwrap();
+    engine.take_events();
+    engine.fade_out(id(2), Duration::ZERO).unwrap();
+    assert!(!engine.is_active(id(2)));
+    assert!(engine.fade_out(id(99), secs(1.0)).is_err());
+}

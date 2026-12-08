@@ -2731,6 +2731,17 @@ button.audition.active {
   display: flex;
 }
 
+.active-buttons {
+  align-items: center;
+  gap: 2px;
+}
+
+.active-fade {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
 .active-buttons button.icon-button {
   width: 22px;
   height: 22px;

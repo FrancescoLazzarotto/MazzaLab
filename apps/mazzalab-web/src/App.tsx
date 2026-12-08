@@ -775,6 +775,7 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
               onPause={(cue) => run({ command: "pause", cue })}
               onResume={(cue) => run({ command: "resume", cue })}
               onStop={(cue) => run({ command: "stop", cue })}
+              onFadeOut={(cue) => run({ command: "fade_out", cue })}
             />
             <MediaPanel connection={connection} cues={allCues} editable={editable} showId={workspace.id} revision={snapshot.revision} />
           </aside>

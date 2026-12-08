@@ -406,6 +406,36 @@ impl Engine {
         Ok(())
     }
 
+    /// Fades a running cue out over `fade` and then stops it: how an
+    /// operator brings a sound down without a cue to do it. Without a fade,
+    /// or for a cue whose sound cannot fade, it stops at once; a cue that
+    /// is not running is left alone.
+    pub fn fade_out(&mut self, cue: CueId, fade: Duration) -> Result<(), EngineError> {
+        self.ensure_cue(cue)?;
+        let Some(run) = self.runs.get(&cue) else {
+            return Ok(());
+        };
+        let owner = run.owner;
+        let already = self
+            .timers
+            .iter()
+            .any(|timer| timer.cue == cue && timer.kind == TimerKind::PanicStop);
+        if already {
+            return Ok(());
+        }
+        let can_fade = self
+            .cue(cue)
+            .is_some_and(|cue| matches!(cue.kind, CueKind::Audio(_) | CueKind::Video(_)));
+        if fade.is_zero() || !can_fade {
+            self.stop_cue(cue);
+        } else {
+            self.emit(EventKind::FadingOut { cue, fade });
+            self.schedule(fade, cue, owner, TimerKind::PanicStop);
+        }
+        self.settle();
+        Ok(())
+    }
+
     pub fn stop_all(&mut self) {
         for cue in self.roots() {
             self.stop_cue(cue);

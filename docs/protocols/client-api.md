@@ -52,6 +52,8 @@ when the audition ends.
 The same JSON is accepted by `POST /api/command`.
 
 Transport: `go` (`list?`), `start` / `stop` / `pause` / `resume` (`cue`),
+`fade_out` (`cue`, `duration?` in seconds, the panic fade when absent: fades a
+running sound or video out and stops it, changing nothing in the show),
 `load` (`cue`, `time`), `stop_all`, `pause_all`, `resume_all`, `panic`,
 `reset`, `set_playhead` (`cue`, `list?`), `playhead_next`,
 `playhead_previous`.

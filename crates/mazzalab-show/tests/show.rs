@@ -541,3 +541,48 @@ fn osc_triggers_start_the_cues_whose_address_matches() {
     assert_eq!(show.osc_trigger("/scene/7/go"), 1);
     assert!(show.engine().is_active(id(1)) && !show.engine().is_active(id(2)));
 }
+
+#[test]
+fn fading_a_cue_out_is_a_command_and_not_an_edit() {
+    use mazzalab_core::AudioCue;
+
+    let mut workspace = Workspace::new("Fade");
+    workspace.settings.panic_duration = Duration::from_secs(4);
+    workspace.cue_lists[0]
+        .cues
+        .push(Cue::new(CueKind::Audio(AudioCue::default())).with_id(id(1)));
+    let mut show = Show::new(workspace);
+    show.execute(Command::Start { cue: id(1) }).unwrap();
+    show.take_events();
+
+    // Without a duration it takes the show's panic fade.
+    show.execute(Command::FadeOut {
+        cue: id(1),
+        duration: None,
+    })
+    .unwrap();
+    assert!(show.take_events().iter().any(|event| matches!(
+        event.kind,
+        mazzalab_engine::EventKind::FadingOut { fade, .. } if fade == Duration::from_secs(4)
+    )));
+    assert!(!show.is_dirty() && show.execute(Command::Undo).is_err());
+    // Nonsense is refused, and so is a cue that does not exist.
+    assert!(
+        show.execute(Command::FadeOut {
+            cue: id(1),
+            duration: Some(-1.0)
+        })
+        .is_err()
+    );
+    assert!(
+        show.execute(Command::FadeOut {
+            cue: id(99),
+            duration: None
+        })
+        .is_err()
+    );
+    // As JSON, the way clients send it.
+    let command: Command =
+        serde_json::from_value(json!({"command": "fade_out", "cue": id(1)})).unwrap();
+    assert!(matches!(command, Command::FadeOut { duration: None, .. }));
+}

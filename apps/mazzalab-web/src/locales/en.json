@@ -47,6 +47,8 @@
   "drop.notAudio": "Only audio files can be imported for now.",
   "drop.importing": "Importing",
   "active.title": "Active cues",
+  "active.fadeOut": "Fade out",
+  "active.fadeOutHint": "Fade it out over the show's panic fade, then stop it. Nothing in the show changes.",
   "active.none": "No cues running",
   "audio.title": "Audio output",
   "audio.none": "No audio output",
