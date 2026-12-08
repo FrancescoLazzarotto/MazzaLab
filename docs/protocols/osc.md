@@ -87,7 +87,10 @@ After `/updates 1` a client receives:
 `isLoaded`, `isPanicking`, `isTailingOut`, `isBroken`, `preWaitElapsed`,
 `actionElapsed`, `percentPreWaitElapsed`, `percentActionElapsed`,
 `hasCueTargets`, `hasFileTargets` and `parent` (the group or cue list id) are
-read-only. `cueTargetNumber`, `cueTargetID` (an empty value clears the target)
+read-only. `startTime`, `endTime` (0 clears it), `rate`, `playCount` and
+`infiniteLoop` of Audio and Video cues (`rate` also of MIDI File cues), and
+`layer` and `opacity` of Video and Text cues, can be read and written.
+`cueTargetNumber`, `cueTargetID` (an empty value clears the target)
 and `fileTarget` (a file of an Audio, Video or MIDI File cue; it forgets the
 length of the old file) can be written. `number`,
 `name`, `notes`, `colorName`, `preWait`, `postWait`, `duration` (Wait,

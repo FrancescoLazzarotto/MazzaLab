@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use mazzalab_core::{ActionLength, ContinueMode, Cue, CueColor, CueId};
+use mazzalab_core::{ActionLength, ContinueMode, Cue, CueColor, CueId, CueKind};
 use mazzalab_engine::RunPhase;
 use mazzalab_osc::{Arg, Command as Osc, CueMethod, CueSelector, PropertyOp, ReplyStatus, Request};
 use serde_json::{Value, json};
@@ -263,7 +263,7 @@ impl Show {
     /// container, or at the end of the current list; it becomes the
     /// selection. Replies with its id.
     fn new_cue(&mut self, kind: &str) -> OscOutcome {
-        let Some(kind) = mazzalab_core::CueKind::from_type_name(kind) else {
+        let Some(kind) = CueKind::from_type_name(kind) else {
             return OscOutcome::error(format!("unknown cue type {kind:?}"));
         };
         let (container, index) = match self
@@ -460,6 +460,36 @@ impl Show {
                     .unwrap_or_default()
             ),
             "hasFileTargets" => json!(media_file(&cue.kind).is_some()),
+            "startTime" | "endTime" | "rate" | "infiniteLoop" | "playCount" => {
+                match (name, &cue.kind) {
+                    ("startTime", CueKind::Audio(c)) => json!(c.start_time.as_secs_f64()),
+                    ("startTime", CueKind::Video(c)) => json!(c.start_time.as_secs_f64()),
+                    ("endTime", CueKind::Audio(c)) => {
+                        json!(c.end_time.map_or(0.0, |end| end.as_secs_f64()))
+                    }
+                    ("endTime", CueKind::Video(c)) => {
+                        json!(c.end_time.map_or(0.0, |end| end.as_secs_f64()))
+                    }
+                    ("rate", CueKind::Audio(c)) => json!(c.rate),
+                    ("rate", CueKind::Video(c)) => json!(c.rate),
+                    ("rate", CueKind::MidiFile(c)) => json!(c.rate),
+                    ("infiniteLoop", CueKind::Audio(c)) => json!(c.infinite_loop),
+                    ("infiniteLoop", CueKind::Video(c)) => json!(c.infinite_loop),
+                    ("playCount", CueKind::Audio(c)) => json!(c.play_count),
+                    ("playCount", CueKind::Video(c)) => json!(c.play_count),
+                    _ => return None,
+                }
+            }
+            "layer" => match &cue.kind {
+                CueKind::Video(c) => json!(c.layer),
+                CueKind::Text(c) => json!(c.layer),
+                _ => return None,
+            },
+            "opacity" => match &cue.kind {
+                CueKind::Video(c) => json!(c.opacity),
+                CueKind::Text(c) => json!(c.opacity),
+                _ => return None,
+            },
             "parent" => json!(
                 self.workspace()
                     .locate(id)
@@ -485,7 +515,7 @@ impl Show {
                 "flagged": cue.flagged,
                 "armed": cue.armed,
             });
-            if matches!(cue.kind, mazzalab_core::CueKind::Group(_)) {
+            if matches!(cue.kind, CueKind::Group(_)) {
                 value["cues"] = cue.children().iter().map(cue_json).collect();
             }
             value
@@ -517,6 +547,78 @@ fn flatten(cues: &[Cue], out: &mut Vec<CueId>) {
     }
 }
 
+/// Applies a write to a playback property of an Audio, Video, Text or MIDI
+/// File cue: where it starts and ends, its rate, loops, layer and opacity.
+fn set_playback(kind: &mut CueKind, name: &str, op: &PropertyOp) -> Result<(), String> {
+    let wrong = || format!("a {} cue has no {name}", kind.type_name());
+    let current = match (name, &*kind) {
+        ("startTime", CueKind::Audio(c)) => c.start_time.as_secs_f64(),
+        ("startTime", CueKind::Video(c)) => c.start_time.as_secs_f64(),
+        ("endTime", CueKind::Audio(c)) => c.end_time.map_or(0.0, |end| end.as_secs_f64()),
+        ("endTime", CueKind::Video(c)) => c.end_time.map_or(0.0, |end| end.as_secs_f64()),
+        ("rate", CueKind::Audio(c)) => c.rate,
+        ("rate", CueKind::Video(c)) => c.rate,
+        ("rate", CueKind::MidiFile(c)) => c.rate,
+        ("playCount", CueKind::Audio(c)) => f64::from(c.play_count),
+        ("playCount", CueKind::Video(c)) => f64::from(c.play_count),
+        ("layer", CueKind::Video(c)) => f64::from(c.layer),
+        ("layer", CueKind::Text(c)) => f64::from(c.layer),
+        ("opacity", CueKind::Video(c)) => c.opacity,
+        ("opacity", CueKind::Text(c)) => c.opacity,
+        ("infiniteLoop", CueKind::Audio(_) | CueKind::Video(_)) => 0.0,
+        _ => return Err(wrong()),
+    };
+    if name == "infiniteLoop" {
+        let PropertyOp::Set(arg) = op else {
+            return Err("infiniteLoop cannot be incremented".to_owned());
+        };
+        let on = arg
+            .as_bool()
+            .ok_or_else(|| "infiniteLoop expects a boolean".to_owned())?;
+        match kind {
+            CueKind::Audio(c) => c.infinite_loop = on,
+            CueKind::Video(c) => c.infinite_loop = on,
+            _ => {}
+        }
+        return Ok(());
+    }
+    let value = match op {
+        PropertyOp::Set(arg) => arg_number(arg),
+        PropertyOp::Add(arg) => arg_number(arg).map(|delta| current + delta),
+        PropertyOp::Subtract(arg) => arg_number(arg).map(|delta| current - delta),
+        PropertyOp::Get => None,
+    }
+    .filter(|value| value.is_finite())
+    .ok_or_else(|| format!("{name} expects a number"))?;
+    let time = || Duration::try_from_secs_f64(value.max(0.0)).map_err(|error| error.to_string());
+    let rate = || {
+        if value > 0.0 {
+            Ok(value)
+        } else {
+            Err("the rate must be above zero".to_owned())
+        }
+    };
+    let end = || time().map(|end| (!end.is_zero()).then_some(end));
+    let count = || value.round().clamp(1.0, f64::from(u32::MAX)) as u32;
+    match (name, kind) {
+        ("startTime", CueKind::Audio(c)) => c.start_time = time()?,
+        ("startTime", CueKind::Video(c)) => c.start_time = time()?,
+        ("endTime", CueKind::Audio(c)) => c.end_time = end()?,
+        ("endTime", CueKind::Video(c)) => c.end_time = end()?,
+        ("rate", CueKind::Audio(c)) => c.rate = rate()?,
+        ("rate", CueKind::Video(c)) => c.rate = rate()?,
+        ("rate", CueKind::MidiFile(c)) => c.rate = rate()?,
+        ("playCount", CueKind::Audio(c)) => c.play_count = count(),
+        ("playCount", CueKind::Video(c)) => c.play_count = count(),
+        ("layer", CueKind::Video(c)) => c.layer = value.round() as i32,
+        ("layer", CueKind::Text(c)) => c.layer = value.round() as i32,
+        ("opacity", CueKind::Video(c)) => c.opacity = value.clamp(0.0, 1.0),
+        ("opacity", CueKind::Text(c)) => c.opacity = value.clamp(0.0, 1.0),
+        _ => {}
+    }
+    Ok(())
+}
+
 /// How far along, from 0 to 100; 0 when the length is not known.
 fn percent(elapsed: f64, length: f64) -> f64 {
     if length > 0.0 {
@@ -527,11 +629,11 @@ fn percent(elapsed: f64, length: f64) -> f64 {
 }
 
 /// The file an Audio, Video or MIDI File cue plays.
-fn media_file(kind: &mazzalab_core::CueKind) -> Option<&std::path::Path> {
+fn media_file(kind: &CueKind) -> Option<&std::path::Path> {
     match kind {
-        mazzalab_core::CueKind::Audio(audio) => audio.file.as_deref(),
-        mazzalab_core::CueKind::Video(video) => video.file.as_deref(),
-        mazzalab_core::CueKind::MidiFile(midi) => midi.file.as_deref(),
+        CueKind::Audio(audio) => audio.file.as_deref(),
+        CueKind::Video(video) => video.file.as_deref(),
+        CueKind::MidiFile(midi) => midi.file.as_deref(),
         _ => None,
     }
 }
@@ -636,21 +738,24 @@ fn set_property(cue: &mut Cue, name: &str, op: &PropertyOp) -> Result<(), String
                 )
             };
         }
+        "startTime" | "endTime" | "rate" | "infiniteLoop" | "playCount" | "layer" | "opacity" => {
+            set_playback(&mut cue.kind, name, op)?;
+        }
         "fileTarget" => {
             let text = arg_text(set_arg()?);
             let file = (!text.is_empty()).then(|| std::path::PathBuf::from(text));
             match &mut cue.kind {
                 // Another file has a length of its own, to be read again.
-                mazzalab_core::CueKind::Audio(audio) => {
+                CueKind::Audio(audio) => {
                     audio.file = file;
                     audio.media_duration = None;
                     audio.media_channels = None;
                 }
-                mazzalab_core::CueKind::Video(video) => {
+                CueKind::Video(video) => {
                     video.file = file;
                     video.media_duration = None;
                 }
-                mazzalab_core::CueKind::MidiFile(midi) => {
+                CueKind::MidiFile(midi) => {
                     midi.file = file;
                     midi.media_duration = None;
                 }

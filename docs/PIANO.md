@@ -283,9 +283,10 @@ Parità con QLab e poi oltre.
       documentazione pubblica. Fatti: trasporto, selezione, playhead, azioni
       dei cue (`load` con tempo, `panic`), proprietà di base e di avanzamento,
       `cueTargetNumber`/`cueTargetID`/`fileTarget`, `/new`, `/delete`,
-      `/undo`, `/redo`. Mancano `preview`, i livelli (`level/{r}/{c}`), le
-      proprietà specifiche per tipo (tagli, loop, rate…), `/save` e le
-      impostazioni.
+      `/undo`, `/redo`, e le proprietà di riproduzione (`startTime`, `endTime`,
+      `rate`, `playCount`, `infiniteLoop`, `layer`, `opacity`). Mancano
+      `preview`, i livelli (`level/{r}/{c}`), le altre proprietà per tipo,
+      `/save` e le impostazioni.
 - [x] Porta OSC in testo semplice (TCP 53535, una riga per messaggio, senza
       risposte), `/udpReplyPort` per client, indirizzi con
       `/workspace/{id o nome}` e `/alwaysReply`.

@@ -329,6 +329,53 @@ fn osc_targets_and_files_and_progress() {
 }
 
 #[test]
+fn osc_playback_properties_of_media_cues() {
+    let mut show = show();
+    let made = osc(&mut show, "/new", &[Arg::String("audio".into())]);
+    let audio: CueId = made.data.unwrap().as_str().unwrap().parse().unwrap();
+    let at = |property: &str| format!("/cue_id/{audio}/{property}");
+
+    osc(&mut show, &at("startTime"), &[Arg::Float(1.5)]);
+    osc(&mut show, &at("endTime"), &[Arg::Float(4.0)]);
+    osc(&mut show, &at("rate"), &[Arg::Float(2.0)]);
+    osc(&mut show, &at("playCount"), &[Arg::Int(3)]);
+    osc(&mut show, &at("infiniteLoop"), &[Arg::Bool(true)]);
+    for (property, value) in [
+        ("startTime", json!(1.5)),
+        ("endTime", json!(4.0)),
+        ("rate", json!(2.0)),
+        ("playCount", json!(3)),
+        ("infiniteLoop", json!(true)),
+    ] {
+        assert_eq!(
+            osc(&mut show, &at(property), &[]).data,
+            Some(value),
+            "{property}"
+        );
+    }
+    // An increment, the end cleared by zero, and values that make no sense.
+    osc(&mut show, &format!("{}/+", at("rate")), &[Arg::Float(0.5)]);
+    assert_eq!(osc(&mut show, &at("rate"), &[]).data, Some(json!(2.5)));
+    osc(&mut show, &at("endTime"), &[Arg::Float(0.0)]);
+    assert_eq!(osc(&mut show, &at("endTime"), &[]).data, Some(json!(0.0)));
+    assert_eq!(
+        osc(&mut show, &at("rate"), &[Arg::Float(0.0)]).status,
+        ReplyStatus::Error
+    );
+    assert_eq!(
+        osc(&mut show, &at("playCount"), &[Arg::Float(f64::NAN)]).status,
+        ReplyStatus::Error
+    );
+    // A cue that has no such property says so, and reads as unknown.
+    let wait = osc(&mut show, "/cue/1/rate", &[Arg::Float(2.0)]);
+    assert_eq!(wait.status, ReplyStatus::Error);
+    assert_eq!(
+        osc(&mut show, "/cue/1/rate", &[]).status,
+        ReplyStatus::Error
+    );
+}
+
+#[test]
 fn live_properties_change_the_run_and_not_the_saved_show() {
     let mut show = show();
     osc(&mut show, "/cue/1/preWait", &[Arg::Float(1.0)]);
