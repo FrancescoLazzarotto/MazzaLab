@@ -107,6 +107,19 @@ try {
   await page.getByLabel("Hold the look").click();
   await eventually(async () => (await cues()).find((cue) => cue.type === "light" && cue.hold === true), "the held light cue in the show");
 
+  // The programmer: with a DMX output, a line runs at once and can be recorded into the selected Light cue.
+  const settings = (await (await fetch(`${base}/api/snapshot`)).json()).workspace.settings;
+  settings.dmx_outputs = [{ universe: 1, protocol: "art_net", host: "127.0.0.1:6454", net_universe: 0 }];
+  await fetch(`${base}/api/command`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: "update_settings", settings }) });
+  const line = page.getByLabel("Programmer line");
+  await line.waitFor({ timeout: 5000 });
+  await line.fill("1 thru 3 @ 50");
+  await line.press("Enter");
+  await page.locator(".dmx-grid").getByText("50", { exact: true }).first().waitFor({ timeout: 5000 });
+  await page.getByRole("button", { name: "Record into the selected Light cue" }).click();
+  await eventually(async () => (await cues()).find((cue) => cue.type === "light" && cue.commands?.includes("1 thru 3 @ 50")), "the recorded line in the Light cue");
+  if (process.env.MAZZALAB_E2E_SHOT) await page.screenshot({ path: process.env.MAZZALAB_E2E_SHOT.replace(/\.png$/, "-programmer.png") });
+
   // The audio settings: name an output channel and put a limiter on the mix.
   await page.locator(".audio-panel").getByTitle("Audio").click();
   const dialog = page.getByRole("dialog", { name: "Settings" });

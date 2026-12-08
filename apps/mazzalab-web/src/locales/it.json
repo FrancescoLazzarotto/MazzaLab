@@ -298,7 +298,7 @@
   "settings.multicast": "Multicast",
   "settings.addOutput": "Aggiungi uscita",
   "settings.lightsHint": "I cue Light indicano i canali come 7, o 2/7 per l'universo 2. In rete Art-Net conta gli universi da 0, sACN da 1.",
-  "programmer.line": "Comando luce",
+  "programmer.line": "Riga del programmer",
   "programmer.fade": "Fade in secondi",
   "programmer.run": "Esegui",
   "programmer.record": "Registra nel cue Luce selezionato",

@@ -298,7 +298,7 @@
   "settings.multicast": "Multicast",
   "settings.addOutput": "Add output",
   "settings.lightsHint": "Light cues name channels as 7, or 2/7 for universe 2. On the wire Art-Net counts universes from 0, sACN from 1.",
-  "programmer.line": "Light command",
+  "programmer.line": "Programmer line",
   "programmer.fade": "Fade in seconds",
   "programmer.run": "Run",
   "programmer.record": "Record into the selected Light cue",
