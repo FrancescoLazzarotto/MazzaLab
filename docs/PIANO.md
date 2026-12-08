@@ -192,8 +192,11 @@ Parità con QLab e poi oltre.
       (barra piena = RMS, barra tenue = picco) e la loudness momentanea del
       mix (K-weighted su circa 400 ms) è nel pannello Audio. Mancano i meter
       per singolo cue e per patch.
-- [ ] Effetti integrati sulle uscite: EQ parametrico, compressore,
-      limitatore, delay.
+- [x] Effetti integrati sulle uscite: EQ parametrico (fino a 8 bande: picco,
+      shelf, passa alto e basso), compressore, limitatore con lookahead ed eco
+      con feedback, in catena sul mix dopo il master e prima dei canali
+      (Impostazioni, Audio). Cambiare un effetto lo fa ripartire da zero. Per
+      cue e per singola uscita servono le patch di uscita.
 - [ ] **Plugin CLAP e VST3** su cue e uscite, su tutti i sistemi (QLab
       supporta solo Audio Unit, quindi solo macOS).
 - [ ] **Spazializzazione a oggetti** (VBAP/DBAP) su configurazioni

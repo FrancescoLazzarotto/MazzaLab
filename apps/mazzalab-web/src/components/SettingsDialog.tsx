@@ -23,6 +23,7 @@ import { parseDeviceId } from "../mscDevice";
 import { PROTOCOLS, usesUrl } from "../networkPatch";
 import { THEMES } from "../theme";
 import { ChannelStrips } from "./ChannelStrips";
+import { EffectsEditor } from "./EffectsEditor";
 import { CheckField, LevelField, NumberField, SelectField, TextField, TimeField } from "./fields";
 import { screenLabels, screensInOrder, stageUrl } from "../stage";
 import { useScreens } from "../useScreens";
@@ -303,6 +304,7 @@ function AudioTab({
         />
       </div>
       <LevelField label={t("audio.master")} value={audio.master_db ?? 0} onCommit={(master_db) => onChange({ ...audio, master_db })} />
+      <EffectsEditor effects={audio.effects ?? []} onChange={(effects) => onChange({ ...audio, effects })} />
       <ChannelStrips count={status?.channels ?? chosen?.max_channels ?? 2} channels={audio.channels ?? []} onChange={(channels) => onChange({ ...audio, channels })} />
       <div className="row">
         <SelectField

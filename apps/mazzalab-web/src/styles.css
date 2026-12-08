@@ -3401,6 +3401,54 @@ button.icon-button.quiet.toggled {
   margin: 0 0 8px;
 }
 
+.effects .effect {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  background: var(--surface-0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.effects .effect.bypassed {
+  opacity: 0.55;
+}
+
+.effects .effect header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.effects .effect header strong {
+  flex: 1;
+  font-weight: 600;
+}
+
+.effects .effect header .check {
+  flex: none;
+}
+
+.effects .down svg {
+  transform: rotate(180deg);
+}
+
+.effect-band {
+  align-items: flex-end;
+}
+
+.effect-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.add-band {
+  align-self: flex-start;
+}
+
 .channel-grid {
   display: grid;
   gap: 4px;

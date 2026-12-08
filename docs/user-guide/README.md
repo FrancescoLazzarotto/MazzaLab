@@ -255,6 +255,14 @@ says how loud it sounds, and the faint part behind it the peak; a marker holds
 the recent peak and a light shows clipping. Under the bars, *Loudness* reads the
 mix in LUFS over about the last 400 ms (the K-weighted measure broadcasters use).
 
+**Effects.** Settings, *Audio*, *Effects*: a chain on the mix of all outputs, in
+the order shown, after the master level. An **equalizer** (up to 8 bands: peak,
+low and high shelf, high and low pass), a **compressor** (threshold, ratio,
+attack, release, make-up; every channel is turned down together), a
+**limiter** that looks ahead about half a millisecond so nothing goes over its
+ceiling, and an **echo** with feedback. Each can be bypassed, moved up or down
+or removed. Changing one starts it over, so an echo's tail is cut short.
+
 **Output channels.** Below the master level, each channel of the device has a
 name, a trim in dB, a mute, a polarity switch and a delay (up to 500 ms; 1 ms is
 about 34 cm of air, so it lines speakers up with the ones nearer the audience).

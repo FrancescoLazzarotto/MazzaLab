@@ -313,7 +313,30 @@ export interface AudioSettings {
   normalize_lufs?: number;
   /** What each output channel of the device does to the mix, by channel. */
   channels?: OutputChannel[];
+  /** Processing on the mix of all outputs, in order. */
+  effects?: OutputEffect[];
 }
+
+export type EqShape = "peak" | "low_shelf" | "high_shelf" | "high_pass" | "low_pass";
+
+export interface EqBand {
+  shape?: EqShape;
+  /** Hz. */
+  frequency?: number;
+  gain_db?: number;
+  /** Higher is narrower. */
+  q?: number;
+}
+
+/** A processor on the mix of the outputs. */
+export type OutputEffect = { bypass?: boolean } & (
+  | { type: "eq"; bands?: EqBand[] }
+  | { type: "compressor"; threshold_db?: number; ratio?: number; attack_ms?: number; release_ms?: number; makeup_db?: number }
+  | { type: "limiter"; ceiling_db?: number; release_ms?: number }
+  | { type: "delay"; time_ms?: number; feedback?: number; mix?: number }
+);
+
+export type EffectType = OutputEffect["type"];
 
 /** One output channel of the device, after the mix. */
 export interface OutputChannel {

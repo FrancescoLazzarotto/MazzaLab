@@ -263,6 +263,15 @@ dice quanto suona forte, e quella tenue dietro il picco; un segno tiene il picco
 recente e una luce mostra il clipping. Sotto le barre, *Loudness* legge il mix in
 LUFS sugli ultimi 400 ms circa (la misura pesata K usata in broadcast).
 
+**Effetti.** Impostazioni, *Audio*, *Effetti*: una catena sul mix di tutte le
+uscite, nell'ordine mostrato, dopo il livello master. Un **equalizzatore** (fino
+a 8 bande: picco, shelf basso e alto, passa alto e passa basso), un
+**compressore** (soglia, rapporto, attacco, rilascio, recupero; tutti i canali
+scendono insieme), un **limitatore** che guarda avanti circa mezzo millisecondo
+così che niente superi il suo tetto, e un'**eco** con feedback. Ognuno si può
+escludere, spostare su e giù o togliere. Cambiarne uno lo fa ripartire, quindi la
+coda di un'eco si taglia.
+
 **Canali di uscita.** Sotto il livello master, ogni canale del dispositivo ha un
 nome, un livello in dB, un muto, un inverti-polarità e un ritardo (fino a 500 ms;
 1 ms sono circa 34 cm d'aria, quindi serve ad allineare gli altoparlanti a quelli

@@ -107,6 +107,21 @@ try {
   await page.getByLabel("Hold the look").click();
   await eventually(async () => (await cues()).find((cue) => cue.type === "light" && cue.hold === true), "the held light cue in the show");
 
+  // The audio settings: name an output channel and put a limiter on the mix.
+  await page.locator(".audio-panel").getByTitle("Audio").click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "Audio", exact: true }).click();
+  await dialog.getByRole("button", { name: "Limiter" }).click();
+  const audio = async () => (await (await fetch(`${base}/api/snapshot`)).json()).workspace?.settings?.audio;
+  await eventually(async () => (await audio())?.effects?.some((effect) => effect.type === "limiter" && effect.ceiling_db === -1), "the limiter in the show");
+  const name = dialog.getByLabel("Name 1", { exact: true });
+  await name.fill("Front left");
+  await name.blur();
+  await eventually(async () => (await audio())?.channels?.[0]?.name === "Front left", "the channel's name in the show");
+  await dialog.getByLabel("Mute 1", { exact: true }).click();
+  await eventually(async () => (await audio())?.channels?.[0]?.mute === true, "the muted channel in the show");
+  if (process.env.MAZZALAB_E2E_SHOT) await page.screenshot({ path: process.env.MAZZALAB_E2E_SHOT });
+
   if (problems.length > 0) fail(`the page reported errors:\n${problems.join("\n")}`);
   if (process.exitCode !== 1) console.log("e2e: ok");
 } catch (error) {
