@@ -507,6 +507,12 @@ impl Show {
                 CueKind::Text(c) => json!(c.opacity),
                 _ => return None,
             },
+            "text" | "stage" | "patch" | "holdLook" | "commands" => {
+                match name_property(&cue.kind, name) {
+                    Some(value) => value,
+                    None => return None,
+                }
+            }
             name if name.starts_with("level/") => match (&cue.kind, crosspoint(name)) {
                 (CueKind::Audio(audio), Some(point)) => json!(crosspoint_level(audio, point)),
                 _ => return None,
@@ -636,6 +642,60 @@ fn set_playback(kind: &mut CueKind, name: &str, op: &PropertyOp) -> Result<(), S
         ("opacity", CueKind::Video(c)) => c.opacity = value.clamp(0.0, 1.0),
         ("opacity", CueKind::Text(c)) => c.opacity = value.clamp(0.0, 1.0),
         _ => {}
+    }
+    Ok(())
+}
+
+/// The optional name a cue kind keeps under `stage` or `patch`.
+fn name_slot<'a>(kind: &'a mut CueKind, name: &str) -> Option<&'a mut Option<String>> {
+    match (name, kind) {
+        ("stage", CueKind::Video(c)) => Some(&mut c.stage),
+        ("stage", CueKind::Text(c)) => Some(&mut c.stage),
+        ("stage", CueKind::Camera(c)) => Some(&mut c.stage),
+        ("patch", CueKind::Audio(c)) => Some(&mut c.output_patch),
+        ("patch", CueKind::Network(c)) => Some(&mut c.patch),
+        ("patch", CueKind::Midi(c)) => Some(&mut c.patch),
+        ("patch", CueKind::MidiFile(c)) => Some(&mut c.patch),
+        ("patch", CueKind::Timecode(c)) => Some(&mut c.patch),
+        _ => None,
+    }
+}
+
+/// `text` of a Text cue, `stage` and `patch` of the cues that have them,
+/// `holdLook` and `commands` (one a line) of a Light cue; `None` for a cue
+/// that has no such property.
+fn name_property(kind: &CueKind, name: &str) -> Option<Value> {
+    match (name, kind) {
+        ("text", CueKind::Text(c)) => Some(json!(c.text)),
+        ("holdLook", CueKind::Light(c)) => Some(json!(c.hold)),
+        ("commands", CueKind::Light(c)) => Some(json!(c.commands.join(
+            "
+"
+        ))),
+        _ => {
+            let mut copy = kind.clone();
+            name_slot(&mut copy, name).map(|slot| json!(slot.clone().unwrap_or_default()))
+        }
+    }
+}
+
+fn set_name_property(cue: &mut Cue, name: &str, arg: &Arg) -> Result<(), String> {
+    let type_name = cue.type_name();
+    let wrong = || format!("a {type_name} cue has no {name}");
+    match (name, &mut cue.kind) {
+        ("text", CueKind::Text(c)) => c.text = arg_text(arg),
+        ("holdLook", CueKind::Light(c)) => {
+            c.hold = arg
+                .as_bool()
+                .ok_or_else(|| "holdLook expects a boolean".to_owned())?;
+        }
+        ("commands", CueKind::Light(c)) => {
+            c.commands = arg_text(arg).lines().map(str::to_owned).collect();
+        }
+        (_, kind) => {
+            let text = arg_text(arg);
+            *name_slot(kind, name).ok_or_else(wrong)? = (!text.is_empty()).then_some(text);
+        }
     }
     Ok(())
 }
@@ -829,6 +889,10 @@ fn set_property(cue: &mut Cue, name: &str, op: &PropertyOp) -> Result<(), String
         }
         "startTime" | "endTime" | "rate" | "infiniteLoop" | "playCount" | "layer" | "opacity" => {
             set_playback(&mut cue.kind, name, op)?;
+        }
+        "text" | "stage" | "patch" | "holdLook" | "commands" => {
+            let value = set_arg()?;
+            set_name_property(cue, name, value)?;
         }
         name if name.starts_with("level/") => {
             let point =

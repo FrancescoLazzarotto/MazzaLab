@@ -392,6 +392,94 @@ fn osc_preview_asks_for_an_audition_and_changes_nothing() {
 }
 
 #[test]
+fn osc_text_stage_patch_and_light_properties() {
+    let mut show = show();
+    let new = |show: &mut Show, kind: &str| -> CueId {
+        osc(show, "/new", &[Arg::String(kind.into())])
+            .data
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .parse()
+            .unwrap()
+    };
+    let (text, light, network, wait) = (
+        new(&mut show, "text"),
+        new(&mut show, "light"),
+        new(&mut show, "network"),
+        new(&mut show, "wait"),
+    );
+    let at = |cue: CueId, property: &str| format!("/cue_id/{cue}/{property}");
+
+    osc(
+        &mut show,
+        &at(text, "text"),
+        &[Arg::String(
+            "Hello
+world"
+                .into(),
+        )],
+    );
+    assert_eq!(
+        osc(&mut show, &at(text, "text"), &[]).data,
+        Some(json!(
+            "Hello
+world"
+        ))
+    );
+    // A stage and a patch are names; an empty one clears them.
+    osc(&mut show, &at(text, "stage"), &[Arg::String("Side".into())]);
+    assert_eq!(
+        osc(&mut show, &at(text, "stage"), &[]).data,
+        Some(json!("Side"))
+    );
+    osc(&mut show, &at(text, "stage"), &[Arg::String(String::new())]);
+    assert_eq!(
+        osc(&mut show, &at(text, "stage"), &[]).data,
+        Some(json!(""))
+    );
+    osc(
+        &mut show,
+        &at(network, "patch"),
+        &[Arg::String("desk".into())],
+    );
+    assert_eq!(
+        osc(&mut show, &at(network, "patch"), &[]).data,
+        Some(json!("desk"))
+    );
+    // A Light cue's lines, one a line, and whether it holds its look.
+    osc(
+        &mut show,
+        &at(light, "commands"),
+        &[Arg::String(
+            "1 @ full
+2 @ 50"
+                .into(),
+        )],
+    );
+    assert_eq!(
+        osc(&mut show, &at(light, "commands"), &[]).data,
+        Some(json!(
+            "1 @ full
+2 @ 50"
+        ))
+    );
+    osc(&mut show, &at(light, "holdLook"), &[Arg::Bool(true)]);
+    assert_eq!(
+        osc(&mut show, &at(light, "holdLook"), &[]).data,
+        Some(json!(true))
+    );
+    // Cues of another type have none of them.
+    for property in ["text", "stage", "patch", "holdLook", "commands"] {
+        assert_eq!(
+            osc(&mut show, &at(wait, property), &[Arg::String("x".into())]).status,
+            ReplyStatus::Error,
+            "{property}"
+        );
+    }
+}
+
+#[test]
 fn osc_levels_of_an_audio_cue_and_its_matrix() {
     let mut show = show();
     let made = osc(&mut show, "/new", &[Arg::String("audio".into())]);

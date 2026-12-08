@@ -91,7 +91,10 @@ After `/updates 1` a client receives:
 read-only. `startTime`, `endTime` (0 clears it), `rate`, `playCount` and
 `infiniteLoop` of Audio and Video cues (`rate` also of MIDI File cues), and
 `layer` and `opacity` of Video and Text cues, can be read and written.
-`level/0/0` is the main level of an Audio cue in dB and `level/{row}/{column}`
+`text` (Text cue), `stage` (Video, Text and Camera cues), `patch` (the output patch of an
+Audio cue; the patch of a Network, MIDI, MIDI File or Timecode cue; an empty value
+clears it), `holdLook` and `commands` (one a line) of a Light cue can be read and
+written. `level/0/0` is the main level of an Audio cue in dB and `level/{row}/{column}`
 (from 1: a channel of the file, an output) a crosspoint of its matrix; at or
 under -120 a crosspoint is silent, and writing one makes the matrix (starting
 from the default routing) and grows it as needed. `level/0/{column}` and

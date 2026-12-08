@@ -287,8 +287,9 @@ Parità con QLab e poi oltre.
       `/undo`, `/redo`, e le proprietà di riproduzione (`startTime`, `endTime`,
       `rate`, `playCount`, `infiniteLoop`, `layer`, `opacity`) e i livelli
       dei cue audio (`level/0/0` e i crosspoint `level/{r}/{c}`) e `preview`
-      (l'ascolto in cuffia) e `/save`. Mancano le altre proprietà per tipo e
-      le impostazioni.
+      (l'ascolto in cuffia), `/save` e le proprietà `text`, `stage`, `patch`,
+      `holdLook` e `commands`. Mancano le altre proprietà per tipo e le
+      impostazioni.
 - [x] Porta OSC in testo semplice (TCP 53535, una riga per messaggio, senza
       risposte), `/udpReplyPort` per client, indirizzi con
       `/workspace/{id o nome}` e `/alwaysReply`.
