@@ -228,7 +228,9 @@ Parità con QLab e poi oltre.
 - [x] Ricerca e filtri (per tipo, colore, flag, testo in numero, nome e note).
 - [x] Gestione delle cue list: aggiungere, rinominare, eliminare, anche
       liste cart, e due liste affiancate (per dispositivo).
-- [ ] Inspector completo per ogni tipo di cue.
+- [x] Inspector completo per ogni tipo di cue che ha un motore dietro. Camera
+      e MIDI File hanno solo i campi comuni: i loro campi arrivano con il
+      motore (vedi le fasi 4 e 6).
 - [x] Browser dei media, con caricamento dei file anche da tablet.
 
 ### Viste
@@ -240,8 +242,10 @@ Parità con QLab e poi oltre.
 - [ ] Pannello dei cue attivi: pausa, stop, avanzamento, tempo residuo e
       "Sfuma" (comando `fade_out`, che non tocca lo show) ci sono. Mancano i
       livelli dal vivo: serve un evento nuovo per il livello di un cue in corsa.
-- [ ] Pannello impostazioni dello show: doppio GO, durata del panic, nome,
-      cue di apertura e chiusura.
+- [ ] Pannello impostazioni dello show: nome, doppio GO e durata del panic
+      ci sono (Impostazioni, Show). Mancano i cue di apertura e chiusura, che
+      QLab non ha: da decidere quando partono (all'apertura dello show, alla
+      chiusura ordinata del server) prima di scriverli.
 
 ### Modalità di lavoro
 - [x] Modalità show e modalità edit; la modalità show si blocca con un PIN
