@@ -264,6 +264,13 @@ impl Rig {
                 level += effect.depth() * (colour - level);
             }
         }
+        // A circle moves pan and tilt about where the look has them.
+        for (effect, began) in self.layers.iter().flat_map(|layer| &layer.effects) {
+            let seconds = self.now.saturating_sub(*began).as_secs_f32();
+            if let Some(offset) = effect.offset(slot, seconds) {
+                level = (level + offset).clamp(0.0, 1.0);
+            }
+        }
         level
     }
 

@@ -28,6 +28,10 @@ pub enum Wave {
     /// Its steps are fixtures with red, green and blue, and it takes their
     /// colour over (as much as the depth) instead of dimming it.
     Rainbow,
+    /// The pan and the tilt of each step go round a circle once a cycle,
+    /// around where the look has them, with a radius of half the depth. Its
+    /// steps are fixtures with a pan and a tilt, in that order.
+    Circle,
 }
 
 impl Wave {
@@ -39,6 +43,7 @@ impl Wave {
             "chase" => Self::Chase,
             "random" | "flicker" => Self::Random,
             "rainbow" => Self::Rainbow,
+            "circle" => Self::Circle,
             _ => return None,
         })
     }
@@ -86,13 +91,34 @@ impl Effect {
     /// What the level of `slot` is multiplied by `seconds` after the effect
     /// began; 1.0 for a slot the effect does not name.
     pub fn factor(&self, slot: Slot, seconds: f32) -> f32 {
-        if self.wave == Wave::Rainbow {
+        if matches!(self.wave, Wave::Rainbow | Wave::Circle) {
             return 1.0;
         }
         let Some(&step) = self.step_of.get(&slot) else {
             return 1.0;
         };
         1.0 - self.depth * (1.0 - self.level(step, seconds))
+    }
+
+    /// How far a circle moves `slot`, which is the pan (first of a step) or
+    /// the tilt (second) of a step, from where the look has it; `None` for
+    /// other slots and the other waves.
+    pub fn offset(&self, slot: Slot, seconds: f32) -> Option<f32> {
+        if self.wave != Wave::Circle {
+            return None;
+        }
+        let &step = self.step_of.get(&slot)?;
+        let component = self.steps[step].iter().position(|known| *known == slot)?;
+        let count = self.steps.len().max(1);
+        let cycles = f64::from(seconds) * f64::from(self.rate);
+        let turn = (cycles + f64::from(self.spread) * step as f64 / count as f64).rem_euclid(1.0);
+        let angle = turn * std::f64::consts::TAU;
+        let radius = f64::from(self.depth) * 0.5;
+        match component {
+            0 => Some((radius * angle.cos()) as f32),
+            1 => Some((radius * angle.sin()) as f32),
+            _ => None,
+        }
     }
 
     /// The level a rainbow gives `slot`, which is one of the red, green and
@@ -137,7 +163,7 @@ impl Effect {
             }
             Wave::Random => random(step as u64, cycles.floor() as i64 as u64),
             // Handled by `colour`: the level of a step is not dimmed.
-            Wave::Rainbow => 1.0,
+            Wave::Rainbow | Wave::Circle => 1.0,
         }
     }
 }
@@ -225,6 +251,19 @@ mod tests {
         assert!(values.iter().any(|v| (*v - values[0]).abs() > 0.01));
         let later: Vec<f32> = (1..=8).map(|a| at(&effect, a, 1.5)).collect();
         assert_ne!(values, later);
+    }
+
+    #[test]
+    fn a_circle_moves_pan_and_tilt_round_where_the_look_has_them() {
+        let effect = Effect::new(Wave::Circle, 1.0, 0.4, 0.0, vec![vec![slot(1), slot(2)]]);
+        let at = |address: u16, seconds: f32| effect.offset(slot(address), seconds).unwrap();
+        // Radius 0.2: right at the start, up a quarter on, left, down.
+        assert!((at(1, 0.0) - 0.2).abs() < 1e-5 && at(2, 0.0).abs() < 1e-5);
+        assert!(at(1, 0.25).abs() < 1e-5 && (at(2, 0.25) - 0.2).abs() < 1e-5);
+        assert!((at(1, 0.5) + 0.2).abs() < 1e-5);
+        assert!((at(2, 0.75) + 0.2).abs() < 1e-5);
+        assert_eq!(effect.factor(slot(1), 0.3), 1.0);
+        assert_eq!(effect.offset(slot(9), 0.0), None);
     }
 
     #[test]

@@ -410,7 +410,10 @@ impl<'a> Patch<'a> {
         let bad = |message: String| LightError::BadEffect(message);
         let mut words = spec.split_whitespace();
         let kind = words.next().ok_or_else(|| {
-            bad("an effect needs a kind: sine, ramp, square, chase, random or rainbow".to_owned())
+            bad(
+                "an effect needs a kind: sine, ramp, square, chase, random, rainbow or circle"
+                    .to_owned(),
+            )
         })?;
         let wave = Wave::from_name(&kind.to_ascii_lowercase()).ok_or_else(|| {
             bad(format!(
@@ -453,6 +456,12 @@ impl<'a> Patch<'a> {
                 return Err(LightError::NoChannels);
             }
             match self.term(part)? {
+                Term::Slots(_) if wave == Wave::Circle => {
+                    return Err(bad(
+                        "a circle moves the pan and tilt of fixtures; name fixtures, not addresses"
+                            .to_owned(),
+                    ));
+                }
                 Term::Slots(slots) => steps.extend(slots.into_iter().map(|slot| vec![slot])),
                 Term::Fixtures {
                     name,
@@ -460,6 +469,24 @@ impl<'a> Patch<'a> {
                     parameter,
                 } => {
                     for fixture in fixtures {
+                        if wave == Wave::Circle {
+                            // The pan, then the tilt.
+                            let found = channels(fixture)?;
+                            let pick = |wanted: &str| {
+                                found
+                                    .iter()
+                                    .find(|(name, _)| name == wanted)
+                                    .map(|(_, slot)| *slot)
+                            };
+                            let (Some(pan), Some(tilt)) = (pick("pan"), pick("tilt")) else {
+                                return Err(bad(format!(
+                                    "a circle needs a pan and a tilt, which {} does not have",
+                                    fixture.name
+                                )));
+                            };
+                            steps.push(vec![pan, tilt]);
+                            continue;
+                        }
                         let slots = parameter_slots(&name, &[fixture], parameter.as_deref())?;
                         steps.push(slots.into_iter().map(|(slot, _)| slot).collect());
                     }
@@ -829,6 +856,22 @@ mod tests {
         assert_eq!(rgb.steps.len(), 4);
         assert_eq!(rgb.steps[0].len(), 3);
         assert_eq!((rgb.rate, rgb.depth, rgb.spread), (0.25, 0.3, 0.5));
+
+        // A circle takes the pan and the tilt of each fixture.
+        let mover = Fixture::dimmer("Mover", 1, 30).with_parameters(["intensity", "pan", "tilt"]);
+        let movers = [mover];
+        let circle = effect(&Patch::new(&movers, &[]), "mover effect circle depth 40");
+        assert_eq!(circle.wave, Wave::Circle);
+        assert_eq!(circle.steps.len(), 1);
+        assert_eq!(
+            circle.steps[0]
+                .iter()
+                .map(|s| s.address)
+                .collect::<Vec<_>>(),
+            [31, 32]
+        );
+        assert!(patch.parse_line("left effect circle").is_err());
+        assert!(patch.parse_line("1 thru 3 effect circle").is_err());
 
         // A rainbow takes the red, green and blue of each fixture.
         let rainbow = effect(&patch, "back effect rainbow period 5");
