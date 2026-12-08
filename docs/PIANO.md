@@ -406,7 +406,11 @@ Parità con QLab e poi oltre.
       D3D11VA, VAAPI).
 - [ ] Sincronia audio/video frame-accurata sull'orologio audio.
 - [x] Fade di opacità e geometria, lineari o a S, da dove il cue si trova.
-- [ ] Effetti in WGSL (sfocatura, colore, keystone e simili).
+- [ ] Effetti sull'immagine: luminosità, contrasto, saturazione, tinta, grigi,
+      seppia, inverti e sfocatura sul cue Video; il browser li mostra come filtri CSS
+      e lo stage nativo applica quelli di colore nello shader WGSL (una matrice che
+      si ricava dalle stesse definizioni). Mancano la sfocatura nativa (due passate
+      su una texture intermedia) e il keystone.
 
 ### Cue
 - [x] Video cue e Text cue su stage, con layer, opacità, fade di opacità,

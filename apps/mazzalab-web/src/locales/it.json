@@ -655,5 +655,18 @@
   "room.put": "Metti nella sala",
   "room.width": "Canali distanziati (m)",
   "room.moveTo": "Sposta il suono nella sala",
-  "room.noRoom": "Prima imposta gli altoparlanti: Impostazioni, Audio, Sala."
+  "room.noRoom": "Prima imposta gli altoparlanti: Impostazioni, Audio, Sala.",
+  "pictureEffects.title": "Effetti sull'immagine",
+  "pictureEffects.kind": "Effetto",
+  "pictureEffects.amount": "Quantità",
+  "pictureEffects.add": "Aggiungi un effetto…",
+  "pictureEffects.brightness": "Luminosità",
+  "pictureEffects.contrast": "Contrasto",
+  "pictureEffects.saturation": "Saturazione",
+  "pictureEffects.hue": "Tinta",
+  "pictureEffects.grayscale": "Scala di grigi",
+  "pictureEffects.sepia": "Seppia",
+  "pictureEffects.invert": "Inverti",
+  "pictureEffects.blur": "Sfocatura",
+  "pictureEffects.blurHint": "La sfocatura si vede nello stage del browser; la finestra dello stage nativo non sfoca ancora."
 }

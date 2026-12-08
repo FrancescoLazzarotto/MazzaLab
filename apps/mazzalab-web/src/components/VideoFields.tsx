@@ -4,6 +4,7 @@ import type { Cue, WorkspaceSettings } from "../api/types";
 import { useI18n } from "../i18n";
 import { stageNames } from "../stage";
 import { CheckField, NumberField, SelectField, TextField, TimeField } from "./fields";
+import { PictureEffectsFields } from "./PictureEffectsFields";
 
 type VideoCue = Extract<Cue, { type: "video" }>;
 
@@ -110,6 +111,7 @@ export function VideoFields({
           <CheckField label={t("inspector.loop")} checked={cue.infinite_loop ?? false} onChange={(infinite_loop) => set({ infinite_loop })} />
           <CheckField label={t("inspector.holdAtEnd")} checked={cue.hold_at_end ?? false} onChange={(hold_at_end) => set({ hold_at_end })} />
         </div>
+        <PictureEffectsFields effects={cue.effects} onChange={(effects) => set({ effects })} />
       </div>
     </div>
   );

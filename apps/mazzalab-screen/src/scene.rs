@@ -65,6 +65,7 @@ fn region(content: &Content) -> Option<Region> {
             looped,
             hold,
             rate,
+            ..
         } => Some(Region {
             start: *start_time,
             end: *end_time,

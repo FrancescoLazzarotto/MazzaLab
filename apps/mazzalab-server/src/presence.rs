@@ -23,6 +23,10 @@ pub struct Peer {
     /// The cue it has open in the inspector in edit mode.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editing: Option<CueId>,
+    /// The client has said who it is. Those that never do (a stage window,
+    /// a script) are connected but are not listed.
+    #[serde(skip)]
+    listed: bool,
 }
 
 /// Who is connected and whether the show is locked, as it is sent.
@@ -60,6 +64,7 @@ impl Presence {
                 name: format!("Guest {id}"),
                 role,
                 editing: None,
+                listed: false,
             });
             id
         };
@@ -70,13 +75,16 @@ impl Presence {
         }
     }
 
-    /// Everyone connected now, in the order they came.
+    /// Everyone connected now who has said who they are, in the order they came.
     pub fn peers(&self) -> Vec<Peer> {
         self.peers
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .1
-            .clone()
+            .iter()
+            .filter(|peer| peer.listed)
+            .cloned()
+            .collect()
     }
 
     /// Who locked the show, if it is locked.
@@ -128,10 +136,13 @@ impl PresenceGuard {
     /// The name the others see this client by.
     pub fn name(&self) -> String {
         self.presence
-            .peers()
-            .into_iter()
+            .peers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .1
+            .iter()
             .find(|peer| peer.id == self.id)
-            .map(|peer| peer.name)
+            .map(|peer| peer.name.clone())
             .unwrap_or_default()
     }
 
@@ -148,7 +159,8 @@ impl PresenceGuard {
     /// cue it has open.
     pub fn set(&self, name: Option<&str>, editing: Option<CueId>) {
         self.update(|peer| {
-            let mut changed = peer.editing != editing;
+            let mut changed = peer.editing != editing || !peer.listed;
+            peer.listed = true;
             peer.editing = editing;
             if let Some(name) = name.map(str::trim).filter(|name| !name.is_empty()) {
                 let name: String = name.chars().take(MAX_NAME).collect();
@@ -200,6 +212,10 @@ mod tests {
         let presence = Presence::new(updates);
         let anna = presence.join("edit");
         let bruno = presence.join("view");
+        // Until a client says who it is, it is connected but not listed.
+        assert!(presence.peers().is_empty());
+        anna.set(None, None);
+        bruno.set(None, None);
         assert_eq!(presence.peers().len(), 2);
         assert_eq!(presence.peers()[0].name, format!("Guest {}", anna.id()));
 

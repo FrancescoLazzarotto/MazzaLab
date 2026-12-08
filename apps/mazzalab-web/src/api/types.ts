@@ -153,7 +153,7 @@ export type StageItem = {
   offset: number;
   paused: boolean;
 } & (
-  | { kind: "video"; start_time: number; end_time?: number; looped: boolean; hold: boolean; rate: number }
+  | { kind: "video"; start_time: number; end_time?: number; looped: boolean; hold: boolean; rate: number; effects?: PictureEffect[] }
   | { kind: "text"; text: string; style: TextStyle }
 );
 
@@ -263,6 +263,8 @@ export type Cue = CueBase &
         media_duration?: number;
         hold_at_end?: boolean;
         geometry?: Geometry;
+        /** Colour adjustments and a blur on the picture, in order. */
+        effects?: PictureEffect[];
       }
     | { type: "text"; text: string; stage?: string; layer?: number; opacity?: number; style?: TextStyle; geometry?: Geometry }
     | { type: "mic"; device?: string; channels?: number[]; level_db?: number; matrix?: Matrix; fade_in?: number }
@@ -341,6 +343,14 @@ export interface Speaker {
   x: number;
   y: number;
   channel: number;
+}
+
+export type PictureEffectKind = "brightness" | "contrast" | "saturation" | "hue" | "grayscale" | "sepia" | "invert" | "blur";
+
+/** An effect on a picture: percent (brightness, contrast, saturation, grayscale, sepia, invert), degrees (hue) or pixels (blur). */
+export interface PictureEffect {
+  kind: PictureEffectKind;
+  amount: number;
 }
 
 export type Panner = "dbap" | "vbap";

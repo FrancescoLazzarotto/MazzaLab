@@ -107,9 +107,17 @@ try {
   await page.getByLabel("Hold the look").click();
   await eventually(async () => (await cues()).find((cue) => cue.type === "light" && cue.hold === true), "the held light cue in the show");
 
+  // A Video cue: an effect on its picture is kept, and the Light cue is selected again.
+  await page.click('button[data-type="video"]');
+  await page.getByRole("tab", { name: "Video", exact: true }).click();
+  await page.getByLabel("Add an effect…").selectOption("blur");
+  await eventually(async () => (await cues()).find((cue) => cue.type === "video" && cue.effects?.[0]?.kind === "blur"), "the blur in the video cue");
+  await page.locator("tr", { hasText: "Light" }).first().click();
+
   // Presence: another client sees this one's name and the cue it has open.
   const watcher = new WebSocket(`ws://127.0.0.1:${port}/ws`);
   const heard = [];
+  watcher.onopen = () => watcher.send(JSON.stringify({ type: "presence", id: 1 }));
   watcher.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (message.type === "presence") heard.push(message);

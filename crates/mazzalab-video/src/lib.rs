@@ -11,7 +11,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
-use mazzalab_core::{CueId, CueKind, FadeCue, FadeCurve, Geometry, Stage, TextStyle, Workspace};
+use mazzalab_core::{
+    CueId, CueKind, FadeCue, FadeCurve, Geometry, PictureEffect, Stage, TextStyle, Workspace,
+    sanitized_effects,
+};
 use mazzalab_engine::{Event, EventKind};
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +35,9 @@ pub enum Content {
         /// Keeps the last frame up when the file ends.
         hold: bool,
         rate: f64,
+        /// Colour adjustments and a blur, in order.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        effects: Vec<PictureEffect>,
     },
     Text {
         text: String,
@@ -187,6 +193,7 @@ fn placement(kind: &CueKind, default: &str) -> Option<Placement> {
                 } else {
                     1.0
                 },
+                effects: sanitized_effects(&video.effects),
             },
         }),
         CueKind::Text(text) => Some(Placement {

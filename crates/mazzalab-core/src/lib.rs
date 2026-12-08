@@ -11,6 +11,7 @@
 mod cue;
 mod geometry;
 mod id;
+mod picture;
 mod slice;
 mod spatial;
 pub mod time;
@@ -26,6 +27,10 @@ pub use cue::{
 };
 pub use geometry::{DEFAULT_TEXT_SIZE, Fit, Geometry, TextAlign, TextStyle};
 pub use id::{CueId, WorkspaceId};
+pub use picture::{
+    ColorTransform, PictureEffect, PictureEffectKind, blur_radius, color_transform,
+    sanitized as sanitized_effects,
+};
 pub use slice::{Position, Segment, SliceMarker};
 pub use spatial::{
     MAX_DISTANCE_CM, MAX_SPEAKERS, Panner, Placement, Room, Speaker, effective_matrix,

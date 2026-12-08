@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useShow, type ShowConnection } from "../api/connection";
 import type { Geometry, StageItem } from "../api/types";
 import { useI18n } from "../i18n";
+import { cssFilter } from "../pictureEffects";
 import { fadeEasing, fullGeometry, geometryAt, mediaTime, opacityAt, pictureBox, pictureStyle, positionAt, stageSize, textStyle, type Size } from "../stage";
 
 /** How far a video may drift from the show's clock before it is put back. */
@@ -132,7 +133,8 @@ function StageVideo({
   const ended = useRef(false);
   // The file's own size, once it is known.
   const [media, setMedia] = useState<Size | null>(null);
-  const style = useLayerStyle(item, clock, (geometry) => pictureStyle(geometry, pictureBox(geometry.fit, stage, media), stage));
+  const layerStyle = useLayerStyle(item, clock, (geometry) => pictureStyle(geometry, pictureBox(geometry.fit, stage, media), stage));
+  const style = { ...layerStyle, filter: cssFilter(item.effects) };
 
   const finish = () => {
     if (ended.current) return;

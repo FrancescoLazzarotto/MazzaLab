@@ -441,6 +441,13 @@ dimensione, colore, allineamento e un riquadro di sfondo facoltativo. La scheda
 scala, rotazione e ritaglio, con un'anteprima. Un cue **Fade** che punta a un
 cue Video o Text può sfumarne l'opacità e portarlo a una nuova geometria.
 
+**Effetti sull'immagine.** Un cue Video può avere degli effetti sull'immagine, uno
+dopo l'altro: luminosità, contrasto, saturazione, tinta, scala di grigi, seppia,
+inverti (quelli di colore, in percentuale o gradi, come i filtri CSS) e sfocatura
+(pixel dello stage). Si aggiungono in fondo alla scheda Video. Lo stage del browser
+li mostra tutti; lo stage nativo applica quelli di colore sulla scheda grafica e non
+sfoca ancora.
+
 ## 11. Trigger
 
 La scheda **Trigger** di un cue imposta cosa lo avvia dall'esterno, oltre al

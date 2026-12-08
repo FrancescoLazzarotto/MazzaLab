@@ -655,5 +655,18 @@
   "room.put": "Put in the room",
   "room.width": "Channels apart (m)",
   "room.moveTo": "Move the sound in the room",
-  "room.noRoom": "Set the speakers first: Settings, Audio, Room."
+  "room.noRoom": "Set the speakers first: Settings, Audio, Room.",
+  "pictureEffects.title": "Picture effects",
+  "pictureEffects.kind": "Effect",
+  "pictureEffects.amount": "Amount",
+  "pictureEffects.add": "Add an effect…",
+  "pictureEffects.brightness": "Brightness",
+  "pictureEffects.contrast": "Contrast",
+  "pictureEffects.saturation": "Saturation",
+  "pictureEffects.hue": "Hue",
+  "pictureEffects.grayscale": "Grayscale",
+  "pictureEffects.sepia": "Sepia",
+  "pictureEffects.invert": "Invert",
+  "pictureEffects.blur": "Blur",
+  "pictureEffects.blurHint": "The blur shows on the browser's stage; the native stage window does not blur yet."
 }

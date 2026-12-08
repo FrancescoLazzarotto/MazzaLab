@@ -427,6 +427,12 @@ its stage: fit mode, position, scale, rotation and crop, with a preview. A
 **Fade** cue aimed at a Video or Text cue can fade its opacity and move it to a
 new geometry.
 
+**Picture effects.** A Video cue can take effects on its picture, one after the
+other: brightness, contrast, saturation, hue, grayscale, sepia, invert (the
+colour ones, in percent or degrees, as CSS filters have them) and blur (pixels of
+the stage). Add them at the bottom of the Video tab. The browser stage shows all of them;
+the native stage applies the colour ones on the graphics card and does not blur yet.
+
 ## 11. Triggers
 
 A cue's **Triggers** tab sets what starts it from outside, besides GO. A cue

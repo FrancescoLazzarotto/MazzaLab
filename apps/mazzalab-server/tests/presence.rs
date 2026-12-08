@@ -50,9 +50,22 @@ async fn a_client_hears_who_else_is_there_and_what_they_edit() {
     let (mut anna, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
     let first = presence(&mut anna, |_| true).await;
     let anna_id = first["you"].as_u64().unwrap();
-    assert_eq!(first["peers"].as_array().unwrap().len(), 1);
+    // Not listed until it says who it is.
+    assert_eq!(first["peers"].as_array().unwrap().len(), 0);
+    let send = |value: Value| Message::Text(value.to_string().into());
+    anna.send(send(json!({ "type": "presence", "id": 1 })))
+        .await
+        .unwrap();
+    presence(&mut anna, |m| m["peers"].as_array().unwrap().len() == 1).await;
 
     let (mut bruno, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    // A client that only connects (a stage window, say) is not listed.
+    let url_again = url.clone();
+    let (stage, _) = tokio_tungstenite::connect_async(&url_again).await.unwrap();
+    bruno
+        .send(send(json!({ "type": "presence", "id": 1 })))
+        .await
+        .unwrap();
     let both = presence(&mut anna, |m| m["peers"].as_array().unwrap().len() == 2).await;
     assert_eq!(both["you"], anna_id);
     let bruno_id = both["peers"][1]["id"].as_u64().unwrap();
@@ -72,7 +85,8 @@ async fn a_client_hears_who_else_is_there_and_what_they_edit() {
     let told = presence(&mut anna, |m| m["peers"][1]["name"] == "Bruno").await;
     assert_eq!(told["peers"][1]["editing"], cue.to_string());
 
-    // And leaves.
+    // And leaves; the one that never said who it is made no difference.
+    drop(stage);
     drop(bruno);
     let alone = presence(&mut anna, |m| m["peers"].as_array().unwrap().len() == 1).await;
     assert_eq!(alone["peers"][0]["id"], anna_id);

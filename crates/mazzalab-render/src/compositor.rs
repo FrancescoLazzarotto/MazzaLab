@@ -4,6 +4,8 @@ use bytemuck::{Pod, Zeroable};
 use thiserror::Error;
 use wgpu::util::DeviceExt;
 
+use mazzalab_core::ColorTransform;
+
 use crate::layout::Placement;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -71,6 +73,8 @@ pub struct Layer<'a> {
     pub placement: Placement,
     /// 0 (clear) to 1.
     pub opacity: f32,
+    /// What the layer's colour effects do to its colours.
+    pub color: ColorTransform,
 }
 
 #[repr(C)]
@@ -86,6 +90,8 @@ struct Frame {
     stage: [f32; 2],
     opacity: f32,
     _pad: f32,
+    /// The colour transform, a row each: the matrix's row in `xyz`, the offset in `w`.
+    color: [[f32; 4]; 3],
 }
 
 /// Composes frames of one stage on the GPU.
@@ -523,6 +529,10 @@ impl Compositor {
             stage: [self.width as f32, self.height as f32],
             opacity: layer.opacity.clamp(0.0, 1.0),
             _pad: 0.0,
+            color: [0, 1, 2].map(|row| {
+                let [x, y, z] = layer.color.matrix[row];
+                [x, y, z, layer.color.offset[row]]
+            }),
         };
         let uniform = self
             .device
@@ -754,6 +764,7 @@ mod tests {
             picture: &red,
             placement: place(&left_half, stage, None),
             opacity,
+            color: ColorTransform::NONE,
         };
         // Opaque red on the left half over black.
         let frame = compositor
@@ -803,11 +814,13 @@ mod tests {
                         picture: &split,
                         placement: whole,
                         opacity: 1.0,
+                        color: ColorTransform::NONE,
                     },
                     Layer {
                         picture: &green,
                         placement: corner,
                         opacity: 1.0,
+                        color: ColorTransform::NONE,
                     },
                 ],
                 [0.0, 0.0, 0.0, 1.0],
@@ -816,6 +829,51 @@ mod tests {
         assert!(close(pixel(&frame, 32, 28, 4), [255, 255, 255, 255]));
         assert!(close(pixel(&frame, 32, 28, 28), [0, 0, 255, 255]));
         assert!(close(pixel(&frame, 32, 2, 2), [0, 255, 0, 255]));
+    }
+
+    #[test]
+    fn colour_effects_change_the_colours_the_picture_is_drawn_in() {
+        use mazzalab_core::{PictureEffect, PictureEffectKind, color_transform};
+        let Some((mut compositor, _turn)) = compositor(16, 16) else {
+            return;
+        };
+        let orange = Picture::solid(2, 2, [255, 128, 0, 255]);
+        let whole = place(&Geometry::default(), (16.0, 16.0), Some((2.0, 2.0)));
+        let drawn = |compositor: &mut Compositor, effects: &[PictureEffect]| {
+            let frame = compositor
+                .render(
+                    &[Layer {
+                        picture: &orange,
+                        placement: whole,
+                        opacity: 1.0,
+                        color: color_transform(effects),
+                    }],
+                    [0.0, 0.0, 0.0, 1.0],
+                )
+                .unwrap();
+            pixel(&frame, 16, 8, 8)
+        };
+        let effect = |kind, amount| PictureEffect { kind, amount };
+        assert!(close(drawn(&mut compositor, &[]), [255, 128, 0, 255]));
+        // The negative.
+        assert!(close(
+            drawn(&mut compositor, &[effect(PictureEffectKind::Invert, 100.0)]),
+            [0, 127, 255, 255]
+        ));
+        // Half as bright.
+        assert!(close(
+            drawn(
+                &mut compositor,
+                &[effect(PictureEffectKind::Brightness, 50.0)]
+            ),
+            [128, 64, 0, 255]
+        ));
+        // Grey: the same in every channel.
+        let grey = drawn(
+            &mut compositor,
+            &[effect(PictureEffectKind::Grayscale, 100.0)],
+        );
+        assert!(grey[0].abs_diff(grey[1]) <= 2 && grey[1].abs_diff(grey[2]) <= 2);
     }
 
     #[test]

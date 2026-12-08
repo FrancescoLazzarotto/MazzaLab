@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { Access } from "../access";
 import { useShow, type ShowConnection } from "../api/connection";
 import type { Command } from "../api/types";
 import { displayName, findCue, flatten } from "../cues";
 import { formatTime } from "../format";
 import { useI18n } from "../i18n";
+import { loadPreferences } from "../preferences";
 import { CueIcon, Icon } from "./icons";
 
 /** The show reduced to what a tablet beside the stage manager needs: standby, GO, what runs, and the way out. */
@@ -19,6 +20,10 @@ export function ShowView({ connection, access }: { connection: ShowConnection; a
   const order = useMemo(() => (list ? flatten(list.cues).map((row) => row.cue.id) : []), [list]);
   const position = standbyId ? order.indexOf(standbyId) : -1;
   const running = status?.running ?? [];
+  // Tells the others this tablet is here, under the name kept in this browser.
+  useEffect(() => {
+    if (link === "open") connection.presence(loadPreferences().name, null).catch(() => undefined);
+  }, [connection, link]);
 
   const run = (command: Command) => {
     connection.send(command).catch(() => {});

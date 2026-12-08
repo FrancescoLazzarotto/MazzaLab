@@ -3,6 +3,10 @@ struct Frame {
     stage: vec2<f32>,
     opacity: f32,
     _pad: f32,
+    // The colour effects: a row each, the matrix's in xyz and the offset in w.
+    color_r: vec4<f32>,
+    color_g: vec4<f32>,
+    color_b: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -33,7 +37,16 @@ fn vertex_main(input: Vertex) -> Varying {
 @fragment
 fn fragment_main(input: Varying) -> @location(0) vec4<f32> {
     let color = textureSample(picture, picture_sampler, input.uv);
+    let adjusted = clamp(
+        vec3<f32>(
+            dot(frame.color_r.xyz, color.rgb) + frame.color_r.w,
+            dot(frame.color_g.xyz, color.rgb) + frame.color_g.w,
+            dot(frame.color_b.xyz, color.rgb) + frame.color_b.w,
+        ),
+        vec3<f32>(0.0),
+        vec3<f32>(1.0),
+    );
     // Premultiplied: the picture's alpha and the layer's opacity.
     let alpha = color.a * frame.opacity;
-    return vec4<f32>(color.rgb * alpha, alpha);
+    return vec4<f32>(adjusted * alpha, alpha);
 }

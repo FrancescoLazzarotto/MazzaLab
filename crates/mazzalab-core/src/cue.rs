@@ -800,6 +800,9 @@ pub struct VideoCue {
     pub media_duration: Option<Duration>,
     #[serde(default, skip_serializing_if = "Geometry::is_default")]
     pub geometry: Geometry,
+    /// Colour adjustments and a blur on the picture, applied in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<crate::PictureEffect>,
 }
 
 impl Default for VideoCue {
@@ -818,6 +821,7 @@ impl Default for VideoCue {
             audio_output_patch: None,
             media_duration: None,
             geometry: Geometry::default(),
+            effects: Vec::new(),
         }
     }
 }

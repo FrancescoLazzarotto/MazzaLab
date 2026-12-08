@@ -3906,3 +3906,26 @@ kbd {
   display: inline-flex;
   color: var(--warn);
 }
+
+.picture-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+}
+
+.picture-effects legend {
+  padding: 0 6px;
+  color: var(--text-2);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.picture-effect {
+  align-items: end;
+}

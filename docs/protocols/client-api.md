@@ -43,7 +43,8 @@ JSON text frames in both directions.
 ```
 
 `presence` tells the others who this client is and which cue it has open for
-editing (`null` or absent for none); a name that is absent or empty is left as it
+editing (`null` or absent for none); a client that never sends it (a stage window,
+a script) is connected but not listed in `peers`; a name that is absent or empty is left as it
 was (`Guest N` at first). It is a courtesy, not a lock: nothing is refused. It
 needs only view access.
 
@@ -165,6 +166,11 @@ An audio cue's `matrix` is `matrix[file channel][output]` in dB, with
 `null` for silence. Without a matrix, mono files go to outputs 1 and 2 and
 other files go channel for channel. `fade_in` and `fade_out` are built into
 the cue; `level_db` and `matrix` can be changed while the cue plays.
+
+A video cue's `effects` is a list of `{kind, amount}` applied in order to its
+picture: `brightness`, `contrast`, `saturation` (percent, 100 as it is), `hue`
+(degrees), `grayscale`, `sepia`, `invert` (percent) and `blur` (pixels). They mean
+what the CSS filters of the same names mean; the stage items carry them too.
 
 A cue with `locked: true` is refused every command that would change, move,
 renumber or delete it (and, for a group, add cues to it or take them out), with
