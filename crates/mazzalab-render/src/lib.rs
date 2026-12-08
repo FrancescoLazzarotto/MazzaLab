@@ -8,6 +8,7 @@
 
 mod compositor;
 pub mod layout;
+pub mod projection;
 
 pub use compositor::{Compositor, Layer, Picture, RenderError, WindowTarget};
 pub use layout::{Placement, picture_box, place};
@@ -64,7 +65,7 @@ pub fn stage_layers<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mazzalab_core::{CueId, Fit, Geometry, Stage};
+    use mazzalab_core::{CueId, Fit, Geometry, Projection, Stage};
     use mazzalab_video::Content;
 
     fn item(stage: &str, layer: i32, opacity: f64) -> StageItem {
@@ -99,6 +100,7 @@ mod tests {
             width: 200,
             height: 100,
             screen: None,
+            projection: Projection::default(),
         };
         let state = StageState {
             now: 0.0,

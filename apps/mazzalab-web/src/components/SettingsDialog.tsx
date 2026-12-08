@@ -28,6 +28,7 @@ import { RoomEditor } from "./RoomEditor";
 import { THEMES } from "../theme";
 import { ChannelStrips } from "./ChannelStrips";
 import { EffectsEditor } from "./EffectsEditor";
+import { ProjectionFields } from "./ProjectionFields";
 import { CheckField, LevelField, NumberField, SelectField, TextField, TimeField } from "./fields";
 import { screenLabels, screensInOrder, stageUrl } from "../stage";
 import { useScreens } from "../useScreens";
@@ -642,7 +643,8 @@ function StagesTab({ connection, stages, onChange }: { connection: ShowConnectio
   return (
     <div className="form-column">
       {shown.map((stage, index) => (
-        <div className="row patch-row stage-row" key={index}>
+        <div className="stage-block" key={index}>
+        <div className="row patch-row stage-row">
           <TextField label={t("settings.patchName")} value={stage.name} onCommit={(name) => name.trim() && update(index, { name: name.trim() })} />
           <NumberField label={t("settings.stageWidth")} value={stage.width ?? 1920} min={16} onCommit={(width) => update(index, { width: Math.round(width) })} />
           <NumberField label={t("settings.stageHeight")} value={stage.height ?? 1080} min={16} onCommit={(height) => update(index, { height: Math.round(height) })} />
@@ -659,6 +661,11 @@ function StagesTab({ connection, stages, onChange }: { connection: ShowConnectio
           >
             <Icon name="trash" size={14} />
           </button>
+        </div>
+        <details className="projection">
+          <summary>{t("projection.title")}</summary>
+          <ProjectionFields projection={stage.projection} onChange={(projection) => update(index, { projection })} />
+        </details>
         </div>
       ))}
       <div>

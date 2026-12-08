@@ -284,6 +284,15 @@ desktop app a stage with a `screen` (a display's `name` from
 `/api/screens`) also goes full screen on that display while stages are
 shown, from the Video menu (Ctrl+Shift+D) or `POST /api/screens`.
 
+A stage's `projection` (all in thousandths, omitted when default) says how the
+native stage window puts it on its projector: `corners`, four `[x, y]` points,
+clockwise from the top left, where the picture's corners land on the output
+(`[[0,0],[1000,0],[1000,1000],[0,1000]]` fills it; each coordinate is kept
+between -500 and 1500); `blend`, `left`, `right`, `top`, `bottom` (at most 500, the
+share of the picture faded where another projector overlaps) and `gamma` (in
+hundredths, 220 by default); and `grid`, which shows an alignment grid instead
+of the picture. The browser stage ignores it.
+
 A stage is drawn in its own pixels and scaled to the screen that shows
 it. A cue's `geometry` places it there: `fit` (`fit`, `fill`, `stretch`
 or `native`: how a picture fills the stage before it is moved), `x` and

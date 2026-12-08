@@ -448,6 +448,13 @@ inverti (quelli di colore, in percentuale o gradi, come i filtri CSS) e sfocatur
 li mostra tutti; lo stage nativo applica quelli di colore sulla scheda grafica e non
 sfoca ancora.
 
+**Uscita al proiettore.** Per uno stage nativo, Impostazioni, *Stage*, *Uscita al
+proiettore* raddrizza un'immagine proiettata di sbieco (si sposta ogni angolo, in
+percentuale dell'uscita), sfuma i bordi dove due proiettori si sovrappongono (una
+parte dell'immagine per ogni lato, e il gamma del display perché la sovrapposizione
+non si veda come una banda più chiara) e può mostrare una griglia di allineamento al
+posto dell'immagine. Lo stage del browser le ignora.
+
 ## 11. Trigger
 
 La scheda **Trigger** di un cue imposta cosa lo avvia dall'esterno, oltre al

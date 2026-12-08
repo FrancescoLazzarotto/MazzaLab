@@ -4,9 +4,10 @@ use bytemuck::{Pod, Zeroable};
 use thiserror::Error;
 use wgpu::util::DeviceExt;
 
-use mazzalab_core::ColorTransform;
+use mazzalab_core::{ColorTransform, Projection};
 
 use crate::layout::Placement;
+use crate::projection::Uniform;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
@@ -107,6 +108,7 @@ pub struct Compositor {
     height: u32,
     adapter: String,
     window: Option<Presenter>,
+    projection: Projection,
 }
 
 /// A window the stage is shown on.
@@ -115,6 +117,7 @@ struct Presenter {
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
     group: wgpu::BindGroup,
+    uniform: wgpu::Buffer,
 }
 
 impl std::fmt::Debug for Presenter {
@@ -303,7 +306,81 @@ impl Compositor {
             height,
             adapter: name,
             window,
+            projection: Projection::default(),
         })
+    }
+
+    /// How the stage is put on the output from now on: its corners, the
+    /// fade of its edges, an alignment grid.
+    pub fn set_projection(&mut self, projection: Projection) {
+        if projection == self.projection {
+            return;
+        }
+        self.projection = projection;
+        if let Some(window) = &self.window {
+            self.queue.write_buffer(
+                &window.uniform,
+                0,
+                bytemuck::bytes_of(&Uniform::new(&projection)),
+            );
+        }
+    }
+
+    /// The stage's frame as the projector would show it, as 8-bit RGBA: for
+    /// checking a projection without a window.
+    pub fn project(&mut self) -> Result<Vec<u8>, RenderError> {
+        let output = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("projected frame"),
+            size: wgpu::Extent3d {
+                width: self.width,
+                height: self.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let uniform = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("projection"),
+                contents: bytemuck::bytes_of(&Uniform::new(&self.projection)),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+        let (pipeline, group) =
+            projector(&self.device, FORMAT, &self.target, &self.sampler, &uniform);
+        let view = output.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("project"),
+            });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("project"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.read_back(encoder, &output)
     }
 
     /// The graphics adapter in use.
@@ -323,7 +400,7 @@ impl Compositor {
         clear: [f32; 4],
     ) -> Result<Vec<u8>, RenderError> {
         let encoder = self.draw_layers(layers, clear);
-        self.read_back(encoder)
+        self.read_back(encoder, &self.target)
     }
 
     /// Draws `layers`, lowest first, over `clear` (not premultiplied), on
@@ -379,7 +456,11 @@ impl Compositor {
         encoder
     }
 
-    fn read_back(&self, mut encoder: wgpu::CommandEncoder) -> Result<Vec<u8>, RenderError> {
+    fn read_back(
+        &self,
+        mut encoder: wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+    ) -> Result<Vec<u8>, RenderError> {
         // Rows in a copy are padded to a multiple of 256 bytes.
         let row = self.width * 4;
         let padded = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
@@ -390,7 +471,7 @@ impl Compositor {
             mapped_at_creation: false,
         });
         encoder.copy_texture_to_buffer(
-            self.target.as_image_copy(),
+            texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
                 buffer: &readback,
                 layout: wgpu::TexelCopyBufferLayout {
@@ -597,6 +678,102 @@ fn fitted(stage: (u32, u32), window: (u32, u32)) -> (f32, f32, f32, f32) {
     )
 }
 
+/// The pipeline that puts a stage frame on a target of `format`, through
+/// the projection in `uniform`, and what it reads from.
+fn projector(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    stage: &wgpu::Texture,
+    sampler: &wgpu::Sampler,
+    uniform: &wgpu::Buffer,
+) -> (wgpu::RenderPipeline, wgpu::BindGroup) {
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("present"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("present.wgsl").into()),
+    });
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("present"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ],
+    });
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("present"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("present"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vertex_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fragment_main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    let view = stage.create_view(&wgpu::TextureViewDescriptor::default());
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("present"),
+        layout: &layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: uniform.as_entire_binding(),
+            },
+        ],
+    });
+    (pipeline, group)
+}
+
 impl Presenter {
     fn new(
         adapter: &wgpu::Adapter,
@@ -623,81 +800,18 @@ impl Presenter {
         config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(device, &config);
 
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("present"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("present.wgsl").into()),
+        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("projection"),
+            contents: bytemuck::bytes_of(&Uniform::new(&Projection::default())),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("present"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("present"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("present"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vertex_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fragment_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-        let view = stage.create_view(&wgpu::TextureViewDescriptor::default());
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("present"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
-        });
+        let (pipeline, group) = projector(device, format, stage, sampler, &uniform);
         Ok(Self {
             surface,
             config,
             pipeline,
             group,
+            uniform,
         })
     }
 }
@@ -874,6 +988,126 @@ mod tests {
             &[effect(PictureEffectKind::Grayscale, 100.0)],
         );
         assert!(grey[0].abs_diff(grey[1]) <= 2 && grey[1].abs_diff(grey[2]) <= 2);
+    }
+
+    /// A stage frame of one flat colour, projected.
+    fn projected(compositor: &mut Compositor, projection: Projection) -> Vec<u8> {
+        let white = Picture::solid(2, 2, [255; 4]);
+        let whole = place(
+            &Geometry {
+                fit: Fit::Stretch,
+                ..Geometry::default()
+            },
+            (compositor.size().0 as f64, compositor.size().1 as f64),
+            Some((2.0, 2.0)),
+        );
+        compositor.draw(
+            &[Layer {
+                picture: &white,
+                placement: whole,
+                opacity: 1.0,
+                color: ColorTransform::NONE,
+            }],
+            [0.0, 0.0, 0.0, 1.0],
+        );
+        compositor.set_projection(projection);
+        compositor.project().unwrap()
+    }
+
+    #[test]
+    fn a_stage_without_a_projection_comes_out_as_it_went_in() {
+        let Some((mut compositor, _turn)) = compositor(32, 32) else {
+            return;
+        };
+        let frame = projected(&mut compositor, Projection::default());
+        assert!(close(pixel(&frame, 32, 1, 1), [255, 255, 255, 255]));
+        assert!(close(pixel(&frame, 32, 16, 16), [255, 255, 255, 255]));
+        assert!(close(pixel(&frame, 32, 30, 30), [255, 255, 255, 255]));
+    }
+
+    #[test]
+    fn a_corner_pin_leaves_black_where_the_stage_does_not_reach() {
+        use mazzalab_core::Projection;
+        let Some((mut compositor, _turn)) = compositor(64, 64) else {
+            return;
+        };
+        // The stage pulled in to the middle half of the output.
+        let frame = projected(
+            &mut compositor,
+            Projection {
+                corners: [[250, 250], [750, 250], [750, 750], [250, 750]],
+                ..Projection::default()
+            },
+        );
+        assert!(close(pixel(&frame, 64, 32, 32), [255, 255, 255, 255]));
+        assert!(close(pixel(&frame, 64, 4, 4), [0, 0, 0, 255]));
+        assert!(close(pixel(&frame, 64, 60, 32), [0, 0, 0, 255]));
+
+        // A trapezoid, narrower at the top: the top corners are black, the
+        // bottom ones are still the picture.
+        let frame = projected(
+            &mut compositor,
+            Projection {
+                corners: [[250, 0], [750, 0], [1000, 1000], [0, 1000]],
+                ..Projection::default()
+            },
+        );
+        assert!(close(pixel(&frame, 64, 4, 2), [0, 0, 0, 255]));
+        assert!(close(pixel(&frame, 64, 32, 2), [255, 255, 255, 255]));
+        assert!(close(pixel(&frame, 64, 4, 61), [255, 255, 255, 255]));
+    }
+
+    #[test]
+    fn an_edge_blend_fades_the_picture_as_the_formula_says() {
+        use crate::projection::blend_weight;
+        use mazzalab_core::{EdgeBlend, Projection};
+        let Some((mut compositor, _turn)) = compositor(100, 20) else {
+            return;
+        };
+        let blend = EdgeBlend {
+            left: 300,
+            right: 0,
+            top: 0,
+            bottom: 0,
+            gamma: 220,
+        };
+        let frame = projected(
+            &mut compositor,
+            Projection {
+                blend,
+                ..Projection::default()
+            },
+        );
+        for x in [3_u32, 10, 20, 29, 40, 80] {
+            let expected = blend_weight([(x as f32 + 0.5) / 100.0, 0.5], &blend);
+            let got = f32::from(pixel(&frame, 100, x, 10)[0]) / 255.0;
+            assert!(
+                (got - expected).abs() < 0.03,
+                "x {x}: {got}, wanted {expected}"
+            );
+        }
+        // Dark at the edge, whole from the blend's width on.
+        assert!(pixel(&frame, 100, 0, 10)[0] < 40);
+        assert_eq!(pixel(&frame, 100, 50, 10)[0], 255);
+    }
+
+    #[test]
+    fn the_alignment_grid_draws_lines_and_nothing_of_the_picture() {
+        use mazzalab_core::Projection;
+        let Some((mut compositor, _turn)) = compositor(100, 100) else {
+            return;
+        };
+        let frame = projected(
+            &mut compositor,
+            Projection {
+                grid: true,
+                ..Projection::default()
+            },
+        );
+        // On a line (every tenth) and between lines.
+        assert!(close(pixel(&frame, 100, 50, 25), [255, 255, 255, 255]));
+        assert!(close(pixel(&frame, 100, 55, 55), [0, 0, 0, 255]));
+        assert!(close(pixel(&frame, 100, 0, 55), [255, 255, 255, 255]));
     }
 
     #[test]

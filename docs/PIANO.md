@@ -410,7 +410,7 @@ Parità con QLab e poi oltre.
       seppia, inverti e sfocatura sul cue Video; il browser li mostra come filtri CSS
       e lo stage nativo applica quelli di colore nello shader WGSL (una matrice che
       si ricava dalle stesse definizioni). Mancano la sfocatura nativa (due passate
-      su una texture intermedia) e il keystone.
+      su una texture intermedia).
 
 ### Cue
 - [x] Video cue e Text cue su stage, con layer, opacità, fade di opacità,
@@ -424,8 +424,12 @@ Parità con QLab e poi oltre.
       cue.
 
 ### Proiezione
-- [ ] Edge blending con gamma, warping (prospettiva, lineare, Bézier,
-      mesh), maschere, griglie di allineamento.
+- [x] Edge blending con gamma, correzione prospettica dei quattro angoli e griglia
+      di allineamento, per ogni stage nativo (Impostazioni, Stage, «Uscita al
+      proiettore»): lo shader di presentazione riporta ogni pixel d'uscita al punto
+      dello stage (omografia inversa) e sfuma i bordi come la luce sommata di due
+      proiettori fa 1.
+- [ ] Warping oltre la prospettiva (lineare, Bézier, mesh) e maschere.
 
 ### Condivisione video
 - [ ] NDI in ingresso e in uscita, Syphon (macOS), Spout (Windows),

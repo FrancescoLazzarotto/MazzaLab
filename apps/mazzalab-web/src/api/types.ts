@@ -1,5 +1,6 @@
 // JSON shapes produced by mazzalab-server. Times are in seconds. Fields
 // with default values are omitted by the server, hence the optionals.
+import type { Projection } from "../projection";
 
 export type Id = string;
 
@@ -82,6 +83,8 @@ export interface Stage {
   height?: number;
   /** The display the desktop app puts it on, full screen. */
   screen?: string;
+  /** How the native stage puts the picture on its projector. */
+  projection?: Projection;
 }
 
 /** A display of the machine the server runs on. */

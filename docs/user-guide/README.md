@@ -433,6 +433,13 @@ colour ones, in percent or degrees, as CSS filters have them) and blur (pixels o
 the stage). Add them at the bottom of the Video tab. The browser stage shows all of them;
 the native stage applies the colour ones on the graphics card and does not blur yet.
 
+**Projector output.** For a native stage, Settings, *Stages*, *Projector output*
+squares up a picture thrown at an angle (move each corner, in percent of the
+output), fades the edges where two projectors overlap (a share of the picture
+for each side, and the display's gamma so that the overlap does not show as a
+bright band) and can show an alignment grid in place of the picture. The browser
+stage ignores these.
+
 ## 11. Triggers
 
 A cue's **Triggers** tab sets what starts it from outside, besides GO. A cue

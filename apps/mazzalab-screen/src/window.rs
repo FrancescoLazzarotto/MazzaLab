@@ -114,6 +114,7 @@ impl App<'_> {
             return;
         };
         let layers = self.scene.layers(state, now);
+        compositor.set_projection(stage.map(|stage| stage.projection).unwrap_or_default());
         compositor.draw(&layers, [0.0, 0.0, 0.0, 1.0]);
         if !compositor.present() {
             // Hidden or changing: nothing to wait on, so wait here a little.

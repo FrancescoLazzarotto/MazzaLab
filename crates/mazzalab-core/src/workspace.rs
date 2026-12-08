@@ -473,6 +473,10 @@ pub struct Stage {
     /// the system gives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen: Option<String>,
+    /// How the picture is put on the projector: corner pin, edge blend and
+    /// alignment grid. Shown by the native stage window.
+    #[serde(default, skip_serializing_if = "crate::Projection::is_default")]
+    pub projection: crate::Projection,
 }
 
 impl Stage {
@@ -483,6 +487,7 @@ impl Stage {
             width: default_stage_width(),
             height: default_stage_height(),
             screen: None,
+            projection: crate::Projection::default(),
         }
     }
 }
