@@ -29,7 +29,7 @@ mod waveform;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -59,6 +59,9 @@ pub struct MeterLevels {
     /// The loudness of the whole mix over about the last 400 ms (K-weighted,
     /// as BS.1770 measures it); `None` for silence.
     pub lufs: Option<f32>,
+    /// The highest sample each playing sound gave the mix since the last
+    /// reading, before the master, effects and output channels.
+    pub cues: Vec<(CueId, f32)>,
 }
 pub use waveform::{Waveform, waveform};
 
@@ -119,6 +122,8 @@ type FinishedCallback = Arc<dyn Fn(CueId) + Send + Sync>;
 struct Playing {
     /// Tells this voice apart from an earlier one of the same cue.
     serial: u64,
+    /// What the voice gives the mix, for the meters.
+    peak: Arc<AtomicU32>,
     /// What the voice was built from, to notice live edits.
     definition: AudioCue,
     channels: usize,
@@ -343,7 +348,24 @@ impl AudioOutput {
             peaks: self.take_peaks_db(),
             rms: squares.into_iter().map(db).collect(),
             lufs: lufs.filter(|lufs| *lufs > METER_FLOOR_DB),
+            cues: self.take_cue_peaks_db(),
         }
+    }
+
+    /// Peak level in dBFS of every sound playing, since the previous call.
+    fn take_cue_peaks_db(&self) -> Vec<(CueId, f32)> {
+        lock(&self.playing)
+            .iter()
+            .map(|(cue, playing)| {
+                let peak = f32::from_bits(playing.peak.swap(0, Ordering::Relaxed));
+                let db = if peak > 0.0 {
+                    (20.0 * peak.log10()).max(METER_FLOOR_DB)
+                } else {
+                    METER_FLOOR_DB
+                };
+                (*cue, db)
+            })
+            .collect()
     }
 
     /// Peak level in dBFS of every output channel since the previous call.
@@ -731,6 +753,7 @@ impl AudioOutput {
             cue,
             Playing {
                 serial: voice.serial,
+                peak: voice.peak_handle(),
                 // Not an audio cue: live edits leave it alone.
                 definition: AudioCue::default(),
                 channels: 1,
@@ -806,6 +829,7 @@ impl AudioOutput {
             cue,
             Playing {
                 serial: voice.serial,
+                peak: voice.peak_handle(),
                 definition: audio.clone(),
                 channels,
             },

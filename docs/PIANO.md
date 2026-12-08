@@ -190,8 +190,8 @@ Parità con QLab e poi oltre.
 ### Misura ed effetti
 - [ ] Meter peak, RMS e LUFS: per ogni canale di uscita ci sono picco e RMS
       (barra piena = RMS, barra tenue = picco) e la loudness momentanea del
-      mix (K-weighted su circa 400 ms) è nel pannello Audio. Mancano i meter
-      per singolo cue e per patch.
+      mix (K-weighted su circa 400 ms) è nel pannello Audio; ogni suono in
+      corsa ha il suo picco nei cue attivi. Mancano i meter per patch.
 - [x] Effetti integrati sulle uscite: EQ parametrico (fino a 8 bande: picco,
       shelf, passa alto e basso), compressore, limitatore con lookahead ed eco
       con feedback, in catena sul mix dopo il master e prima dei canali
@@ -239,8 +239,8 @@ Parità con QLab e poi oltre.
       graficamente (trascinando le barre).
 - [x] Cue cart: griglia di pulsanti per gli effetti a chiamata.
 - [ ] Pannello dei cue attivi: pausa, stop, avanzamento, tempo residuo e
-      "Sfuma" (comando `fade_out`, che non tocca lo show) ci sono. Mancano i
-      livelli dal vivo: serve un evento nuovo per il livello di un cue in corsa.
+      "Sfuma" (comando `fade_out`, che non tocca lo show) e il livello di ogni
+      suono in corsa (picco di ogni voce, nel messaggio `meters`) ci sono.
 - [ ] Pannello impostazioni dello show: nome, doppio GO e durata del panic
       ci sono (Impostazioni, Show). Mancano i cue di apertura e chiusura, che
       QLab non ha: da decidere quando partono (all'apertura dello show, alla
@@ -498,7 +498,8 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
   fermare il server (Diagnostica); mancano video e dispositivi di rete.
 - **Precaricamento**: i cue al playhead (e quelli nei gruppi al playhead)
   sono decodificati prima del GO. Manca la misura della latenza GO → suono.
-- **Meter**: picco, RMS e LUFS momentaneo per uscita. Mancano i meter per cue.
+- **Meter**: picco, RMS e LUFS momentaneo per uscita, e il picco di ogni
+  suono in corsa. Mancano i meter per patch.
 - **Forma d'onda**: disegno, inizio e fine trascinabili, cursore di
   riproduzione, fade disegnati, marcatori di slice (Alt+clic per tagliare,
   trascinabili) con le ripetizioni di ogni slice, zoom, uso da tastiera.

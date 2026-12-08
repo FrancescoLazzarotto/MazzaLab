@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use mazzalab_audio::MeterLevels;
-use mazzalab_core::Workspace;
+use mazzalab_core::{CueId, Workspace};
 use mazzalab_engine::Event;
 use mazzalab_server::{Output, ServerConfig};
 use mazzalab_show::Show;
@@ -26,6 +26,7 @@ impl Output for Loud {
             peaks: vec![-6.0, -12.0],
             rms: vec![-9.0, -15.5],
             lufs: Some(-18.5),
+            cues: vec![(CueId::from_u128(7), -3.5)],
         })
     }
 }
@@ -64,5 +65,9 @@ async fn clients_get_peaks_rms_and_loudness() {
     assert_eq!(message["peaks"], serde_json::json!([-6.0, -12.0]));
     assert_eq!(message["rms"], serde_json::json!([-9.0, -15.5]));
     assert_eq!(message["lufs"], -18.5);
+    assert_eq!(
+        message["cues"],
+        serde_json::json!([[CueId::from_u128(7).to_string(), -3.5]])
+    );
     server.stop().await;
 }

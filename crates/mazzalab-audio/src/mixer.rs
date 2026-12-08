@@ -379,6 +379,10 @@ pub struct Voice {
     pub(crate) cue: CueId,
     /// Tells voices of the same cue apart.
     pub(crate) serial: u64,
+    /// The highest sample this voice gave the mix since it was last read, as
+    /// float bits (which order like the numbers do for ones above zero).
+    /// Written by the audio thread alone, read and cleared by the meters.
+    peak: Arc<AtomicU32>,
     samples: Consumer<f32>,
     ended: Arc<AtomicBool>,
     channels: usize,
@@ -465,6 +469,7 @@ impl Voice {
         Self {
             cue: config.cue,
             serial: config.serial,
+            peak: Arc::new(AtomicU32::new(0)),
             samples,
             ended,
             channels: config.channels.clamp(1, MAX_CHANNELS),
@@ -576,9 +581,23 @@ impl Voice {
         Pull::Starved
     }
 
+    /// Where the meters read what this voice gives the mix.
+    pub(crate) fn peak_handle(&self) -> Arc<AtomicU32> {
+        Arc::clone(&self.peak)
+    }
+
     /// Adds this voice into `out` (interleaved). Returns `false` once the
     /// voice has finished and can be removed.
     fn mix(&mut self, out: &mut [f32], out_channels: usize) -> bool {
+        let mut peak = 0.0_f32;
+        let alive = self.mix_block(out, out_channels, &mut peak);
+        if peak > 0.0 {
+            self.peak.fetch_max(peak.to_bits(), Ordering::Relaxed);
+        }
+        alive
+    }
+
+    fn mix_block(&mut self, out: &mut [f32], out_channels: usize, peak: &mut f32) -> bool {
         self.follow_devamp();
         for frame in out.chunks_exact_mut(out_channels) {
             if self.paused {
@@ -621,6 +640,7 @@ impl Voice {
                 } else {
                     hermite(h0[channel], h1[channel], h2[channel], h3[channel], t)
                 } * gain;
+                *peak = peak.max(value.abs());
             }
             for route in &mut self.routes.items[..self.routes.count] {
                 if let Some(sample) = frame.get_mut(usize::from(route.output)) {
@@ -1116,6 +1136,31 @@ mod tests {
             )
             .collect();
         MixerCommand::Strips(Box::new(StripSettings::of(&channels, RATE)))
+    }
+
+    #[test]
+    fn each_voice_reports_the_highest_sample_it_gave_the_mix() {
+        let mut rig = rig(2);
+        let loud = voice(1, &vec![0.5_f32; 2 * 600], 2, RATE, 0.0);
+        let quiet = voice(2, &vec![0.5_f32; 2 * 600], 2, RATE, -12.0);
+        let (loud_peak, quiet_peak) = (loud.peak_handle(), quiet.peak_handle());
+        rig.commands.push(MixerCommand::Add(loud)).unwrap();
+        rig.commands.push(MixerCommand::Add(quiet)).unwrap();
+        // Before anything is mixed, nothing was given.
+        assert_eq!(loud_peak.load(Ordering::Relaxed), 0);
+        render(&mut rig, 400, 2);
+        let read = |peak: &AtomicU32| f32::from_bits(peak.swap(0, Ordering::Relaxed));
+        // Settled gains: half scale, and 12 dB under it (the level glide has
+        // ended well before the end of the block).
+        assert!((read(&loud_peak) - 0.5).abs() < 0.001);
+        assert!((read(&quiet_peak) - 0.5 * 0.2512).abs() < 0.001);
+        // Read once, cleared; a block that gives nothing leaves it at zero.
+        assert_eq!(read(&loud_peak), 0.0);
+        rig.commands
+            .push(MixerCommand::Pause(CueId::from_u128(1)))
+            .unwrap();
+        render(&mut rig, 100, 2);
+        assert_eq!(read(&loud_peak), 0.0);
     }
 
     #[test]

@@ -775,6 +775,7 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
               <StageMonitor connection={connection} settings={workspace.settings} />
             )}
             <ActiveCues
+              connection={connection}
               disabled={!canControl}
               others={others}
               running={status?.running ?? []}

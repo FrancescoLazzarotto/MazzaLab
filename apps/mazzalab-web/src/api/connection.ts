@@ -406,7 +406,7 @@ export class ShowConnection {
         for (const listener of this.eventListeners) listener(message.events);
         break;
       case "meters":
-        for (const listener of this.meterListeners) listener({ peaks: message.peaks, rms: message.rms, lufs: message.lufs });
+        for (const listener of this.meterListeners) listener({ peaks: message.peaks, rms: message.rms, lufs: message.lufs, cues: message.cues });
         break;
       case "audio":
         this.update({ audio: message.audio });

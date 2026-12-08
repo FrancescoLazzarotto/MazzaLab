@@ -1,11 +1,36 @@
+import { useEffect, useRef } from "react";
+import type { ShowConnection } from "../api/connection";
 import type { Cue, Id, RunningCue } from "../api/types";
 import { displayName, findCue } from "../cues";
 import { formatTime } from "../format";
 import { useI18n } from "../i18n";
 import { NO_OTHERS, duckLabel, type OthersState } from "../others";
 import { CueIcon, Icon } from "./icons";
+import { meterFraction } from "./Meters";
+
+/** What a playing sound gives the mix right now, as a thin bar under its progress. */
+function CueLevel({ connection, cue }: { connection: ShowConnection; cue: Id }) {
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      connection.onMeters(({ cues }) => {
+        const element = bar.current;
+        if (!element) return;
+        const db = cues?.find(([id]) => id === cue)?.[1] ?? -60;
+        element.style.width = `${meterFraction(db) * 100}%`;
+        element.classList.toggle("hot", db > -3);
+      }),
+    [connection, cue],
+  );
+  return (
+    <div className="cue-level" aria-hidden>
+      <div ref={bar} />
+    </div>
+  );
+}
 
 export function ActiveCues({
+  connection,
   running,
   cues,
   disabled = false,
@@ -15,6 +40,8 @@ export function ActiveCues({
   onStop,
   onFadeOut,
 }: {
+  /** Where the levels of playing sounds come from; without it there are none. */
+  connection?: ShowConnection;
   running: RunningCue[];
   cues: Cue[];
   disabled?: boolean;
@@ -77,6 +104,7 @@ export function ActiveCues({
                   style={fraction === null ? undefined : { width: `${fraction * 100}%` }}
                 />
               </div>
+              {connection && (cue.type === "audio" || cue.type === "mic") && <CueLevel connection={connection} cue={run.cue} />}
               <div className="active-foot">
                 <span>{formatTime(run.elapsed)}</span>
                 <span className="active-state">{t(`phase.${state}`)}</span>

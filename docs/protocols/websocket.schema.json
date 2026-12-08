@@ -33,12 +33,18 @@
         },
         {
           "title": "meters",
-          "description": "Peak level in dBFS of every audio output channel, sent while there is signal.",
+          "description": "Levels of the audio output, sent while there is signal: peak and RMS in dBFS of every channel, the loudness of the mix in LUFS, and the peak of each playing sound.",
           "type": "object",
           "required": ["type", "peaks"],
           "properties": {
             "type": { "const": "meters" },
-            "peaks": { "type": "array", "items": { "type": "number" } }
+            "peaks": { "type": "array", "items": { "type": "number" } },
+            "rms": { "type": "array", "items": { "type": "number" } },
+            "lufs": { "type": "number" },
+            "cues": {
+              "type": "array",
+              "items": { "type": "array", "prefixItems": [{ "$ref": "#/$defs/id" }, { "type": "number" }], "minItems": 2, "maxItems": 2 }
+            }
           }
         },
         {

@@ -1209,6 +1209,7 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
                     peaks: &levels.peaks,
                     rms: &levels.rms,
                     lufs: levels.lufs,
+                    cues: &levels.cues,
                 }),
                 Ok(Update::Audio(audio)) => send(&ServerMessage::Audio { audio: &audio }),
                 Ok(Update::Notice(notice)) => send(&ServerMessage::Notice { notice: &notice }),

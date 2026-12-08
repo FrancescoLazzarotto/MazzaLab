@@ -305,6 +305,8 @@ export interface MeterLevels {
   rms?: number[];
   /** The loudness of the mix over about the last 400 ms; absent for silence. */
   lufs?: number;
+  /** The peak of each playing sound since the previous message, as `[cue, dBFS]`. */
+  cues?: [Id, number][];
 }
 
 export interface AudioSettings {

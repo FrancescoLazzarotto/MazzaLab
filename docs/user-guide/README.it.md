@@ -234,7 +234,8 @@ successiva della lista.
 - **Panic** (Esc) sfuma e ferma tutto, nel *tempo di sfumo del panic* delle
   impostazioni.
 - **Cue attive** (pannello a destra) elenca quello che sta andando, con
-  avanzamento e tempo residuo, e pausa, ripresa e stop per ognuna. **Sfuma** su
+  avanzamento e tempo residuo, e pausa, ripresa e stop per ognuna; un suono o un
+  ingresso mic ha anche una sottile barra del livello sotto l'avanzamento. **Sfuma** su
   un suono o un video lo abbassa nel tempo di sfumo del panic e lo ferma, senza
   toccare lo show: per quando il cue che avrebbe dovuto farlo non esiste.
 - **Load**: un clic sulla forma d'onda di un cue audio lo carica a quel punto;

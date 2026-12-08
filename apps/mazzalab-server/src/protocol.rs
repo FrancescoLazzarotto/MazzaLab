@@ -28,6 +28,10 @@ pub enum ServerMessage<'a> {
         rms: &'a [f32],
         #[serde(skip_serializing_if = "Option::is_none")]
         lufs: Option<f32>,
+        /// The peak in dBFS each playing sound gave the mix since the
+        /// previous message, as `[cue, level]`.
+        #[serde(skip_serializing_if = "<[_]>::is_empty")]
+        cues: &'a [(CueId, f32)],
     },
     /// The audio output: sent on connect and whenever it changes.
     Audio { audio: &'a AudioStatus },
