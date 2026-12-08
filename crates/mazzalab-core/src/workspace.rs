@@ -428,6 +428,19 @@ pub struct FixtureGroup {
     pub members: Vec<String>,
 }
 
+/// A look kept under a name, for light commands to use as a value:
+/// `front wash @ $warm`.
+///
+/// Each line is a value (`#ff8000`, `50`) that goes to what the command
+/// selects, or `parameter @ value` (`pan @ 25`) for one parameter of the
+/// fixtures it selects, so that one palette can hold a colour or a position.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Palette {
+    pub name: String,
+    #[serde(default)]
+    pub lines: Vec<String>,
+}
+
 /// A screen the show puts video and text on: any client that opens the
 /// stage by name shows it, scaled to fit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -490,6 +503,9 @@ pub struct WorkspaceSettings {
     pub fixtures: Vec<Fixture>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fixture_groups: Vec<FixtureGroup>,
+    /// Looks kept under a name, used as `$name` where a command has a value.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub palettes: Vec<Palette>,
     /// The stages Video and Text cues go to; without any, there is one
     /// called "Main".
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -560,6 +576,7 @@ impl Default for WorkspaceSettings {
             dmx_outputs: Vec::new(),
             fixtures: Vec::new(),
             fixture_groups: Vec::new(),
+            palettes: Vec::new(),
             stages: Vec::new(),
             midi_controls: MidiControls::default(),
             ltc_input: None,

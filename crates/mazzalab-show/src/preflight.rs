@@ -57,7 +57,7 @@ pub fn check(workspace: &Workspace, base_dir: &Path) -> Vec<Issue> {
 pub fn check_with(workspace: &Workspace, exists: &dyn Fn(&Path) -> bool) -> Vec<Issue> {
     let mut issues = Vec::new();
     let settings = &workspace.settings;
-    let patch = Patch::new(&settings.fixtures, &settings.fixture_groups);
+    let patch = Patch::of(settings);
     let cues: Vec<&Cue> = workspace.cues().collect();
 
     for cue in &cues {

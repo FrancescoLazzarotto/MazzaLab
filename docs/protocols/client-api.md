@@ -404,6 +404,13 @@ so looks build on each other. Lines that cannot be read are reported as a
 notice and the rest of the cue still runs. Stopping a cue, or a panic, does
 not change the lights: a cue with `all @ out` is a blackout.
 
+`workspace.settings.palettes` holds looks under a name, `{ name, lines }`, for a
+command to use as its value: `front wash @ $warm` (names ignore case and
+spacing). A line of a palette is a value, which goes to what the command
+selects, or `parameter @ value` for that parameter of the selected fixtures
+(only fixtures and groups, not bare addresses). A palette cannot use another;
+an unknown or empty one makes the line unreadable.
+
 A line may instead be an effect, `selection effect kind [rate hz] [period s]
 [depth %] [spread %]`, with kind `sine`, `ramp`, `square`, `chase` or `random`
 (rate 0.01 to 20, default 1 Hz; depth and spread 0 to 100, default 100 and 0).

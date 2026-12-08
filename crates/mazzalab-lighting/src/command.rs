@@ -1,6 +1,6 @@
 //! The text of light cues: `selection @ level`.
 
-use mazzalab_core::{Fixture, FixtureGroup, WorkspaceSettings};
+use mazzalab_core::{Fixture, FixtureGroup, Palette, WorkspaceSettings};
 use thiserror::Error;
 
 use crate::UNIVERSE_SIZE;
@@ -49,6 +49,14 @@ pub enum LightError {
     NoChannels,
     #[error("{0}")]
     BadEffect(String),
+    #[error("{0:?} is not a palette of the show")]
+    UnknownPalette(String),
+    #[error("the palette {0:?} has no lines")]
+    EmptyPalette(String),
+    #[error("a palette cannot use another palette ({0:?})")]
+    NestedPalette(String),
+    #[error("{0:?} is not a fixture or group: a palette parameter needs fixtures")]
+    PaletteNeedsFixtures(String),
 }
 
 /// One line of a Light cue: a look to set, or an effect on it.
@@ -203,16 +211,26 @@ enum Term<'a> {
 pub struct Patch<'a> {
     pub fixtures: &'a [Fixture],
     pub groups: &'a [FixtureGroup],
+    pub palettes: &'a [Palette],
 }
 
 impl<'a> Patch<'a> {
     pub fn new(fixtures: &'a [Fixture], groups: &'a [FixtureGroup]) -> Self {
-        Self { fixtures, groups }
+        Self {
+            fixtures,
+            groups,
+            palettes: &[],
+        }
+    }
+
+    /// The same patch with palettes, called as `$name` in the place of a value.
+    pub fn with_palettes(self, palettes: &'a [Palette]) -> Self {
+        Self { palettes, ..self }
     }
 
     /// The show's own patch.
     pub fn of(settings: &'a WorkspaceSettings) -> Self {
-        Self::new(&settings.fixtures, &settings.fixture_groups)
+        Self::new(&settings.fixtures, &settings.fixture_groups).with_palettes(&settings.palettes)
     }
 
     /// The fixtures a name stands for: the fixture itself, or every fixture
@@ -423,10 +441,58 @@ impl<'a> Patch<'a> {
     }
 
     fn parse_look(&self, line: &str) -> Result<Vec<Assignment>, LightError> {
+        self.parse_value_line(line, true)
+    }
+
+    /// A palette's lines, on a selection.
+    fn palette(&self, selection: &str, name: &str) -> Result<Vec<Assignment>, LightError> {
+        let key = normalize(name);
+        let palette = self
+            .palettes
+            .iter()
+            .find(|palette| normalize(&palette.name) == key)
+            .ok_or_else(|| LightError::UnknownPalette(name.to_owned()))?;
+        let lines: Vec<&str> = palette
+            .lines
+            .iter()
+            .map(|line| line.trim())
+            .filter(|line| !line.is_empty())
+            .collect();
+        if lines.is_empty() {
+            return Err(LightError::EmptyPalette(palette.name.clone()));
+        }
+        let mut assignments = Vec::new();
+        for line in lines {
+            let command = match line.split_once('@').or_else(|| line.split_once('=')) {
+                // One parameter of each term, which has to be a fixture.
+                Some((parameter, value)) => {
+                    let mut terms = Vec::new();
+                    for part in selection.split('+').flat_map(split_and) {
+                        if matches!(self.term(part)?, Term::Slots(_)) {
+                            return Err(LightError::PaletteNeedsFixtures(part.trim().to_owned()));
+                        }
+                        terms.push(format!("{}.{}", part.trim(), parameter.trim()));
+                    }
+                    format!("{} @ {}", terms.join(" + "), value.trim())
+                }
+                None => format!("{} @ {line}", selection.trim()),
+            };
+            assignments.extend(self.parse_value_line(&command, false)?);
+        }
+        Ok(assignments)
+    }
+
+    fn parse_value_line(&self, line: &str, palettes: bool) -> Result<Vec<Assignment>, LightError> {
         let (selection, value) = line
             .split_once('@')
             .or_else(|| line.split_once('='))
             .ok_or(LightError::NoLevel)?;
+        if let Some(name) = value.trim().strip_prefix('$') {
+            if !palettes {
+                return Err(LightError::NestedPalette(format!("${name}")));
+            }
+            return self.palette(selection, name.trim());
+        }
         let value = read_value(value)?;
         let mut terms = Vec::new();
         for part in selection.split('+').flat_map(split_and) {
@@ -893,6 +959,60 @@ mod tests {
             patch.parse("cyc.red @ #ffffff"),
             Err(LightError::ColourNeedsFixtures("cyc.red".into()))
         );
+    }
+
+    #[test]
+    fn palettes_stand_for_values_and_parameters() {
+        let (fixtures, groups) = rig();
+        let palette = |name: &str, lines: &[&str]| Palette {
+            name: name.into(),
+            lines: lines.iter().map(|line| (*line).to_owned()).collect(),
+        };
+        let palettes = vec![
+            palette("Warm", &["#ff8000"]),
+            palette("Half", &["50"]),
+            palette("Stage Left", &["pan @ 25", "tilt @ 60", ""]),
+            palette("Empty", &["", "  "]),
+            palette("Loop", &["$warm"]),
+        ];
+        let patch = Patch::new(&fixtures, &groups).with_palettes(&palettes);
+
+        // A palette of a value is that value; names ignore case and spacing.
+        assert_eq!(set(&patch, "cyc @ $WARM"), set(&patch, "cyc @ #ff8000"));
+        assert_eq!(
+            set(&patch, "front wash @ $ half"),
+            set(&patch, "front wash @ 50")
+        );
+        // Parameters go to each fixture it selects.
+        assert_eq!(
+            set(&patch, "spot @ $stage left"),
+            [(2, 101, 0.25), (2, 102, 0.6)]
+        );
+        assert_eq!(set(&patch, "spot @ $stage left"), {
+            let mut both = set(&patch, "spot.pan @ 25");
+            both.extend(set(&patch, "spot.tilt @ 60"));
+            both
+        });
+        // Mistakes say what is wrong.
+        let explain = |line: &str| patch.parse(line).unwrap_err();
+        assert_eq!(
+            explain("cyc @ $nope"),
+            LightError::UnknownPalette("nope".into())
+        );
+        assert_eq!(
+            explain("cyc @ $empty"),
+            LightError::EmptyPalette("Empty".into())
+        );
+        assert_eq!(
+            explain("cyc @ $loop"),
+            LightError::NestedPalette("$warm".into())
+        );
+        assert_eq!(
+            explain("1 thru 3 @ $stage left"),
+            LightError::PaletteNeedsFixtures("1 thru 3".into())
+        );
+        // Without palettes, a name is not a level.
+        assert!(Patch::new(&fixtures, &groups).parse("cyc @ $warm").is_err());
     }
 
     #[test]

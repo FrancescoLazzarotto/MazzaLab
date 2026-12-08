@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Fixture, FixtureGroup } from "../api/types";
+import type { Fixture, FixtureGroup, Palette } from "../api/types";
 import {
   FIXTURE_TYPES,
   clashes,
@@ -24,12 +24,16 @@ import { Icon } from "./icons";
 export function FixturesTab({
   fixtures,
   groups,
-  onChange,
+  palettes,
+  onChange: change,
 }: {
   fixtures: Fixture[];
   groups: FixtureGroup[];
-  onChange: (fixtures: Fixture[], groups: FixtureGroup[]) => void;
+  palettes: Palette[];
+  onChange: (fixtures: Fixture[], groups: FixtureGroup[], palettes: Palette[]) => void;
 }) {
+  const onChange = (fixtures: Fixture[], groups: FixtureGroup[]) => change(fixtures, groups, palettes);
+  const setPalettes = (next: Palette[]) => change(fixtures, groups, next);
   const { t } = useI18n();
   const picker = useRef<HTMLInputElement>(null);
   // A fixture read from the Open Fixture Library that has several modes waits for one to be chosen.
@@ -323,6 +327,50 @@ export function FixturesTab({
         </button>
       </div>
       <p className="hint">{t("settings.fixturesHint")}</p>
+
+      <h3>{t("settings.palettes")}</h3>
+      {palettes.length === 0 && <p className="placeholder">{t("settings.noPalettes")}</p>}
+      {palettes.map((palette, index) => (
+        <div className="group-row" key={index}>
+          <TextField
+            label={t("settings.patchName")}
+            value={palette.name}
+            onCommit={(name) =>
+              name.trim() && setPalettes(palettes.map((p, at) => (at === index ? { ...p, name: name.trim() } : p)))
+            }
+          />
+          <TextField
+            label={t("settings.paletteLines")}
+            value={(palette.lines ?? []).join("\n")}
+            multiline
+            code
+            placeholder="#ff8000"
+            onCommit={(text) =>
+              setPalettes(palettes.map((p, at) => (at === index ? { ...p, lines: text.split("\n").map((line) => line.trim()).filter(Boolean) } : p)))
+            }
+          />
+          <button
+            className="icon-button quiet"
+            title={t("action.delete")}
+            onClick={() => setPalettes(palettes.filter((_, at) => at !== index))}
+          >
+            <Icon name="trash" size={14} />
+          </button>
+        </div>
+      ))}
+      <div>
+        <button
+          onClick={() => {
+            let n = palettes.length + 1;
+            while (palettes.some((p) => normalize(p.name) === normalize(`${t("settings.palette")} ${n}`))) n += 1;
+            setPalettes([...palettes, { name: `${t("settings.palette")} ${n}`, lines: [] }]);
+          }}
+        >
+          <Icon name="plus" size={12} />
+          {t("settings.addPalette")}
+        </button>
+      </div>
+      <p className="hint">{t("settings.palettesHint")}</p>
     </div>
   );
 }

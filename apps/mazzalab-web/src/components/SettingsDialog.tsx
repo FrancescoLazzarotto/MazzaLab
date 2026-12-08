@@ -190,7 +190,8 @@ export function SettingsDialog({
             <FixturesTab
               fixtures={settings.fixtures ?? []}
               groups={settings.fixture_groups ?? []}
-              onChange={(fixtures, fixture_groups) => set({ fixtures, fixture_groups })}
+              palettes={settings.palettes ?? []}
+              onChange={(fixtures, fixture_groups, palettes) => set({ fixtures, fixture_groups, palettes })}
             />
           )}
           {tab === "passcodes" && canEdit && <PasscodesTab passcodes={settings.passcodes ?? []} onChange={(passcodes) => set({ passcodes })} />}

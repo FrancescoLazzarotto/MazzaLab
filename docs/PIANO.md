@@ -339,7 +339,8 @@ Parità con QLab e poi oltre.
       dei file `.json` della Open Fixture Library (modalità, canali fini,
       nomi dei parametri); mancano le fixture a matrice e GDTF.
 - [x] Light cue con comandi testuali in stile console (`1 thru 10 @ 50`),
-      fixture e gruppi per nome, parametri e colori. Mancano palette e
+      fixture e gruppi per nome, parametri e colori. Palette con nome
+      (`front wash @ $warm`, anche per un parametro: `pan @ 25`). Mancano i
       tempi per parametro.
 - [ ] Effetti: fatti chase, onde (sine, ramp, square) e random, come righe
       `selezione effect tipo rate/depth/spread` di un cue Luce con "mantieni la
@@ -524,7 +525,7 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
   (`front wash @ 75`, `spot.pan @ 50`, `cyc @ #ff8000`, CMY compreso).
   Import delle fixture dalla Open Fixture Library e programmer nel pannello
   DMX; effetti chase, onde e random sulle scene mantenute. Mancano
-  interfacce DMX USB, RDM, import GDTF, fixture a matrice e palette.
+  interfacce DMX USB, RDM, import GDTF e fixture a matrice.
 - **MIDI**: in uscita note, CC, program change, SysEx e MSC verso le
   patch MIDI dello show; in ingresso note, CC, program change e MSC da
   tutti gli ingressi; il MIDI File cue suona file MIDI standard.

@@ -356,6 +356,15 @@ normali conta come un livello. Fermare il cue fa sfumare le sue intensità nella
 sua *durata*, toglie subito i colori, e le scene sotto tornano visibili. Un cue
 mantenuto dura finché non lo fermi, quindi un gruppo o un follow non lo aspetta.
 
+Le **palette** tengono una scena sotto un nome. In Impostazioni, scheda Fixture,
+una palette ha una riga per valore: un valore (`#ff8000`, `50`), che va a quello
+che il comando seleziona, oppure `parametro @ valore` (`pan @ 25`), che va a quel
+parametro delle fixture selezionate: una palette può quindi tenere un colore o
+una posizione. Un comando la usa come valore, `front wash @ $warm` o
+`spot @ $stage left` (maiuscole e spazi non contano). Una palette non può usarne
+un'altra, e una con un parametro vuole fixture o gruppi, non indirizzi nudi.
+Cambiare una palette cambia tutti i cue che la usano, la volta dopo che girano.
+
 Un cue mantenuto può anche muovere la scena con gli **effetti**, uno per riga:
 `selezione effect tipo [rate hz] [period secondi] [depth %] [spread %]`, dove il
 tipo è `sine`, `ramp`, `square`, `chase` o `random`. Un effetto non imposta un

@@ -709,7 +709,7 @@ components:
           type: object
           description: |
             The show's settings: `audio`, `network_patches`, `midi_patches`,
-            `dmx_outputs`, `fixtures`, `fixture_groups`, `stages`, `midi_controls`,
+            `dmx_outputs`, `fixtures`, `fixture_groups`, `palettes`, `stages`, `midi_controls`,
             `ltc_input`, `msc_device_id`, `cue_templates`, `passcodes`, and the
             panic and double GO times. See `client-api.md`.
           additionalProperties: true

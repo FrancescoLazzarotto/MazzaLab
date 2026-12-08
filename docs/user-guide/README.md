@@ -344,6 +344,15 @@ counts as a layer too. Stopping the cue fades its intensities out over its
 *duration*, drops its colours at once, and the looks under it show again. A held
 cue runs until it is stopped, so a group or a follow does not wait for it.
 
+**Palettes** keep a look under a name. In Settings, Fixtures tab, a palette has
+one line per value: a value (`#ff8000`, `50`), which goes to whatever the command
+selects, or `parameter @ value` (`pan @ 25`), which goes to that parameter of the
+selected fixtures, so one palette can hold a colour or a position. A command uses
+it as the value, `front wash @ $warm` or `spot @ $stage left` (case and spacing
+do not matter). A palette cannot use another palette, and one with a parameter
+needs fixtures or groups, not bare addresses. Changing a palette changes every
+cue that uses it the next time the cue runs.
+
 A held cue can also move its look with **effects**, one per line:
 `selection effect kind [rate hz] [period seconds] [depth %] [spread %]`, where
 the kind is `sine`, `ramp`, `square`, `chase` or `random`. An effect does not set

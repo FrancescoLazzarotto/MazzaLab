@@ -405,6 +405,13 @@ export interface FixtureGroup {
   members?: string[];
 }
 
+/** A look kept under a name, used as `$name` where a light command has a value. */
+export interface Palette {
+  name: string;
+  /** A value (`#ff8000`, `50`), or `parameter @ value` (`pan @ 25`), one per line. */
+  lines?: string[];
+}
+
 /** A lit DMX slot: universe, address and value (1–255). */
 export type DmxLevel = [number, number, number];
 
@@ -466,6 +473,7 @@ export interface WorkspaceSettings {
   dmx_outputs?: DmxOutput[];
   fixtures?: Fixture[];
   fixture_groups?: FixtureGroup[];
+  palettes?: Palette[];
   stages?: Stage[];
   midi_controls?: MidiControls;
   /** An audio input LTC is read from; absent listens to none. */

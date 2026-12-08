@@ -31,5 +31,5 @@ pub use workspace::{
     AudioSettings, Container, CueList, CueTemplate, DmxOutput, DmxProtocol, EffectKind, EqBand,
     EqShape, Fixture, FixtureGroup, LtcInput, MAX_CHANNEL_DELAY_MS, MAX_ECHO_MS, MAX_EQ_BANDS,
     MAX_NORMALIZE_DB, MidiControls, MidiPatch, NetworkPatch, NetworkProtocol, OutputChannel,
-    OutputEffect, Passcode, Stage, Workspace, WorkspaceSettings,
+    OutputEffect, Palette, Passcode, Stage, Workspace, WorkspaceSettings,
 };
