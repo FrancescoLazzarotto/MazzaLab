@@ -171,6 +171,8 @@ pub enum ShowError {
     NothingToUndo,
     #[error("nothing to redo")]
     NothingToRedo,
+    #[error("cue {0} is locked")]
+    Locked(CueId),
     #[error("only editing commands can be batched")]
     NotAnEdit,
     #[error("{0}")]
@@ -743,21 +745,43 @@ impl Show {
 /// Applies one editing command to the workspace.
 fn apply_edit(workspace: &mut Workspace, command: Command) -> Result<(), ShowError> {
     match command {
-        Command::UpdateCue { cue } => update_cue(workspace, cue),
+        Command::UpdateCue { cue } => {
+            // A locked cue is unlocked by an update that says so, and only by it.
+            if cue.locked {
+                refuse_if_locked(workspace, cue.id)?;
+            }
+            update_cue(workspace, cue)
+        }
         Command::InsertCue {
             container,
             index,
             cue,
-        } => insert_cue(workspace, container, index, cue),
-        Command::DeleteCue { cue } => workspace
-            .remove_cue(cue)
-            .map(drop)
-            .ok_or(ShowError::UnknownCue(cue)),
+        } => {
+            if let Container::Group(group) = container {
+                refuse_if_locked(workspace, group)?;
+            }
+            insert_cue(workspace, container, index, cue)
+        }
+        Command::DeleteCue { cue } => {
+            refuse_if_locked_within(workspace, cue)?;
+            refuse_if_in_locked_group(workspace, cue)?;
+            workspace
+                .remove_cue(cue)
+                .map(drop)
+                .ok_or(ShowError::UnknownCue(cue))
+        }
         Command::MoveCue {
             cue,
             container,
             index,
-        } => move_cue(workspace, cue, container, index),
+        } => {
+            refuse_if_locked(workspace, cue)?;
+            refuse_if_in_locked_group(workspace, cue)?;
+            if let Container::Group(group) = container {
+                refuse_if_locked(workspace, group)?;
+            }
+            move_cue(workspace, cue, container, index)
+        }
         Command::AddCueList { name, cart } => {
             workspace.cue_lists.push(CueList::new(name).with_cart(cart));
             Ok(())
@@ -792,10 +816,53 @@ fn apply_edit(workspace: &mut Workspace, command: Command) -> Result<(), ShowErr
     }
 }
 
+/// An error if the cue is locked (an unknown cue is left to the command).
+fn refuse_if_locked(workspace: &Workspace, cue: CueId) -> Result<(), ShowError> {
+    match workspace.find_cue(cue) {
+        Some(found) if found.locked => Err(ShowError::Locked(cue)),
+        _ => Ok(()),
+    }
+}
+
+/// An error if the cue stands inside a locked group, whose cues are then
+/// neither taken out nor moved about.
+fn refuse_if_in_locked_group(workspace: &Workspace, cue: CueId) -> Result<(), ShowError> {
+    fn holds(group: &Cue, cue: CueId) -> bool {
+        group
+            .children()
+            .iter()
+            .any(|child| child.id == cue || holds(child, cue))
+    }
+    match workspace
+        .cues()
+        .find(|group| group.locked && holds(group, cue))
+    {
+        Some(group) => Err(ShowError::Locked(group.id)),
+        None => Ok(()),
+    }
+}
+
+/// An error if the cue, or any cue inside it, is locked.
+fn refuse_if_locked_within(workspace: &Workspace, cue: CueId) -> Result<(), ShowError> {
+    fn first_locked(cue: &Cue) -> Option<CueId> {
+        if cue.locked {
+            return Some(cue.id);
+        }
+        cue.children().iter().find_map(first_locked)
+    }
+    match workspace.find_cue(cue).and_then(first_locked) {
+        Some(locked) => Err(ShowError::Locked(locked)),
+        None => Ok(()),
+    }
+}
+
 fn set_numbers(
     workspace: &mut Workspace,
     numbers: Vec<(CueId, Option<String>)>,
 ) -> Result<(), ShowError> {
+    for (cue, _) in &numbers {
+        refuse_if_locked(workspace, *cue)?;
+    }
     // Clear first, so a cue can take the number another one is giving up.
     for (cue, _) in &numbers {
         workspace

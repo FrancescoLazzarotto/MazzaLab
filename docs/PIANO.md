@@ -448,7 +448,8 @@ Parità con QLab e poi oltre.
       ruoli view, control, edit) e ora si vede chi è connesso e quale cue ha
       aperto per modificarlo (un segno sul cue e le iniziali nella barra, nome
       scelto in Impostazioni). È una cortesia, non un blocco: niente viene
-      rifiutato. Mancano utenti con account e un blocco vero per cue.
+      rifiutato. Il blocco per cue c'è (`locked`: non si modifica, sposta né elimina, e salva con lo
+      show); mancano gli utenti con account.
 - [x] Modalità show che rende i collaboratori solo spettatori: il lucchetto
       nella barra blocca lo show contro le modifiche di tutti (restano la
       conduzione e la vista), chi potrebbe modificare lo sblocca; sta in

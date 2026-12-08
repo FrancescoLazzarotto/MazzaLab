@@ -900,3 +900,99 @@ fn fading_a_cue_out_is_a_command_and_not_an_edit() {
         serde_json::from_value(json!({"command": "fade_out", "cue": id(1)})).unwrap();
     assert!(matches!(command, Command::FadeOut { duration: None, .. }));
 }
+
+#[test]
+fn a_locked_cue_cannot_be_changed_moved_or_deleted_but_still_runs() {
+    let mut show = show();
+    let mut locked = show.workspace().find_cue(id(1)).unwrap().clone();
+    locked.locked = true;
+    show.execute(Command::UpdateCue {
+        cue: locked.clone(),
+    })
+    .unwrap();
+
+    // Nothing that changes it goes through.
+    let mut renamed = locked.clone();
+    renamed.name = "Other".into();
+    assert_eq!(
+        show.execute(Command::UpdateCue { cue: renamed }),
+        Err(ShowError::Locked(id(1)))
+    );
+    assert_eq!(
+        show.execute(Command::DeleteCue { cue: id(1) }),
+        Err(ShowError::Locked(id(1)))
+    );
+    assert_eq!(
+        show.execute(Command::MoveCue {
+            cue: id(1),
+            container: Container::List(LIST),
+            index: Some(2),
+        }),
+        Err(ShowError::Locked(id(1)))
+    );
+    assert_eq!(
+        show.execute(Command::SetNumbers {
+            numbers: vec![(id(1), Some("9".into()))],
+        }),
+        Err(ShowError::Locked(id(1)))
+    );
+    // A batch with it in is refused whole.
+    let before = show.workspace().clone();
+    assert!(
+        show.execute(Command::Batch {
+            commands: vec![
+                Command::DeleteCue { cue: id(2) },
+                Command::DeleteCue { cue: id(1) },
+            ],
+        })
+        .is_err()
+    );
+    assert_eq!(show.workspace(), &before);
+
+    // It still runs.
+    show.execute(Command::Go { list: None }).unwrap();
+    assert!(show.engine().is_active(id(1)));
+
+    // An update that unlocks it is how it is let go.
+    let mut open = locked;
+    open.locked = false;
+    open.name = "Other".into();
+    show.execute(Command::UpdateCue { cue: open }).unwrap();
+    show.execute(Command::DeleteCue { cue: id(1) }).unwrap();
+}
+
+#[test]
+fn a_locked_group_keeps_its_cues_where_they_are() {
+    let mut show = show();
+    let mut group = show.workspace().find_cue(id(10)).unwrap().clone();
+    group.locked = true;
+    show.execute(Command::UpdateCue { cue: group }).unwrap();
+
+    assert_eq!(
+        show.execute(Command::DeleteCue { cue: id(11) }),
+        Err(ShowError::Locked(id(10)))
+    );
+    assert_eq!(
+        show.execute(Command::InsertCue {
+            container: Container::Group(id(10)),
+            index: None,
+            cue: wait(30, 1),
+        }),
+        Err(ShowError::Locked(id(10)))
+    );
+    assert_eq!(
+        show.execute(Command::MoveCue {
+            cue: id(1),
+            container: Container::Group(id(10)),
+            index: None,
+        }),
+        Err(ShowError::Locked(id(10)))
+    );
+    // Deleting the whole group, with a locked one in it or being it, is refused too.
+    assert_eq!(
+        show.execute(Command::DeleteCue { cue: id(10) }),
+        Err(ShowError::Locked(id(10)))
+    );
+    // A cue outside is free.
+    show.execute(Command::DeleteCue { cue: id(2) }).unwrap();
+}

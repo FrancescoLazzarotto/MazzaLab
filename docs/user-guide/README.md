@@ -533,7 +533,10 @@ is refused, and the last change wins. For the show itself there is a real
 lock: the padlock in the top bar locks the show against changes by everyone (a
 bigger version of show mode, which only protects one screen). While it is locked
 no one can edit or save, though everyone can still run the show; anyone who could
-edit can unlock it, and it ends when the server restarts.
+edit can unlock it, and it ends when the server restarts. A single cue can be
+locked too, with the padlock at the top of the inspector: no one can change,
+move, renumber or delete it (nor, for a group, take cues out of it or put them
+into it) until it is unlocked, and it still runs. The lock is saved with the show.
 
 Media can be added from a tablet in the Media panel (if its passcode may edit).
 

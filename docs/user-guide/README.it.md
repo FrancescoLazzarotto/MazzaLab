@@ -556,7 +556,10 @@ per sbaglio: niente viene rifiutato, e vale l'ultima modifica. Per lo show inter
 vero: il lucchetto nella barra in alto blocca lo show contro le modifiche di tutti
 (una modalità show più forte, che protegge uno schermo solo). Finché è bloccato
 nessuno può modificare né salvare, ma tutti possono condurre lo show; chiunque
-potesse modificare può sbloccarlo, e finisce quando il server riparte.
+potesse modificare può sbloccarlo, e finisce quando il server riparte. Si può bloccare anche un singolo cue, col
+lucchetto in cima all'ispettore: nessuno può modificarlo, spostarlo, rinumerarlo
+o eliminarlo (né, per un gruppo, togliere cue o metterne) finché non è sbloccato, e
+vale comunque per la conduzione. Il blocco si salva con lo show.
 
 I media si possono aggiungere da un tablet nel pannello Media (se il suo codice
 può modificare).

@@ -166,6 +166,11 @@ An audio cue's `matrix` is `matrix[file channel][output]` in dB, with
 other files go channel for channel. `fade_in` and `fade_out` are built into
 the cue; `level_db` and `matrix` can be changed while the cue plays.
 
+A cue with `locked: true` is refused every command that would change, move,
+renumber or delete it (and, for a group, add cues to it or take them out), with
+the error `cue … is locked`; running it is not refused. `update_cue` with
+`locked` false unlocks it.
+
 An audio cue's `rate` changes speed and pitch together, as on a tape; with
 `keep_pitch` set it changes the speed alone (time-stretching, from 0.25 to 4).
 

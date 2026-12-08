@@ -265,6 +265,10 @@ export function CueList({
                     <span className={problem === "not_supported" ? "problem soft" : "problem"} title={t(`problem.${problem}`)}>
                       <Icon name="warning" size={13} />
                     </span>
+                  ) : cue.locked ? (
+                    <span className="locked-mark" title={t("inspector.locked")}>
+                      <Icon name="lock" size={12} />
+                    </span>
                   ) : cue.flagged ? (
                     <span className="flag">
                       <Icon name="flag" size={13} />

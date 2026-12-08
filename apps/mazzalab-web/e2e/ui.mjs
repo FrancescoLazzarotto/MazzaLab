@@ -130,6 +130,14 @@ try {
   await eventually(async () => (await access()).locked === null && (await access()).edit === true, "the show unlocked");
   await page.getByRole("button", { name: "Edit", exact: true }).waitFor({ timeout: 5000 });
 
+  // A locked cue cannot be changed, and the inspector goes still.
+  await page.getByTitle("Lock the cue: nobody can change, move or delete it").click();
+  await eventually(async () => (await cues()).some((cue) => cue.locked === true), "a cue locked");
+  await page.getByTitle("Unlock the cue").waitFor({ timeout: 5000 });
+  if ((await page.locator(".inspector-body").getAttribute("disabled")) === null) fail("the inspector of a locked cue can still be edited");
+  await page.getByTitle("Unlock the cue").click();
+  await eventually(async () => (await cues()).every((cue) => cue.locked !== true), "the cue unlocked");
+
   // The programmer: with a DMX output, a line runs at once and can be recorded into the selected Light cue.
   const settings = (await (await fetch(`${base}/api/snapshot`)).json()).workspace.settings;
   settings.dmx_outputs = [{ universe: 1, protocol: "art_net", host: "127.0.0.1:6454", net_universe: 0 }];

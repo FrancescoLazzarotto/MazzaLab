@@ -118,13 +118,23 @@ export function Inspector({
             <Icon name="warning" size={13} /> {t(`problem.${problem}`)}
           </span>
         )}
+        {editable && (
+          <button
+            className={cue.locked ? "icon-button locked" : "icon-button quiet"}
+            aria-pressed={cue.locked ?? false}
+            title={cue.locked ? t("inspector.unlock") : t("inspector.lock")}
+            onClick={() => set({ locked: cue.locked ? undefined : true })}
+          >
+            <Icon name="lock" size={13} />
+          </button>
+        )}
         <span className="inspector-title">
           <CueIcon type={cue.type} size={14} />
           <span className="inspector-number">{cue.number ?? "–"}</span>
           <span className="inspector-name">{displayName(cue)}</span>
         </span>
       </header>
-      <fieldset className="inspector-body" disabled={!editable}>
+      <fieldset className="inspector-body" disabled={!editable || cue.locked === true}>
         {current === "basics" && <Basics cue={cue} allCues={allCues} set={set} />}
         {current === "time" && cue.type === "audio" && (
           <AudioTime

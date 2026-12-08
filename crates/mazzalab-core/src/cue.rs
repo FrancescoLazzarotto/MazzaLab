@@ -295,6 +295,10 @@ pub struct Cue {
     pub skip_if_disarmed: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub flagged: bool,
+    /// Nobody can change, move or delete the cue (nor, for a group, put
+    /// cues into it) until it is unlocked. It still runs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// The cue acted upon by fade and control cues.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<CueId>,
@@ -362,6 +366,7 @@ impl Cue {
             armed: true,
             skip_if_disarmed: false,
             flagged: false,
+            locked: false,
             target: None,
             triggers: Triggers::default(),
             others: None,

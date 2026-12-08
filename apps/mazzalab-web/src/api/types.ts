@@ -39,6 +39,8 @@ interface CueBase {
   armed?: boolean;
   skip_if_disarmed?: boolean;
   flagged?: boolean;
+  /** Nobody can change, move or delete the cue until it is unlocked; it still runs. */
+  locked?: boolean;
   target?: Id;
   triggers?: Triggers;
 }

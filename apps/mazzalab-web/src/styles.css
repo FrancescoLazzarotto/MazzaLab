@@ -3901,3 +3901,8 @@ kbd {
   width: 100%;
   min-width: 0;
 }
+
+.locked-mark {
+  display: inline-flex;
+  color: var(--warn);
+}
