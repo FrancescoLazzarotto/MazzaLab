@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_SPAN, bucketsFor, clampView, dragFade, panView, pinchView, timeToX, wholeFile, xToTime, zoomLevel, zoomView } from "./waveView";
+import { MIN_SPAN, bucketsFor, clampView, dragFade, panView, pinchView, stepPosition, timeToX, wholeFile, xToTime, zoomLevel, zoomView } from "./waveView";
 
 describe("waveform view", () => {
   it("starts on the whole file", () => {
@@ -61,5 +61,23 @@ describe("waveform view", () => {
     expect(dragFade("fadeIn", 9, 1, 9, 0, 3)).toEqual({ fade_in: 5, fade_out: 3 });
     expect(dragFade("fadeOut", 7, 1, 9, 2, 0)).toEqual({ fade_in: 2, fade_out: 2 });
     expect(dragFade("fadeOut", 1, 1, 9, 2, 0)).toEqual({ fade_in: 2, fade_out: 6 });
+  });
+});
+
+describe("moving around the waveform by keyboard", () => {
+  it("steps by a second, a tenth with Shift and ten with Ctrl, inside the part that plays", () => {
+    expect(stepPosition(5, 2, 20, "ArrowRight", {})).toBe(6);
+    expect(stepPosition(5, 2, 20, "ArrowLeft", {})).toBe(4);
+    expect(stepPosition(5, 2, 20, "ArrowRight", { shiftKey: true })).toBe(5.1);
+    expect(stepPosition(5, 2, 20, "ArrowRight", { ctrlKey: true })).toBe(15);
+    expect(stepPosition(5, 2, 20, "ArrowRight", { metaKey: true })).toBe(15);
+    expect(stepPosition(5, 2, 20, "ArrowLeft", { ctrlKey: true })).toBe(2);
+    expect(stepPosition(19.5, 2, 20, "ArrowRight", {})).toBe(20);
+  });
+
+  it("goes to the ends with Home and End and ignores other keys", () => {
+    expect(stepPosition(5, 2, 20, "Home", {})).toBe(2);
+    expect(stepPosition(5, 2, 20, "End", {})).toBe(20);
+    expect(stepPosition(5, 2, 20, "a", {})).toBeNull();
   });
 });

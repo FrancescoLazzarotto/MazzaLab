@@ -4,7 +4,7 @@ import type { AudioCue, RunningCue, SliceMarker, Waveform as WaveformData } from
 import { formatTime } from "../format";
 import { useI18n } from "../i18n";
 import { addMarker, firstReach, locate, markers, segments } from "../slices";
-import { bucketsFor, dragFade, panView, pinchView, timeToX, wholeFile, xToTime, zoomLevel, zoomView, type View } from "../waveView";
+import { bucketsFor, dragFade, panView, pinchView, stepPosition, timeToX, wholeFile, xToTime, zoomLevel, zoomView, type View } from "../waveView";
 import { Icon } from "./icons";
 
 const BUCKETS = 1600;
@@ -409,6 +409,28 @@ export function Waveform({
   };
 
   const interactive = editable && duration > 0;
+  // Where the cue is loaded to in the file, or where the part that plays starts.
+  const position = loadedAt === undefined ? start : Math.min(end, Math.max(start, filePosition(cue, loadedAt, duration)));
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (duration <= 0 || event.altKey) return;
+    const moved = stepPosition(position, start, end, event.key, event);
+    if (moved !== null) {
+      event.preventDefault();
+      event.stopPropagation();
+      const at = cueTime(cue, moved, duration);
+      if (at !== null) onLoad(at);
+      return;
+    }
+    if (event.key === "+" || event.key === "=") zoomBy(2);
+    else if (event.key === "-") zoomBy(1 / 2);
+    else if (event.key === "0") zoomBy(1e-6);
+    else if ((event.key === "s" || event.key === "S") && interactive && position > start + 0.01 && position < end - 0.01) onChange({ slices: addMarker(cue, position) });
+    else return;
+    // The keys the waveform used are not also the show's: a cue's hotkey
+    // on S does not start the cue while the waveform has the focus.
+    event.preventDefault();
+    event.stopPropagation();
+  };
   const summary = !file
     ? t("waveform.noFile")
     : error
@@ -422,8 +444,18 @@ export function Waveform({
     <div className="waveform">
       <canvas
         ref={canvas}
-        role="img"
+        // With a file, the waveform is a slider for the point the cue is
+        // loaded to, which the arrow keys move; the other keys are in the title.
+        role={duration > 0 ? "slider" : "img"}
+        tabIndex={duration > 0 ? 0 : undefined}
         aria-label={`${t("waveform.label")}: ${formatTime(start)} – ${formatTime(end)}`}
+        aria-valuemin={duration > 0 ? start : undefined}
+        aria-valuemax={duration > 0 ? end : undefined}
+        aria-valuenow={duration > 0 ? position : undefined}
+        aria-valuetext={duration > 0 ? formatTime(position) : undefined}
+        aria-keyshortcuts={duration > 0 ? "ArrowLeft ArrowRight Home End + - 0 S" : undefined}
+        title={duration > 0 ? t("waveform.keys") : undefined}
+        onKeyDown={onKeyDown}
         className={hover || draft ? "trimming" : undefined}
         onPointerDown={(event) => {
           if (duration <= 0) return;

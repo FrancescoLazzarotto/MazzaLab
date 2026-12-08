@@ -72,3 +72,25 @@ export function dragFade(kind: "fadeIn" | "fadeOut", time: number, start: number
   if (kind === "fadeIn") return { fade_in: round(Math.min(Math.max(0, time - start), Math.max(0, length - fadeOut))), fade_out: fadeOut };
   return { fade_in: fadeIn, fade_out: round(Math.min(Math.max(0, end - time), Math.max(0, length - fadeIn))) };
 }
+
+/**
+ * Where an arrow key moves the load point: a second, a tenth of a second with
+ * Shift, ten seconds with Ctrl or Cmd; Home and End go to the ends of the part
+ * that plays. Stays inside it, and `null` for any other key.
+ */
+export function stepPosition(position: number, start: number, end: number, key: string, modifiers: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): number | null {
+  const step = modifiers.ctrlKey || modifiers.metaKey ? 10 : modifiers.shiftKey ? 0.1 : 1;
+  const clamp = (time: number) => Math.round(Math.min(end, Math.max(start, time)) * 1000) / 1000;
+  switch (key) {
+    case "ArrowRight":
+      return clamp(position + step);
+    case "ArrowLeft":
+      return clamp(position - step);
+    case "Home":
+      return clamp(start);
+    case "End":
+      return clamp(end);
+    default:
+      return null;
+  }
+}

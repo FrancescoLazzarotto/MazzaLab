@@ -183,6 +183,7 @@
   "theme.contrast": "Alto contrasto",
   "announce.started": "Partito",
   "list.title": "Cue list",
+  "waveform.keys": "Le frecce spostano il punto di caricamento (Maiusc: 0,1 s, Ctrl: 10 s), Home e Fine vanno agli estremi, + e - ingrandiscono, 0 mostra tutto, S taglia una slice qui",
   "waveform.label": "Forma d'onda del cue",
   "settings.follow": "La selezione mette il cue in standby",
   "settings.followHint": "Da disattivare su un secondo schermo che non deve spostare il playhead.",

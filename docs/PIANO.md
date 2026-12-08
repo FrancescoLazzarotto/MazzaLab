@@ -261,8 +261,9 @@ Parità con QLab e poi oltre.
 - [ ] Accessibilità: uso completo da tastiera, screen reader, contrasto
       alto, ingrandimento (punto debole di molti software da palco). Fatti:
       etichette sui pulsanti, annunci di GO e standby, movimento ridotto,
-      tema ad alto contrasto, anello di focus. Mancano la forma d'onda da
-      tastiera e la prova con uno screen reader vero.
+      tema ad alto contrasto, anello di focus, forma d'onda da tastiera (frecce,
+      Home/Fine, zoom, taglio di una slice). Manca la prova con uno screen
+      reader vero.
 - [x] Temi chiaro, scuro, "buio di sala" a luminosità minima e alto contrasto.
 - [x] Sistema di traduzioni aperto oltre a IT/EN: un JSON per lingua, inglese
       come riferimento, test sulle chiavi (`docs/translating.md`).

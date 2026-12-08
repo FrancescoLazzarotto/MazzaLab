@@ -184,6 +184,7 @@
   "announce.started": "Started",
   "list.title": "Cue list",
   "waveform.label": "Waveform of the cue",
+  "waveform.keys": "Arrow keys move the load point (Shift: 0.1 s, Ctrl: 10 s), Home and End go to the ends, + and - zoom, 0 shows it all, S cuts a slice here",
   "settings.follow": "Selecting a cue puts it in standby",
   "settings.followHint": "Turn off on a second screen that should not move the playhead.",
   "settings.device": "Output device",

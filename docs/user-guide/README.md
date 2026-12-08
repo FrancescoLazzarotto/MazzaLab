@@ -232,7 +232,9 @@ next cue in the list.
   brings it down over the panic fade time and stops it, without touching the
   show: for the moment when the cue that should have done it does not exist.
 - **Load**: clicking the waveform of an audio cue loads it to that time; its
-  next start picks up from there.
+  next start picks up from there. From the keyboard, Tab to the waveform and use
+  the arrow keys (Shift for a tenth of a second, Ctrl for ten seconds), Home and
+  End; `+`, `-` and `0` zoom, and `S` cuts a slice at the load point.
 
 ## 7. Carts
 

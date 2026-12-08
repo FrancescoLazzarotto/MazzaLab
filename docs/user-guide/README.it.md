@@ -238,7 +238,10 @@ successiva della lista.
   un suono o un video lo abbassa nel tempo di sfumo del panic e lo ferma, senza
   toccare lo show: per quando il cue che avrebbe dovuto farlo non esiste.
 - **Load**: un clic sulla forma d'onda di un cue audio lo carica a quel punto;
-  la partenza successiva riprende da lì.
+  la partenza successiva riprende da lì. Da tastiera, con Tab si arriva alla forma
+  d'onda e le frecce (Maiusc per un decimo di secondo, Ctrl per dieci secondi),
+  Home e Fine spostano il punto; `+`, `-` e `0` ingrandiscono, `S` taglia una
+  slice nel punto di caricamento.
 
 ## 7. Cart
 
