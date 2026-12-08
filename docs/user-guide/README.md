@@ -447,6 +447,14 @@ names a patch (or uses the first) and holds one message per line:
 floats, `true` and `false` booleans, anything else a string), or the text itself
 for plain protocols (with `\n`, `\r`, `\t`, `\xHH`).
 
+**Known devices.** *Add a known device…* in the Network tab makes a patch with
+the right protocol and port for a device from the library (a PJLink projector, a
+Shelly relay, another MazzaLab); you type its address. A Network cue on such a
+patch has a **Device command** menu that adds the command's message, with its
+default values, for you to edit. The library is a set of JSON files in an open,
+versioned format ([device descriptions](../protocols/devices.md)): copy one to
+describe another device.
+
 **MIDI patches** (Settings, *MIDI*): a name and one of the server machine's
 output ports. A **MIDI cue** sends a note on or off, a controller, a program
 change, SysEx bytes, or MIDI Show Control (device, command format, command, cue

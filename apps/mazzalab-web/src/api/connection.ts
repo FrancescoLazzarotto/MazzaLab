@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type {
+  DeviceDescription,
   MeterLevels,
   AudioInfo,
   AudioStatus,
@@ -307,6 +308,12 @@ export class ShowConnection {
     const response = await this.fetchApi("/api/media");
     if (!response.ok) throw new Error(await errorOf(response));
     return ((await response.json()) as { files: MediaFile[] }).files;
+  }
+
+  async devices(): Promise<DeviceDescription[]> {
+    const response = await this.fetchApi("/api/devices");
+    if (!response.ok) throw new Error(await errorOf(response));
+    return (await response.json()) as DeviceDescription[];
   }
 
   async midiPorts(): Promise<MidiPorts> {

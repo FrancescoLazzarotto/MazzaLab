@@ -237,6 +237,8 @@
   "settings.host": "Address",
   "settings.port": "Port",
   "settings.protocol": "Protocol",
+  "settings.addFromDevice": "Add a known device…",
+  "inspector.deviceCommand": "Device command",
   "settings.addPatch": "Add patch",
   "settings.networkHint": "A Network cue without a patch uses the first one.",
   "protocol.osc_udp": "OSC (UDP)",

@@ -254,6 +254,21 @@ paths:
                 properties:
                   outputs: { type: array, items: { type: string } }
                   inputs: { type: array, items: { type: string } }
+  /api/devices:
+    get:
+      tags: [devices]
+      summary: The device descriptions that ship with the server.
+      description: |
+        What Network cues can send to well-known devices: name, protocol, port
+        and the commands, as the JSON format of `device.schema.json`.
+      responses:
+        "200":
+          description: The descriptions, by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DeviceDescription" }
   /api/outputs:
     get:
       tags: [devices]
@@ -969,6 +984,39 @@ components:
         audio_callbacks: { type: integer }
         record: { type: string, description: Where this show's inputs are recorded. }
         record_error: { type: string }
+    DeviceDescription:
+      description: A device a Network cue can talk to; see `device.schema.json`.
+      type: object
+      required: [schema, id, name, protocol, commands]
+      properties:
+        schema: { const: 1 }
+        id: { type: string }
+        name: { type: string }
+        manufacturer: { type: string }
+        category: { type: string }
+        description: { type: string }
+        protocol: { enum: [osc_udp, osc_tcp, plain_udp, plain_tcp, http_get, http_post, websocket] }
+        port: { type: integer }
+        commands:
+          type: array
+          items:
+            type: object
+            required: [name, message]
+            properties:
+              name: { type: string }
+              description: { type: string }
+              message: { type: string }
+              parameters:
+                type: array
+                items:
+                  type: object
+                  required: [name, default]
+                  properties:
+                    name: { type: string }
+                    type: { enum: [string, integer, number] }
+                    default: { oneOf: [{ type: string }, { type: number }] }
+                    min: { type: number }
+                    max: { type: number }
     PreflightIssue:
       type: object
       required: [severity, key, detail]

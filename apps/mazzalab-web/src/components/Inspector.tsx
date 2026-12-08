@@ -30,6 +30,8 @@ import { filePosition, Waveform } from "./Waveform";
 import { asAudioCue, levelRange, startingMatrix, targetChannels } from "../fadeCue";
 import { formatLufs, formatTrim, normalizeGain } from "../loudness";
 import { isOsc, messageExample, patchPlace } from "../networkPatch";
+import { appendLine } from "../devices";
+import { DeviceCommands } from "./DeviceCommands";
 import { MicFields } from "./MicFields";
 import { OthersFields } from "./OthersFields";
 import { TimelineView } from "./TimelineView";
@@ -492,6 +494,7 @@ function TypeSettings({
               onChange={(patch) => set({ patch: patch || undefined })}
             />
             {isOsc(patch?.protocol) && <TimeField label={t("inspector.duration")} value={cue.duration ?? 0} onCommit={(duration) => set({ duration })} />}
+            <DeviceCommands connection={connection} device={patch?.device} onPick={(line) => set({ message: appendLine(cue.message, line) })} />
           </div>
           <div className="form-column grow">
             <TextField

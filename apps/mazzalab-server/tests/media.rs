@@ -267,6 +267,7 @@ async fn network_cues_send_osc_and_report_missing_patches() {
     .with_number("2");
     let mut workspace = empty_workspace();
     workspace.settings.network_patches = vec![NetworkPatch {
+        device: None,
         name: "Desk".into(),
         host: "127.0.0.1".into(),
         port,
@@ -394,6 +395,21 @@ async fn midi_cues_report_missing_patches_and_ports() {
     let (status, ports) = get(&app, "/api/midi").await;
     assert_eq!(status, StatusCode::OK);
     assert!(ports["outputs"].is_array() && ports["inputs"].is_array());
+
+    // The device descriptions that ship with the server.
+    let (status, devices) = get(&app, "/api/devices").await;
+    assert_eq!(status, StatusCode::OK);
+    let devices = devices.as_array().unwrap();
+    assert!(
+        devices
+            .iter()
+            .any(|device| device["id"] == "pjlink-projector")
+    );
+    assert!(
+        devices
+            .iter()
+            .all(|device| device["schema"] == 1 && device["commands"].is_array())
+    );
     server.stop().await;
 }
 

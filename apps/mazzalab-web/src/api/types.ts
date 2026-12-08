@@ -367,6 +367,38 @@ export interface NetworkPatch {
   host: string;
   port: number;
   protocol?: NetworkProtocol;
+  /** The id of the device description the patch was made from, whose commands a cue can pick. */
+  device?: string;
+}
+
+/** Something that changes between uses of a device command, written `{name}` in its message. */
+export interface DeviceParameter {
+  name: string;
+  type?: "string" | "integer" | "number";
+  default: string | number;
+  min?: number;
+  max?: number;
+}
+
+export interface DeviceCommand {
+  name: string;
+  description?: string;
+  /** In the form of the device's protocol, with `{placeholders}`. */
+  message: string;
+  parameters?: DeviceParameter[];
+}
+
+/** What a Network cue can send to a device: how it is reached and the commands it takes. */
+export interface DeviceDescription {
+  schema: 1;
+  id: string;
+  name: string;
+  manufacturer?: string;
+  category?: string;
+  description?: string;
+  protocol: NetworkProtocol;
+  port?: number;
+  commands: DeviceCommand[];
 }
 
 export interface MidiPatch {

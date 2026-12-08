@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "shelly-gen2-switch",
+  "name": "Relay (Shelly, second generation and later)",
+  "manufacturer": "Shelly",
+  "category": "relay",
+  "description": "A Shelly switch of the second generation or later, over HTTP. Set the patch's address to http://<its address>.",
+  "protocol": "http_get",
+  "commands": [
+    { "name": "On", "message": "/rpc/Switch.Set?id={channel}&on=true", "parameters": [{ "name": "channel", "type": "integer", "default": 0, "min": 0, "max": 3 }] },
+    { "name": "Off", "message": "/rpc/Switch.Set?id={channel}&on=false", "parameters": [{ "name": "channel", "type": "integer", "default": 0, "min": 0, "max": 3 }] },
+    { "name": "Toggle", "message": "/rpc/Switch.Toggle?id={channel}", "parameters": [{ "name": "channel", "type": "integer", "default": 0, "min": 0, "max": 3 }] }
+  ]
+}

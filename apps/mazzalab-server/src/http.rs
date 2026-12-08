@@ -73,6 +73,7 @@ pub fn router_with_screens(
         .route("/api/show/save-as", post(save_show_as))
         .route("/api/audio", get(audio))
         .route("/api/midi", get(midi))
+        .route("/api/devices", get(devices))
         .route("/api/midi/in", post(midi_in))
         .route("/api/outputs", get(list_outputs))
         .route("/api/outputs/{name}/restart", post(restart_output))
@@ -526,6 +527,12 @@ async fn midi() -> Json<Value> {
     .await
     .unwrap_or_default();
     Json(json!({ "outputs": ports.0, "inputs": ports.1 }))
+}
+
+/// The descriptions of devices that ship with the server: what Network
+/// cues can send to them.
+async fn devices() -> Json<Vec<mazzalab_network::DeviceDescription>> {
+    Json(mazzalab_network::library())
 }
 
 /// The machine's displays and whether stages are up on them; a server

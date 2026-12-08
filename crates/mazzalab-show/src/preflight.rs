@@ -504,6 +504,7 @@ mod tests {
             ]
         );
         workspace.settings.network_patches.push(NetworkPatch {
+            device: None,
             name: "desk".into(),
             host: "10.0.0.2".into(),
             port: 9000,

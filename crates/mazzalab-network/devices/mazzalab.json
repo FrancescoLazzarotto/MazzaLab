@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "mazzalab",
+  "name": "MazzaLab (another show)",
+  "manufacturer": "MazzaLab",
+  "category": "show control",
+  "description": "Another MazzaLab, or any show control that takes the same OSC. Set the patch's host to its address.",
+  "protocol": "osc_udp",
+  "port": 53000,
+  "commands": [
+    { "name": "GO", "message": "/go" },
+    { "name": "Stop", "message": "/stop" },
+    { "name": "Panic", "message": "/panic" },
+    {
+      "name": "Start a cue",
+      "message": "/cue/{cue}/start",
+      "parameters": [{ "name": "cue", "type": "string", "default": "1" }]
+    },
+    {
+      "name": "GO from a cue",
+      "message": "/go/{cue}",
+      "parameters": [{ "name": "cue", "type": "string", "default": "1" }]
+    }
+  ]
+}

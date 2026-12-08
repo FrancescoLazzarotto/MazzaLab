@@ -28,6 +28,7 @@ async fn a_value_fades_over_the_cues_duration_and_a_stop_ends_it() {
     workspace.cue_lists = vec![CueList::new("Main")];
     workspace.cue_lists[0].cues = vec![fade];
     workspace.settings.network_patches = vec![NetworkPatch {
+        device: None,
         name: "Desk".into(),
         host: "127.0.0.1".into(),
         port,

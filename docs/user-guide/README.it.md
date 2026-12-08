@@ -465,6 +465,15 @@ virgola, cioè col punto, sono float, `true` e `false` booleani, il resto una
 stringa), oppure il testo stesso per i protocolli semplici (con `\n`, `\r`, `\t`,
 `\xHH`).
 
+**Dispositivi noti.** *Aggiungi un dispositivo noto…* nella scheda Rete crea una
+patch col protocollo e la porta giusti per un dispositivo della libreria (un
+proiettore PJLink, un relè Shelly, un altro MazzaLab); l'indirizzo lo scrivi tu.
+Una cue Network su una patch così ha un menu **Comando del dispositivo** che
+aggiunge il messaggio del comando, coi valori di default, da modificare. La
+libreria è un insieme di file JSON in un formato aperto e versionato
+([descrizioni dei dispositivi](../protocols/devices.md)): copiane uno per
+descrivere un altro dispositivo.
+
 **Patch MIDI** (Impostazioni, *MIDI*): un nome e una delle porte di uscita della
 macchina del server. Una **cue MIDI** manda una nota on o off, un controller, un
 program change, byte SysEx, o MIDI Show Control (device, formato del comando,

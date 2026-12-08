@@ -307,6 +307,11 @@ pub struct NetworkPatch {
     pub port: u16,
     #[serde(default)]
     pub protocol: NetworkProtocol,
+    /// The id of the device description this patch was made from, which
+    /// lists the commands a cue can pick; it changes nothing about how
+    /// messages are sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
 }
 
 /// A named MIDI output that MIDI cues send to.

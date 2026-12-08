@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "pjlink-projector",
+  "name": "Projector (PJLink class 1)",
+  "manufacturer": "Any that supports PJLink",
+  "category": "projector",
+  "description": "Projectors that speak PJLink over the network, without authentication (the usual setting). Set the patch's host to the projector's address.",
+  "protocol": "plain_tcp",
+  "port": 4352,
+  "commands": [
+    { "name": "Power on", "message": "%1POWR 1\\r" },
+    { "name": "Power off", "message": "%1POWR 0\\r" },
+    {
+      "name": "Input",
+      "message": "%1INPT {input}\\r",
+      "description": "The first digit is the kind (1 RGB, 2 video, 3 digital, 4 storage, 5 network), the second the number: 31 is digital 1.",
+      "parameters": [{ "name": "input", "type": "integer", "default": 31, "min": 11, "max": 59 }]
+    },
+    { "name": "Mute picture and sound", "message": "%1AVMT 31\\r" },
+    { "name": "Unmute picture and sound", "message": "%1AVMT 30\\r" },
+    { "name": "Mute picture", "message": "%1AVMT 11\\r" },
+    { "name": "Unmute picture", "message": "%1AVMT 10\\r" }
+  ]
+}

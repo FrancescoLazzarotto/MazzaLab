@@ -329,7 +329,11 @@ Parità con QLab e poi oltre.
       HTTP (GET e POST, senza TLS), WebSocket, e il fade dei valori OSC
       (`0.0>1.0` nella durata del cue).
 - [ ] **Schema aperto e versionato** per le descrizioni dei dispositivi
-      (JSON Schema), con editor nell'interfaccia.
+      (`docs/protocols/device.schema.json`, versione 1, e `devices.md`): un
+      dispositivo ha protocollo, porta e comandi con segnaposto. Il server li
+      elenca (`GET /api/devices`); nell'interfaccia si aggiunge una patch da un
+      dispositivo noto e un cue Network ne sceglie i comandi. Non c'è ancora un
+      editor per scriverne di nuovi: si copia un file JSON.
 - [ ] Libreria iniziale di dispositivi (mixer, media server, PTZ,
       processori audio) in un repository pubblico aperto ai contributi.
 

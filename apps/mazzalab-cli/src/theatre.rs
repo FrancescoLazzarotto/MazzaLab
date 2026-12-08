@@ -89,6 +89,7 @@ pub fn show() -> Workspace {
         sync: false,
     }];
     settings.network_patches = vec![NetworkPatch {
+        device: None,
         name: "Sound desk".into(),
         host: "127.0.0.1".into(),
         port: 9000,

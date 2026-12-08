@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "shelly-gen1-relay",
+  "name": "Relay (Shelly, first generation)",
+  "manufacturer": "Shelly",
+  "category": "relay",
+  "description": "A Shelly relay of the first generation, over HTTP. Set the patch's address to http://<its address>.",
+  "protocol": "http_get",
+  "commands": [
+    { "name": "On", "message": "/relay/{channel}?turn=on", "parameters": [{ "name": "channel", "type": "integer", "default": 0, "min": 0, "max": 3 }] },
+    { "name": "Off", "message": "/relay/{channel}?turn=off", "parameters": [{ "name": "channel", "type": "integer", "default": 0, "min": 0, "max": 3 }] },
+    {
+      "name": "On for some seconds",
+      "message": "/relay/{channel}?turn=on&timer={seconds}",
+      "parameters": [
+        { "name": "channel", "type": "integer", "default": 0, "min": 0, "max": 3 },
+        { "name": "seconds", "type": "integer", "default": 5, "min": 1 }
+      ]
+    }
+  ]
+}

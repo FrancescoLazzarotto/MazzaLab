@@ -160,7 +160,10 @@ to: `name`, `host`, `port` and `protocol` (`osc_udp`, `osc_tcp` with SLIP
 framing, `plain_udp`, `plain_tcp`, `http_get`, `http_post`, `websocket`). For
 the last three `host` is the URL (`http://10.0.0.5:8080/api`, `ws://...`; a
 URL without a scheme is taken as `http://` or `ws://`) and `port` is not
-used. A Network cue names a patch, or uses the first one. Each non-empty
+used. A patch may carry `device`, the id of a [device description](devices.md)
+it was made from (`GET /api/devices` lists those that ship with the server): it
+only tells clients which commands to offer. A Network cue names a patch, or uses
+the first one. Each non-empty
 line of its `message` is one message:
 
 - OSC: `/address arg arg …` — whole numbers are integers, numbers with a

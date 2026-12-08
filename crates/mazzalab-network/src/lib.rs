@@ -14,6 +14,13 @@
 //! [`Sender`] delivers the encoded messages from a background thread, so a
 //! slow name lookup or a dead TCP peer never holds up the show.
 
+mod device;
+
+pub use device::{
+    DeviceCommand, DeviceDescription, DeviceError, DeviceParameter, ParameterType, SCHEMA_VERSION,
+    library, parse_device,
+};
+
 use std::collections::HashMap;
 use std::io::Write;
 use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
@@ -724,6 +731,7 @@ mod tests {
 
     fn patch(protocol: NetworkProtocol, port: u16) -> NetworkPatch {
         NetworkPatch {
+            device: None,
             name: "test".into(),
             host: "127.0.0.1".into(),
             port,
@@ -790,6 +798,7 @@ mod fade_and_web_tests {
 
     fn patch(protocol: NetworkProtocol, host: &str, port: u16) -> NetworkPatch {
         NetworkPatch {
+            device: None,
             name: "test".into(),
             host: host.into(),
             port,

@@ -21,6 +21,8 @@ import { TRANSPORT_ACTIONS, type KeyMap } from "../keymap";
 import { LUFS_PRESETS, formatLufs, parseTarget, targetChoice } from "../loudness";
 import { parseDeviceId } from "../mscDevice";
 import { PROTOCOLS, usesUrl } from "../networkPatch";
+import { patchFor } from "../devices";
+import { useDevices } from "./DeviceCommands";
 import { THEMES } from "../theme";
 import { ChannelStrips } from "./ChannelStrips";
 import { EffectsEditor } from "./EffectsEditor";
@@ -172,7 +174,7 @@ export function SettingsDialog({
               onLtc={(ltc_input) => set({ ltc_input })}
             />
           )}
-          {tab === "network" && <NetworkTab patches={settings.network_patches ?? []} onChange={(network_patches) => set({ network_patches })} />}
+          {tab === "network" && <NetworkTab connection={connection} patches={settings.network_patches ?? []} onChange={(network_patches) => set({ network_patches })} />}
           {tab === "midi" && (
             <MidiTab
               connection={connection}
@@ -370,8 +372,9 @@ function AudioTab({
   );
 }
 
-function NetworkTab({ patches, onChange }: { patches: NetworkPatch[]; onChange: (patches: NetworkPatch[]) => void }) {
+function NetworkTab({ connection, patches, onChange }: { connection: ShowConnection; patches: NetworkPatch[]; onChange: (patches: NetworkPatch[]) => void }) {
   const { t } = useI18n();
+  const devices = useDevices(connection);
   const update = (index: number, patch: Partial<NetworkPatch>) =>
     onChange(patches.map((existing, position) => (position === index ? { ...existing, ...patch } : existing)));
   const add = () => {
@@ -398,11 +401,28 @@ function NetworkTab({ patches, onChange }: { patches: NetworkPatch[]; onChange: 
           </button>
         </div>
       ))}
-      <div>
+      <div className="row">
         <button onClick={add}>
           <Icon name="plus" size={12} />
           {t("settings.addPatch")}
         </button>
+        {devices.length > 0 && (
+          <select
+            aria-label={t("settings.addFromDevice")}
+            value=""
+            onChange={(event) => {
+              const device = devices.find((candidate) => candidate.id === event.target.value);
+              if (device) onChange([...patches, patchFor(device, patches.map((patch) => patch.name))]);
+            }}
+          >
+            <option value="">{t("settings.addFromDevice")}</option>
+            {devices.map((device) => (
+              <option key={device.id} value={device.id} title={device.description}>
+                {device.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       <p className="hint">{t("settings.networkHint")}</p>
     </div>
