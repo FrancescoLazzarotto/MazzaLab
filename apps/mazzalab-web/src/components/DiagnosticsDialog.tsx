@@ -7,6 +7,12 @@ import { Icon } from "./icons";
 
 const POLL_MS = 2000;
 const GRAPH = { width: 240, height: 36 };
+const RESTART = {
+  audio: "diagnostics.restart.audio",
+  lights: "diagnostics.restart.lights",
+  midi: "diagnostics.restart.midi",
+} as const;
+const restartLabel = (name: string) => RESTART[name as keyof typeof RESTART];
 
 /**
  * How the server is doing: the audio thread's load over the last minute,
@@ -19,6 +25,9 @@ export function DiagnosticsDialog({ connection, onClose }: { connection: ShowCon
   const [reading, setReading] = useState<Diagnostics | null>(null);
   const [history, setHistory] = useState<Sample[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [outputs, setOutputs] = useState<string[]>([]);
+  const [restarting, setRestarting] = useState<string | null>(null);
+  const [restartError, setRestartError] = useState<string | null>(null);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -40,6 +49,19 @@ export function DiagnosticsDialog({ connection, onClose }: { connection: ShowCon
       clearInterval(timer);
     };
   }, [connection]);
+
+  useEffect(() => {
+    connection.outputs().then(setOutputs, () => setOutputs([]));
+  }, [connection]);
+
+  const restart = (name: string) => {
+    setRestarting(name);
+    setRestartError(null);
+    connection
+      .restartOutput(name)
+      .catch((reason: Error) => setRestartError(`${t(restartLabel(name))}: ${reason.message}`))
+      .finally(() => setRestarting(null));
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -121,6 +143,24 @@ export function DiagnosticsDialog({ connection, onClose }: { connection: ShowCon
                 </>
               )}
             </dl>
+          )}
+          {outputs.length > 0 && (
+            <section className="diagnostics-outputs">
+              <h2>{t("diagnostics.outputs")}</h2>
+              <p className="hint">{t("diagnostics.outputsHint")}</p>
+              <div className="diagnostics-restart">
+                {outputs.filter((name) => name in RESTART).map((name) => (
+                  <button key={name} onClick={() => restart(name)} disabled={restarting !== null}>
+                    {t(restartLabel(name))}
+                  </button>
+                ))}
+              </div>
+              {restartError && (
+                <p className="hint warn" role="alert">
+                  {restartError}
+                </p>
+              )}
+            </section>
           )}
         </div>
       </div>

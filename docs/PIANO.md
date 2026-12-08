@@ -127,8 +127,11 @@ Lavori che servono a tutte le fasi successive. Conviene farli prima.
       file mancanti per nome in una cartella scelta, e avviso quando un file
       cambia su disco (l'audio rilegge la durata e rimisura la loudness).
 - [x] **Autosave, backup a rotazione e recupero dopo un crash**.
-- [ ] **Registro dei backend di uscita**: audio, luci, video e dispositivi
-      si configurano e si riavviano senza fermare il server.
+- [x] **Registro dei backend di uscita**: audio, luci e MIDI si riavviano
+      senza fermare il server (`POST /api/outputs/{name}/restart`, pulsanti
+      nel pannello diagnostica); la configurazione si applica già da sola a
+      ogni modifica delle impostazioni (`Output::sync`). Lo schermo nativo è
+      un processo a parte che si collega e si riconnette da solo.
 - [x] **Pannello diagnostica** (dalla riga in basso, sulla connessione):
       carico del thread audio con l'andamento dell'ultimo minuto, callback in
       ritardo (i probabili xrun), uptime, client collegati, cue in corso e

@@ -77,6 +77,20 @@ pub trait Output: Send {
         None
     }
 
+    /// What operators call this output, if it can be restarted: `audio`,
+    /// `lights`, `midi`.
+    fn name(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// Opens its devices again from the show's settings, without stopping
+    /// the server: a device that was unplugged and plugged back in, a port
+    /// that appeared after the start. What it was doing (sounds playing,
+    /// the look on the lights) is lost.
+    fn restart(&mut self, _show: &Show) -> Result<(), String> {
+        Err("this output cannot be restarted".to_owned())
+    }
+
     /// What the stages show, for the backend that keeps it. Unless `force`
     /// is set, `None` means nothing changed since the last call.
     fn stage(&mut self, _force: bool) -> Option<StageState> {
@@ -270,6 +284,13 @@ enum Request {
     },
     Audition {
         cue: Option<CueId>,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+    Outputs {
+        reply: oneshot::Sender<Vec<&'static str>>,
+    },
+    RestartOutput {
+        name: String,
         reply: oneshot::Sender<Result<(), String>>,
     },
     Open {
@@ -518,6 +539,20 @@ impl ShowHandle {
     /// running it in the show; `None` stops what is being auditioned.
     pub async fn audition(&self, cue: Option<CueId>) -> Result<(), String> {
         self.ask(|reply| Request::Audition { cue, reply })
+            .await
+            .unwrap_or_else(|| Err(GONE.to_owned()))
+    }
+
+    /// The outputs that can be restarted, by name.
+    pub async fn outputs(&self) -> Vec<&'static str> {
+        self.ask(|reply| Request::Outputs { reply })
+            .await
+            .unwrap_or_default()
+    }
+
+    /// Opens an output's devices again without stopping the server.
+    pub async fn restart_output(&self, name: String) -> Result<(), String> {
+        self.ask(|reply| Request::RestartOutput { name, reply })
             .await
             .unwrap_or_else(|| Err(GONE.to_owned()))
     }
@@ -1206,6 +1241,32 @@ impl Actor {
                     let _ = self.show.action_finished(cue);
                 }
                 let _ = reply.send(());
+            }
+            Request::Outputs { reply } => {
+                let _ = reply.send(
+                    self.outputs
+                        .iter()
+                        .filter_map(|output| output.name())
+                        .collect(),
+                );
+            }
+            Request::RestartOutput { name, reply } => {
+                let result = match self
+                    .outputs
+                    .iter_mut()
+                    .find(|output| output.name() == Some(name.as_str()))
+                {
+                    Some(output) => output.restart(&self.show),
+                    None => Err(format!("there is no output called \"{name}\"")),
+                };
+                if result.is_ok() {
+                    self.send_audio_status();
+                    let _ = self.updates.send(Update::Notice(Arc::new(Notice {
+                        level: NoticeLevel::Info,
+                        message: format!("Restarted the {name} output"),
+                    })));
+                }
+                let _ = reply.send(result);
             }
             Request::Audition { cue, reply } => {
                 let known = cue.is_none_or(|cue| self.show.workspace().find_cue(cue).is_some());

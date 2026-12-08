@@ -89,6 +89,8 @@ the target container once the cue has been taken out of its old place.
 | `GET /api/screens` | the displays of the machine (`name`, `width`, `height`, `x`, `y` in physical pixels, `main` for the one the operator's window is on) and whether stages are `shown` on them; `available` is false on a server without displays (headless) |
 | `POST /api/screens` | `{ "shown": true }` puts stages on the displays they name, full screen, `false` takes them down; 404 without displays |
 | `POST /api/timecode/in` | feeds the show `timecode` (`HH:MM:SS:FF`) at a `format` (`fps25`...) as if it had come in, to try timecode triggers without a source |
+| `GET /api/outputs` | the outputs that can be restarted (`audio`, `lights`, `midi`) |
+| `POST /api/outputs/{name}/restart` | opens that output's devices again without stopping the server (a plugged-back interface, a port that appeared); what it was playing stops. Answers 400 with the reason if the device is still missing |
 | `POST /api/midi/in` | feeds the show a MIDI message (`kind`, `channel`, `number`, `value`) as if it had arrived on an input, to try triggers without the controller |
 | `GET /api/audio` | `status` (as in the `audio` message, or `null` without an audio backend) and `devices`: every output device with `id`, `name`, `host`, `is_default`, `max_channels`, `sample_rates`, `default_sample_rate`; and `inputs`, every input device with `id`, `name`, `host`, `is_default`, `max_channels` |
 | `GET /api/midi` | the MIDI ports of the server's machine: `outputs` and `inputs`, by name |

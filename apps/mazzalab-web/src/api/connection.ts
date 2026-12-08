@@ -252,6 +252,19 @@ export class ShowConnection {
     return (await response.json()) as Diagnostics;
   }
 
+  /** The outputs that can be restarted: `audio`, `lights`, `midi`. */
+  async outputs(): Promise<string[]> {
+    const response = await this.fetchApi("/api/outputs");
+    if (!response.ok) throw new Error(await errorOf(response));
+    return ((await response.json()) as { outputs: string[] }).outputs;
+  }
+
+  /** Opens an output's devices again without stopping the server. */
+  async restartOutput(name: string): Promise<void> {
+    const response = await this.fetchApi(`/api/outputs/${encodeURIComponent(name)}/restart`, { method: "POST" });
+    if (!response.ok) throw new Error(await errorOf(response));
+  }
+
   /** What would not work if GO were pressed now. */
   async preflight(): Promise<PreflightIssue[]> {
     const response = await this.fetchApi("/api/preflight");

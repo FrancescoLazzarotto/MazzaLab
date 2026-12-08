@@ -989,6 +989,26 @@ fieldset.bare {
   overflow-wrap: anywhere;
 }
 
+.diagnostics-outputs {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.diagnostics-outputs h2 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.diagnostics-restart {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .diagnostics-peak {
   color: var(--text-3);
 }

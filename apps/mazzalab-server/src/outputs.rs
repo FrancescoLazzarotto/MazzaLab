@@ -175,6 +175,25 @@ impl AudioBackend {
 }
 
 impl Output for AudioBackend {
+    fn name(&self) -> Option<&'static str> {
+        Some("audio")
+    }
+
+    fn restart(&mut self, show: &Show) -> Result<(), String> {
+        let settings = show.workspace().settings.audio.clone();
+        self.audition = None;
+        self.open(&settings);
+        self.applied = Some(settings);
+        if let Some(output) = &mut self.output {
+            output.sync(show.workspace());
+            output.preload(show.workspace(), &preload_targets(show));
+        }
+        match &self.error {
+            Some(error) => Err(error.clone()),
+            None => Ok(()),
+        }
+    }
+
     fn rebase(&mut self, base: &Path) {
         self.set_base_dir(base);
     }
@@ -485,6 +504,20 @@ impl MidiBackend {
 }
 
 impl Output for MidiBackend {
+    fn name(&self) -> Option<&'static str> {
+        Some("midi")
+    }
+
+    fn restart(&mut self, _show: &Show) -> Result<(), String> {
+        // Generators of Timecode cues go with the old ports.
+        *self = Self::new(self.completion.clone());
+        if self.sender.is_some() {
+            Ok(())
+        } else {
+            Err("MIDI is disabled: no MIDI system could be opened".to_owned())
+        }
+    }
+
     fn handle(&mut self, show: &Show, events: &[Event]) {
         let workspace = show.workspace();
         for event in events {
@@ -713,6 +746,20 @@ impl LightingBackend {
 }
 
 impl Output for LightingBackend {
+    fn name(&self) -> Option<&'static str> {
+        Some("lights")
+    }
+
+    fn restart(&mut self, show: &Show) -> Result<(), String> {
+        *self = Self::new(self.completion.clone());
+        self.sync(show);
+        if self.sender.is_some() {
+            Ok(())
+        } else {
+            Err("light cues are disabled: the DMX sender could not start".to_owned())
+        }
+    }
+
     fn handle(&mut self, show: &Show, events: &[Event]) {
         let Some(sender) = &self.sender else {
             return;

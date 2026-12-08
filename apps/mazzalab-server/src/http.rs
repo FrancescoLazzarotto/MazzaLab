@@ -74,6 +74,8 @@ pub fn router_with_screens(
         .route("/api/audio", get(audio))
         .route("/api/midi", get(midi))
         .route("/api/midi/in", post(midi_in))
+        .route("/api/outputs", get(list_outputs))
+        .route("/api/outputs/{name}/restart", post(restart_output))
         .route("/api/timecode/in", post(timecode_in))
         .route("/api/waveform", get(waveform))
         .route("/api/cue-media", get(cue_media))
@@ -555,6 +557,20 @@ async fn show_on_screens(
         }
         None => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+/// The outputs that can be restarted.
+async fn list_outputs(State(state): State<AppState>) -> Json<Value> {
+    Json(json!({ "outputs": state.handle.outputs().await }))
+}
+
+/// Opens an output's devices again without stopping the server: audio after
+/// the interface was plugged back in, lights, MIDI.
+async fn restart_output(
+    State(state): State<AppState>,
+    axum::extract::Path(name): axum::extract::Path<String>,
+) -> (StatusCode, Json<Value>) {
+    outcome(state.handle.restart_output(name).await)
 }
 
 /// Feeds the show a MIDI message as if it had arrived on an input, to try
