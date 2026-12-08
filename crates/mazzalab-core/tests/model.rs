@@ -294,6 +294,31 @@ fn wall_clock_triggers_can_be_limited_to_a_run_of_dates() {
 }
 
 #[test]
+fn a_cue_kind_can_be_made_from_its_name() {
+    use mazzalab_core::CueKind;
+    for kind in [
+        CueKind::Audio(Default::default()),
+        CueKind::Start,
+        CueKind::Goto,
+        CueKind::Memo,
+    ] {
+        let made = CueKind::from_type_name(kind.type_name())
+            .unwrap_or_else(|| panic!("{}", kind.type_name()));
+        assert_eq!(made.type_name(), kind.type_name());
+    }
+    assert_eq!(
+        CueKind::from_type_name("  midi_file ").unwrap().type_name(),
+        "MIDI File"
+    );
+    assert_eq!(
+        CueKind::from_type_name("GO TO").unwrap().type_name(),
+        "Go To"
+    );
+    assert!(CueKind::from_type_name("hologram").is_none());
+    assert!(CueKind::from_type_name("").is_none());
+}
+
+#[test]
 fn the_msc_device_id_is_kept_only_when_set() {
     use mazzalab_core::WorkspaceSettings;
     let mut settings = WorkspaceSettings::default();

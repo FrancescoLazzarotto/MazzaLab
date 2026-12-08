@@ -223,6 +223,112 @@ fn osc_transport_and_cue_actions() {
 }
 
 #[test]
+fn osc_load_undo_new_and_delete() {
+    let mut show = show();
+    // Load to a time: the next start picks up from there.
+    osc(&mut show, "/cue/1/load", &[Arg::Float(2.0)]);
+    assert_eq!(show.engine().loaded(id(1)), Some(Duration::from_secs(2)),);
+    assert_eq!(
+        osc(&mut show, "/cue/1/isLoaded", &[]).data,
+        Some(json!(true))
+    );
+
+    // `/new` puts a cue after the selected one and selects it.
+    osc(&mut show, "/select/1", &[]);
+    let made = osc(&mut show, "/new", &[Arg::String("MIDI File".into())]);
+    assert_eq!(made.status, ReplyStatus::Ok);
+    let new_id: CueId = made.data.unwrap().as_str().unwrap().parse().unwrap();
+    let list = &show.workspace().cue_lists[0];
+    assert_eq!(list.cues[1].id, new_id);
+    assert_eq!(list.cues[1].type_name(), "MIDI File");
+    assert_eq!(show.selection(), Some(new_id));
+    let refused = osc(&mut show, "/new", &[Arg::String("hologram".into())]);
+    assert_eq!(refused.status, ReplyStatus::Error);
+
+    // Delete by number, several at once with a pattern, and undo brings them back.
+    osc(&mut show, "/delete/1", &[]);
+    assert!(show.workspace().find_cue(id(1)).is_none());
+    osc(&mut show, "/undo", &[]);
+    assert!(show.workspace().find_cue(id(1)).is_some());
+    osc(&mut show, "/redo", &[]);
+    assert!(show.workspace().find_cue(id(1)).is_none());
+    osc(&mut show, "/undo", &[]);
+    assert_eq!(osc(&mut show, "/delete/77", &[]).status, ReplyStatus::Error);
+}
+
+#[test]
+fn osc_targets_and_files_and_progress() {
+    let mut show = show();
+    let new_id = |show: &mut Show, kind: &str| -> CueId {
+        osc(show, "/new", &[Arg::String(kind.into())])
+            .data
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .parse()
+            .unwrap()
+    };
+    let fade = new_id(&mut show, "fade");
+    let audio = new_id(&mut show, "audio");
+    let by_id = |show: &mut Show, cue: CueId, property: &str| {
+        osc(show, &format!("/cue_id/{cue}/{property}"), &[]).data
+    };
+
+    // A target by number or by id, read back either way.
+    osc(
+        &mut show,
+        &format!("/cue_id/{fade}/cueTargetNumber"),
+        &[Arg::Int(2)],
+    );
+    assert_eq!(
+        by_id(&mut show, fade, "cueTargetID"),
+        Some(json!(id(2).to_string()))
+    );
+    assert_eq!(by_id(&mut show, fade, "cueTargetNumber"), Some(json!("2")));
+    assert_eq!(by_id(&mut show, fade, "hasCueTargets"), Some(json!(true)));
+    let bad = osc(
+        &mut show,
+        &format!("/cue_id/{fade}/cueTargetNumber"),
+        &[Arg::String("nope".into())],
+    );
+    assert_eq!(bad.status, ReplyStatus::Error);
+
+    // A file, which forgets the length of the old one.
+    osc(
+        &mut show,
+        &format!("/cue_id/{audio}/fileTarget"),
+        &[Arg::String("media/rain.wav".into())],
+    );
+    assert_eq!(
+        by_id(&mut show, audio, "fileTarget"),
+        Some(json!("media/rain.wav"))
+    );
+    assert_eq!(by_id(&mut show, audio, "hasFileTargets"), Some(json!(true)));
+    let none = osc(
+        &mut show,
+        &format!("/cue_id/{fade}/fileTarget"),
+        &[Arg::String("x.wav".into())],
+    );
+    assert_eq!(none.status, ReplyStatus::Error);
+
+    // Progress through a running cue, and where a cue sits.
+    show.execute(Command::Start { cue: id(1) }).unwrap();
+    show.advance_to(Duration::from_millis(2500));
+    let percent = osc(&mut show, "/cue/1/percentActionElapsed", &[])
+        .data
+        .unwrap();
+    assert!((percent.as_f64().unwrap() - 50.0).abs() < 1.0, "{percent}");
+    assert_eq!(
+        osc(&mut show, "/cue/11/parent", &[]).data,
+        Some(json!(id(10).to_string()))
+    );
+    assert_eq!(
+        osc(&mut show, "/cue/1/parent", &[]).data,
+        Some(json!(LIST.to_string()))
+    );
+}
+
+#[test]
 fn live_properties_change_the_run_and_not_the_saved_show() {
     let mut show = show();
     osc(&mut show, "/cue/1/preWait", &[Arg::Float(1.0)]);

@@ -81,7 +81,11 @@ pub enum CueMethod {
     HardStop,
     Pause,
     Resume,
-    Load,
+    /// Loads the cue to a time in seconds, counted from the start of its
+    /// pre-wait.
+    Load {
+        time: f64,
+    },
     Preview,
     Panic,
     Reset,
@@ -127,6 +131,15 @@ pub enum Command {
         passcode: Option<String>,
     },
     Disconnect,
+    /// Undo or redo the last edit.
+    Undo,
+    Redo,
+    /// Makes a cue of a type (`/new audio`), after the selected one.
+    New {
+        kind: String,
+    },
+    /// Deletes the cues a selector gives.
+    Delete(CueSelector),
     Version,
     Workspaces,
     CueLists,
@@ -229,6 +242,16 @@ pub fn parse(address: &str, args: &[Arg]) -> Result<Request, ParseError> {
             passcode: args.first().and_then(Arg::as_str).map(str::to_owned),
         },
         ["disconnect"] => Command::Disconnect,
+        ["undo"] => Command::Undo,
+        ["redo"] => Command::Redo,
+        ["new"] => Command::New {
+            kind: args
+                .first()
+                .and_then(Arg::as_str)
+                .map_or_else(|| "memo".to_owned(), str::to_owned),
+        },
+        ["delete", number] => Command::Delete(CueSelector::Number((*number).to_owned())),
+        ["delete_id", id] => Command::Delete(CueSelector::Id((*id).to_owned())),
         ["version"] => Command::Version,
         ["workspaces"] => Command::Workspaces,
         ["cueLists"] => Command::CueLists,
@@ -255,7 +278,18 @@ fn cue_method(segments: &[&str], args: &[Arg]) -> Option<CueMethod> {
             "hardStop" => Some(CueMethod::HardStop),
             "pause" => Some(CueMethod::Pause),
             "resume" => Some(CueMethod::Resume),
-            "load" => Some(CueMethod::Load),
+            "load" => Some(CueMethod::Load {
+                time: args
+                    .first()
+                    .and_then(|arg| match arg {
+                        Arg::Int(value) => Some(*value as f64),
+                        Arg::Float(value) => Some(*value),
+                        Arg::String(text) => text.trim().parse().ok(),
+                        Arg::Bool(_) => None,
+                    })
+                    .filter(|time| time.is_finite() && *time >= 0.0)
+                    .unwrap_or(0.0),
+            }),
             "preview" => Some(CueMethod::Preview),
             "panic" => Some(CueMethod::Panic),
             "reset" => Some(CueMethod::Reset),

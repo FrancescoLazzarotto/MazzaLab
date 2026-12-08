@@ -74,6 +74,50 @@ fn cue_actions_and_selectors() {
 }
 
 #[test]
+fn load_undo_redo_new_and_delete() {
+    assert_eq!(
+        command("/cue/3/load", &[Arg::Float(12.5)]),
+        Command::Cue {
+            cue: number("3"),
+            method: CueMethod::Load { time: 12.5 }
+        }
+    );
+    // Without a time, or with one that cannot be, from the start.
+    for args in [
+        vec![],
+        vec![Arg::Float(-1.0)],
+        vec![Arg::String("soon".into())],
+    ] {
+        assert_eq!(
+            command("/cue/3/load", &args),
+            Command::Cue {
+                cue: number("3"),
+                method: CueMethod::Load { time: 0.0 }
+            }
+        );
+    }
+    assert_eq!(command("/undo", &[]), Command::Undo);
+    assert_eq!(command("/redo", &[]), Command::Redo);
+    assert_eq!(
+        command("/new", &[Arg::String("audio".into())]),
+        Command::New {
+            kind: "audio".into()
+        }
+    );
+    assert_eq!(
+        command("/new", &[]),
+        Command::New {
+            kind: "memo".into()
+        }
+    );
+    assert_eq!(command("/delete/4", &[]), Command::Delete(number("4")));
+    assert_eq!(
+        command("/delete_id/AB12", &[]),
+        Command::Delete(CueSelector::Id("AB12".into()))
+    );
+}
+
+#[test]
 fn property_get_set_and_live() {
     let property = |address: &str, args: &[Arg]| match command(address, args) {
         Command::Cue {

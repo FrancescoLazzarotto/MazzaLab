@@ -464,6 +464,59 @@ pub enum CueKind {
 }
 
 impl CueKind {
+    /// A new cue of the kind a name gives, as a script or a remote control
+    /// asks for one: the type's name in any case, with or without spaces
+    /// (`"audio"`, `"MIDI File"`, `"midifile"`, `"go to"`).
+    pub fn from_type_name(name: &str) -> Option<Self> {
+        let key: String = name
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect();
+        Some(match key.as_str() {
+            "audio" => Self::Audio(AudioCue::default()),
+            "video" => Self::Video(VideoCue::default()),
+            "text" => Self::Text(TextCue::default()),
+            "mic" => Self::Mic(MicCue::default()),
+            "camera" => Self::Camera(CameraCue::default()),
+            "light" => Self::Light(LightCue::default()),
+            "fade" => Self::Fade(FadeCue::default()),
+            "network" => Self::Network(NetworkCue::default()),
+            "midi" => Self::Midi(MidiCue {
+                patch: None,
+                message: MidiMessage::ProgramChange {
+                    channel: 1,
+                    program: 0,
+                },
+            }),
+            "midifile" => Self::MidiFile(MidiFileCue {
+                file: None,
+                patch: None,
+                rate: default_rate(),
+                media_duration: None,
+            }),
+            "timecode" => Self::Timecode(TimecodeCue::default()),
+            "group" => Self::Group(GroupCue::default()),
+            "start" => Self::Start,
+            "stop" => Self::Stop,
+            "pause" => Self::Pause,
+            "load" => Self::Load(LoadCue::default()),
+            "reset" => Self::Reset,
+            "devamp" => Self::Devamp,
+            "goto" => Self::Goto,
+            "arm" => Self::Arm,
+            "disarm" => Self::Disarm,
+            "target" => Self::Target(TargetCue::default()),
+            "wait" => Self::Wait(WaitCue::default()),
+            "memo" => Self::Memo,
+            "script" => Self::Script(ScriptCue {
+                language: "lua".to_owned(),
+                source: String::new(),
+            }),
+            _ => return None,
+        })
+    }
+
     pub fn type_name(&self) -> &'static str {
         match self {
             Self::Audio(_) => "Audio",

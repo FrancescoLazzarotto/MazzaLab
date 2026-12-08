@@ -46,7 +46,10 @@ changes that for the client (by its address) from then on; the port must be
 | `/playhead/next`, `/playhead/previous`, `/playhead/nextSequence`, `/playhead/previousSequence` | Move the playhead (`/playbackPosition/...` also accepted) |
 | `/playhead/{number}`, `/playheadID/{id}` | Set the playhead |
 | `/select/next`, `/select/previous`, `/select/{number}`, `/select_id/{id}` | Selection |
-| `/cue/{number\|selected\|active\|playhead}/{action}` | `start`, `stop`, `hardStop`, `pause`, `resume`, `load`, `preview`, `panic`, `reset` |
+| `/cue/{number\|selected\|active\|playhead}/{action}` | `start`, `stop`, `hardStop`, `pause`, `resume`, `load {seconds}`, `panic` (fades the cue out), `reset` (`preview` is not supported yet) |
+| `/new {type}` | Makes a cue of the type (`audio`, `midi file`, `group`…) after the selected cue, selects it and replies with its id |
+| `/delete/{number}`, `/delete_id/{id}` | Deletes the cues it matches |
+| `/undo`, `/redo` | Undo or redo the last edit |
 | `/cue_id/{id}/{action}` | Same, by unique id |
 | `/cue/{n}/{property}` | Read a property; with an argument, write it |
 | `/cue/{n}/{property}/+ {delta}`, `/-`, `/+/{delta}` | Increment or decrement |
@@ -81,7 +84,12 @@ After `/updates 1` a client receives:
 ## Readable and writable cue properties
 
 `uniqueID`, `type`, `listName`/`displayName`, `isRunning`, `isPaused`,
-`isBroken`, `preWaitElapsed` and `actionElapsed` are read-only. `number`,
+`isLoaded`, `isPanicking`, `isTailingOut`, `isBroken`, `preWaitElapsed`,
+`actionElapsed`, `percentPreWaitElapsed`, `percentActionElapsed`,
+`hasCueTargets`, `hasFileTargets` and `parent` (the group or cue list id) are
+read-only. `cueTargetNumber`, `cueTargetID` (an empty value clears the target)
+and `fileTarget` (a file of an Audio, Video or MIDI File cue; it forgets the
+length of the old file) can be written. `number`,
 `name`, `notes`, `colorName`, `preWait`, `postWait`, `duration` (Wait,
 Fade, Light and Network cues), `continueMode` (0/1/2, wraps around with
 `+`/`-`), `armed` and `flagged` can be read and written. Writes are

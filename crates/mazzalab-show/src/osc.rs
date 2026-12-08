@@ -195,6 +195,22 @@ impl Show {
                 passcode: passcode.clone(),
             }),
             Osc::Disconnect => OscOutcome::session(SessionRequest::Disconnect),
+            Osc::Undo => self.execute(Command::Undo).into(),
+            Osc::Redo => self.execute(Command::Redo).into(),
+            Osc::New { kind } => self.new_cue(kind),
+            Osc::Delete(selector) => {
+                let cues = self.resolve(selector);
+                if cues.is_empty() {
+                    return Some(OscOutcome::error("no matching cue"));
+                }
+                self.execute(Command::Batch {
+                    commands: cues
+                        .into_iter()
+                        .map(|cue| Command::DeleteCue { cue })
+                        .collect(),
+                })
+                .into()
+            }
             Osc::Thump => OscOutcome {
                 data: Some(json!("thump")),
                 ..OscOutcome::session(SessionRequest::Thump)
@@ -243,6 +259,35 @@ impl Show {
         }
     }
 
+    /// `/new {type}`: a cue of the type, after the selected cue in its
+    /// container, or at the end of the current list; it becomes the
+    /// selection. Replies with its id.
+    fn new_cue(&mut self, kind: &str) -> OscOutcome {
+        let Some(kind) = mazzalab_core::CueKind::from_type_name(kind) else {
+            return OscOutcome::error(format!("unknown cue type {kind:?}"));
+        };
+        let (container, index) = match self
+            .selection()
+            .and_then(|selected| self.workspace().locate(selected))
+        {
+            Some((container, index)) => (container, Some(index + 1)),
+            None => (mazzalab_core::Container::List(self.current_list()), None),
+        };
+        let cue = Cue::new(kind);
+        let id = cue.id;
+        match self.execute(Command::InsertCue {
+            container,
+            index,
+            cue,
+        }) {
+            Ok(_) => {
+                let _ = self.execute(Command::Select { cue: Some(id) });
+                OscOutcome::data(json!(id.to_string()))
+            }
+            Err(error) => OscOutcome::error(error.to_string()),
+        }
+    }
+
     fn step_selection(&mut self, step: isize) -> OscOutcome {
         let Some(list) = self.workspace().cue_list(self.current_list()) else {
             return OscOutcome::error("no current cue list");
@@ -273,12 +318,16 @@ impl Show {
         }
         let action = |cue| match method {
             CueMethod::Start => Some(Command::Start { cue }),
-            CueMethod::Stop | CueMethod::HardStop | CueMethod::Panic | CueMethod::Reset => {
-                Some(Command::Stop { cue })
-            }
+            CueMethod::Stop | CueMethod::HardStop | CueMethod::Reset => Some(Command::Stop { cue }),
+            // A cue's panic fades it out, as the show's panic does everything.
+            CueMethod::Panic => Some(Command::FadeOut {
+                cue,
+                duration: None,
+            }),
+            CueMethod::Load { time } => Some(Command::Load { cue, time: *time }),
             CueMethod::Pause => Some(Command::Pause { cue }),
             CueMethod::Resume => Some(Command::Resume { cue }),
-            CueMethod::Load | CueMethod::Preview | CueMethod::Property { .. } => None,
+            CueMethod::Preview | CueMethod::Property { .. } => None,
         };
         if let CueMethod::Property { name, op, live } = method {
             return self.property(&cues, name, op, *live);
@@ -309,6 +358,24 @@ impl Show {
             };
         }
 
+        // A target given by number is stored as the cue it names.
+        let by_number;
+        let (name, op) = match (name, op) {
+            ("cueTargetNumber", PropertyOp::Set(arg)) => {
+                let number = arg_text(arg);
+                let target = if number.is_empty() {
+                    String::new()
+                } else {
+                    let Some(target) = self.workspace().find_by_number(&number) else {
+                        return OscOutcome::error(format!("no cue is numbered {number:?}"));
+                    };
+                    target.id.to_string()
+                };
+                by_number = PropertyOp::Set(Arg::String(target));
+                ("cueTargetID", &by_number)
+            }
+            _ => (name, op),
+        };
         let mut updated = Vec::new();
         for cue in cues {
             let Some(mut cue) = self.workspace().find_cue(*cue).cloned() else {
@@ -359,8 +426,49 @@ impl Show {
             "isRunning" => json!(run.is_some_and(|run| !run.paused)),
             "isPaused" => json!(run.is_some_and(|run| run.paused)),
             "isBroken" => json!(false),
+            "isLoaded" => json!(self.engine.loaded(id).is_some()),
+            "isPanicking" => json!(run.is_some() && self.engine.is_panicking()),
+            "isTailingOut" => json!(false),
             "preWaitElapsed" => json!(elapsed_in(RunPhase::PreWait)),
             "actionElapsed" => json!(elapsed_in(RunPhase::Action)),
+            "percentPreWaitElapsed" => json!(percent(
+                elapsed_in(RunPhase::PreWait),
+                cue.pre_wait.as_secs_f64()
+            )),
+            "percentActionElapsed" => json!(percent(
+                elapsed_in(RunPhase::Action),
+                match cue.kind.action_length() {
+                    ActionLength::Fixed(length) => length.as_secs_f64(),
+                    _ => 0.0,
+                }
+            )),
+            "cueTargetID" => json!(
+                cue.target
+                    .map(|target| target.to_string())
+                    .unwrap_or_default()
+            ),
+            "cueTargetNumber" => json!(
+                cue.target
+                    .and_then(|target| self.workspace().find_cue(target))
+                    .and_then(|target| target.number.clone())
+                    .unwrap_or_default()
+            ),
+            "hasCueTargets" => json!(cue.kind.requires_target()),
+            "fileTarget" => json!(
+                media_file(&cue.kind)
+                    .map(|file| file.display().to_string())
+                    .unwrap_or_default()
+            ),
+            "hasFileTargets" => json!(media_file(&cue.kind).is_some()),
+            "parent" => json!(
+                self.workspace()
+                    .locate(id)
+                    .map(|(container, _)| match container {
+                        mazzalab_core::Container::List(id)
+                        | mazzalab_core::Container::Group(id) => id.to_string(),
+                    })
+                    .unwrap_or_default()
+            ),
             _ => return None,
         })
     }
@@ -406,6 +514,25 @@ fn flatten(cues: &[Cue], out: &mut Vec<CueId>) {
     for cue in cues {
         out.push(cue.id);
         flatten(cue.children(), out);
+    }
+}
+
+/// How far along, from 0 to 100; 0 when the length is not known.
+fn percent(elapsed: f64, length: f64) -> f64 {
+    if length > 0.0 {
+        (elapsed / length * 100.0).clamp(0.0, 100.0)
+    } else {
+        0.0
+    }
+}
+
+/// The file an Audio, Video or MIDI File cue plays.
+fn media_file(kind: &mazzalab_core::CueKind) -> Option<&std::path::Path> {
+    match kind {
+        mazzalab_core::CueKind::Audio(audio) => audio.file.as_deref(),
+        mazzalab_core::CueKind::Video(video) => video.file.as_deref(),
+        mazzalab_core::CueKind::MidiFile(midi) => midi.file.as_deref(),
+        _ => None,
     }
 }
 
@@ -498,6 +625,38 @@ fn set_property(cue: &mut Cue, name: &str, op: &PropertyOp) -> Result<(), String
             cue.number = (!text.is_empty()).then_some(text);
         }
         "name" => cue.name = arg_text(set_arg()?),
+        "cueTargetID" => {
+            let text = arg_text(set_arg()?);
+            cue.target = if text.is_empty() {
+                None
+            } else {
+                Some(
+                    text.parse::<CueId>()
+                        .map_err(|_| format!("{text:?} is not a cue id"))?,
+                )
+            };
+        }
+        "fileTarget" => {
+            let text = arg_text(set_arg()?);
+            let file = (!text.is_empty()).then(|| std::path::PathBuf::from(text));
+            match &mut cue.kind {
+                // Another file has a length of its own, to be read again.
+                mazzalab_core::CueKind::Audio(audio) => {
+                    audio.file = file;
+                    audio.media_duration = None;
+                    audio.media_channels = None;
+                }
+                mazzalab_core::CueKind::Video(video) => {
+                    video.file = file;
+                    video.media_duration = None;
+                }
+                mazzalab_core::CueKind::MidiFile(midi) => {
+                    midi.file = file;
+                    midi.media_duration = None;
+                }
+                _ => return Err("this cue has no file".to_owned()),
+            }
+        }
         "notes" => cue.notes = arg_text(set_arg()?),
         "armed" | "flagged" => {
             let value = set_arg()?
