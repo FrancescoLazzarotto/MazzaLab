@@ -1141,7 +1141,7 @@ fn message_need(message: &ClientMessage) -> Need {
         ClientMessage::Command { command, .. } => command_need(command),
         ClientMessage::Save { .. } | ClientMessage::Audition { .. } => Need::Edit,
         ClientMessage::Programmer { .. } => Need::Control,
-        ClientMessage::StageEnded { .. } => Need::View,
+        ClientMessage::StageEnded { .. } | ClientMessage::Presence { .. } => Need::View,
     }
 }
 
@@ -1149,6 +1149,16 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
     // Checked again on every message: the show's passcodes may change.
     let access = || handle.access(code.as_deref(), local);
     let _connected = handle.client_connected();
+    let role = |access: crate::access::Access| {
+        if access.allows(Need::Edit) {
+            "edit"
+        } else if access.allows(Need::Control) {
+            "control"
+        } else {
+            "view"
+        }
+    };
+    let me = handle.join(role(access()));
     let (mut sink, mut stream) = socket.split();
     let mut updates = handle.subscribe();
 
@@ -1176,11 +1186,17 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
     let stage = stage
         .as_ref()
         .map(|stage| send(&ServerMessage::Stage { stage }));
+    let peers = handle.peers();
+    let presence = send(&ServerMessage::Presence {
+        you: me.id(),
+        peers: &peers,
+    });
     for message in initial
         .into_iter()
         .chain(audio)
         .chain(dmx)
         .chain(stage)
+        .chain(Some(presence))
         .flatten()
     {
         if sink.send(message).await.is_err() {
@@ -1209,6 +1225,11 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
                             handle.media_ended(cue).await;
                             (id, Ok(()))
                         }
+                        Ok(ClientMessage::Presence { id, name, editing }) => {
+                            me.set_role(role(access()));
+                            me.set(name.as_deref(), editing);
+                            (id, Ok(()))
+                        }
                         Err(error) => (0, Err(format!("invalid message: {error}"))),
                     };
                     send(&ServerMessage::Result { id, error: result.err() })
@@ -1232,6 +1253,7 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
                 Ok(Update::MidiIn(event)) => send(&ServerMessage::MidiIn { event }),
                 Ok(Update::Timecode(timecode)) => send(&ServerMessage::Timecode { timecode: &timecode }),
                 Ok(Update::Stage(stage)) => send(&ServerMessage::Stage { stage: &stage }),
+                Ok(Update::Presence(peers)) => send(&ServerMessage::Presence { you: me.id(), peers: &peers }),
                 Ok(Update::Osc(_)) => continue,
                 // Too slow to keep up: resynchronise with a fresh snapshot.
                 Err(RecvError::Lagged(_)) => match handle.snapshot().await {

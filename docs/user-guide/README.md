@@ -508,6 +508,12 @@ and cannot change the show; one that only has View cannot run it either. The
 status bar shows what the device allows and lets you change the passcode. A
 link can carry the code: `...?view=show&passcode=1234`.
 
+**Working together.** Everyone connected appears as a circle with their
+initials in the top bar (the name is set in Settings, *Your name*; until then
+*Guest N*); a pencil on a cue says someone else has it open in the inspector. It
+is a courtesy, so that two people do not rework the same cue by accident: nothing
+is refused, and the last change wins.
+
 Media can be added from a tablet in the Media panel (if its passcode may edit).
 
 ## 14. Save, open, backups and recovery

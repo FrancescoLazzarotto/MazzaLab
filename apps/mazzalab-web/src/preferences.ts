@@ -1,6 +1,7 @@
 import { DEFAULT_KEYMAP, normalizeKeyMap, type KeyMap } from "./keymap";
 import { normalizeLock, type PinLock } from "./lock";
 import { NO_SPLIT, normalizeSplit, type Split } from "./panes";
+import { cleanName } from "./presence";
 import { normalizeTheme, type Theme } from "./theme";
 
 /** Choices that belong to this device rather than to the show. */
@@ -16,9 +17,11 @@ export interface Preferences {
   split: Split;
   /** A PIN, kept hashed, needed to go from show mode back to edit mode on this device. */
   lock: PinLock | null;
+  /** What the others see this device as, when several people work on the show. */
+  name: string;
 }
 
-export const DEFAULT_PREFERENCES: Preferences = { playheadFollowsSelection: true, mode: "edit", theme: "dark", keymap: DEFAULT_KEYMAP, split: NO_SPLIT, lock: null };
+export const DEFAULT_PREFERENCES: Preferences = { playheadFollowsSelection: true, mode: "edit", theme: "dark", keymap: DEFAULT_KEYMAP, split: NO_SPLIT, lock: null, name: "" };
 
 const STORAGE_KEY = "mazzalab.preferences";
 
@@ -33,6 +36,7 @@ export function loadPreferences(): Preferences {
       keymap: normalizeKeyMap(saved.keymap),
       split: normalizeSplit(saved.split),
       lock: normalizeLock(saved.lock),
+      name: cleanName(saved.name),
     };
   } catch {
     // Storage can be unavailable (private mode) or hold something else.

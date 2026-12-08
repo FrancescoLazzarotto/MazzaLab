@@ -107,6 +107,21 @@ try {
   await page.getByLabel("Hold the look").click();
   await eventually(async () => (await cues()).find((cue) => cue.type === "light" && cue.hold === true), "the held light cue in the show");
 
+  // Presence: another client sees this one's name and the cue it has open.
+  const watcher = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  const heard = [];
+  watcher.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.type === "presence") heard.push(message);
+  };
+  await eventually(async () => heard.some((message) => message.peers.length === 2), "a second client listed");
+  await page.getByTitle("Settings").click();
+  await page.getByLabel("Your name").fill("Anna");
+  await page.getByLabel("Your name").blur();
+  await eventually(async () => heard.at(-1)?.peers.some((peer) => peer.name === "Anna" && peer.editing), "Anna and her open cue seen by the other client");
+  await page.keyboard.press("Escape");
+  watcher.close();
+
   // The programmer: with a DMX output, a line runs at once and can be recorded into the selected Light cue.
   const settings = (await (await fetch(`${base}/api/snapshot`)).json()).workspace.settings;
   settings.dmx_outputs = [{ universe: 1, protocol: "art_net", host: "127.0.0.1:6454", net_universe: 0 }];

@@ -1,5 +1,6 @@
-import type { Snapshot } from "../api/types";
+import type { Peer, Snapshot } from "../api/types";
 import { useI18n } from "../i18n";
+import { initials } from "../presence";
 import type { Preferences } from "../preferences";
 import type { FileMode } from "./FileDialog";
 import { Icon } from "./icons";
@@ -15,6 +16,7 @@ export function TopBar({
   onFile,
   onPreflight,
   onSettings,
+  peers = [],
 }: {
   snapshot: Snapshot | null;
   mode: Preferences["mode"];
@@ -27,6 +29,8 @@ export function TopBar({
   onFile: (mode: FileMode) => void;
   onPreflight: () => void;
   onSettings: () => void;
+  /** The others connected to the show. */
+  peers?: Peer[];
 }) {
   const { t } = useI18n();
   const editing = mode === "edit";
@@ -51,6 +55,15 @@ export function TopBar({
         </button>
       </div>
       <div className="top-actions">
+        {peers.length > 0 && (
+          <ul className="peers" aria-label={t("presence.title")}>
+            {peers.map((peer) => (
+              <li key={peer.id} className={`peer ${peer.role}`} title={`${peer.name} · ${t(`presence.${peer.role}`)}${peer.editing ? ` · ${t("presence.editingNow")}` : ""}`}>
+                {initials(peer.name)}
+              </li>
+            ))}
+          </ul>
+        )}
         <button className="icon-button" onClick={onUndo} disabled={!editing || !snapshot?.can_undo} title={`${t("action.undo")} (Ctrl+Z)`}>
           <Icon name="undo" />
         </button>

@@ -239,6 +239,8 @@ pub enum Update {
     Timecode(Arc<TimecodeIn>),
     /// What the stages show changed.
     Stage(Arc<StageState>),
+    /// Who is connected and what they have open changed.
+    Presence(Arc<Vec<crate::presence::Peer>>),
 }
 
 enum Request {
@@ -381,6 +383,7 @@ pub struct ShowHandle {
     updates: broadcast::Sender<Update>,
     identity: Arc<RwLock<Identity>>,
     clients: Arc<std::sync::atomic::AtomicUsize>,
+    presence: Arc<crate::presence::Presence>,
     tap: Arc<RecordTap>,
     /// The main server this one follows, if it was told to.
     pub(crate) follower: Arc<crate::follow::Follower>,
@@ -509,6 +512,16 @@ impl ShowHandle {
         self.clients
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         ClientGuard(Arc::clone(&self.clients))
+    }
+
+    /// Lists a client among those connected until the guard is dropped.
+    pub fn join(&self, role: &'static str) -> crate::presence::PresenceGuard {
+        self.presence.join(role)
+    }
+
+    /// Everyone connected now.
+    pub fn peers(&self) -> Vec<crate::presence::Peer> {
+        self.presence.peers()
     }
 
     /// How the server is doing.
@@ -844,6 +857,7 @@ pub fn spawn(
         updates: updates.clone(),
         identity: Arc::clone(&identity),
         clients: Arc::default(),
+        presence: crate::presence::Presence::new(updates.clone()),
         tap: Arc::clone(&tap),
         follower: Arc::default(),
     };

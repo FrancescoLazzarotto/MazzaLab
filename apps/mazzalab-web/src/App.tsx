@@ -16,6 +16,7 @@ import { recordLines } from "./programmer";
 import { StageMonitor } from "./components/StageMonitor";
 import { slotLabels } from "./fixtures";
 import { moveFixture } from "./lightStage";
+import { editorsByCue, othersOf } from "./presence";
 import { Icon } from "./components/icons";
 import { Inspector } from "./components/Inspector";
 import { RenumberDialog } from "./components/RenumberDialog";
@@ -66,7 +67,7 @@ const NO_SELECTION: ReadonlySet<Id> = new Set();
 
 export function App({ connection, access, onChangePasscode }: { connection: ShowConnection; access: AccessReply; onChangePasscode: () => void }) {
   const { t } = useI18n();
-  const { snapshot, status, audio, dmx, timecode, toasts, connection: connectionState } = useShow(connection);
+  const { snapshot, status, audio, dmx, timecode, toasts, peers, you, connection: connectionState } = useShow(connection);
   // Selection and the visible list are per client, so several operators can
   // work on the same show without fighting over them.
   const [listId, setListId] = useState<Id | null>(null);
@@ -150,6 +151,12 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
   const selection = useMemo(() => new Set(selected), [selected]);
   const selectedCues = useMemo(() => rows.filter((row) => selection.has(row.cue.id)).map((row) => row.cue), [rows, selection]);
   const focus = selected.at(-1) ?? null;
+  const editors = useMemo(() => editorsByCue(peers, you), [peers, you]);
+  // Tell the others who this is, and which cue is open here for editing.
+  const openCue = mode === "edit" && access.edit ? focus : null;
+  useEffect(() => {
+    if (connectionState === "open") connection.presence(preferences.name, openCue).catch(() => undefined);
+  }, [connection, connectionState, preferences.name, openCue]);
 
   const run = useCallback(
     (command: Command) => {
@@ -582,6 +589,7 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
           onDropFiles={(files, drop) => void dropFiles(files, drop)}
           onDropMedia={dropMedia}
           onEdit={(cue) => run({ command: "update_cue", cue })}
+          editors={editors}
         />
       </>
     );
@@ -597,6 +605,7 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
   return (
     <div className={`app ${mode}-mode`}>
       <TopBar
+        peers={othersOf(peers, you)}
         snapshot={snapshot}
         mode={mode}
         canEdit={access.edit}

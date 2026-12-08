@@ -530,6 +530,12 @@ Vista non può nemmeno condurlo. La riga in basso mostra cosa permette il
 dispositivo e permette di cambiare codice. Un link può portare il codice:
 `...?view=show&passcode=1234`.
 
+**Lavorare insieme.** Chi è connesso compare come un cerchio con le iniziali
+nella barra in alto (il nome si imposta in Impostazioni, *Il tuo nome*; prima è
+*Guest N*); una matita su un cue dice che qualcun altro lo ha aperto
+nell'ispettore. È una cortesia, perché due persone non rifacciano lo stesso cue
+per sbaglio: niente viene rifiutato, e vale l'ultima modifica.
+
 I media si possono aggiungere da un tablet nel pannello Media (se il suo codice
 può modificare).
 

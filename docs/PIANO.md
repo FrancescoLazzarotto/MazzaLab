@@ -436,8 +436,11 @@ Parità con QLab e poi oltre.
 
 ## Fase 7 — Collaborazione e ridondanza (L)
 
-- [ ] Più operatori sullo stesso show: utenti, permessi, chi sta
-      modificando cosa, blocco per cue.
+- [ ] Più operatori sullo stesso show: i permessi ci sono (parole d'ordine con
+      ruoli view, control, edit) e ora si vede chi è connesso e quale cue ha
+      aperto per modificarlo (un segno sul cue e le iniziali nella barra, nome
+      scelto in Impostazioni). È una cortesia, non un blocco: niente viene
+      rifiutato. Mancano utenti con account e un blocco vero per cue.
 - [ ] Modalità show che rende i collaboratori solo spettatori.
 - [x] **Backup caldo**: la macchina di backup riceve lo stesso registro di
       input (Fase 0), calcola lo stesso stato grazie al motore

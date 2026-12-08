@@ -655,6 +655,14 @@ export type EngineEvent = { at: number } & (
   | { kind: "unducked"; cue: Id; fade: number }
 );
 
+/** Someone connected to the show, and the cue they have open for editing. */
+export interface Peer {
+  id: number;
+  name: string;
+  role: "view" | "control" | "edit";
+  editing?: Id;
+}
+
 export type ServerMessage =
   | { type: "snapshot"; snapshot: Snapshot }
   | { type: "status"; status: Status }
@@ -666,4 +674,5 @@ export type ServerMessage =
   | { type: "midi_in"; event: MidiEvent }
   | ({ type: "timecode" } & TimecodeIn)
   | ({ type: "stage" } & StageState)
+  | { type: "presence"; you: number; peers: Peer[] }
   | { type: "result"; id: number; error?: string };

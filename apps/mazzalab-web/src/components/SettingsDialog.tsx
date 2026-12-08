@@ -16,6 +16,7 @@ import type {
 } from "../api/types";
 import { LANGUAGE_OPTIONS, useI18n } from "../i18n";
 import { AUTO } from "../locales/resolve";
+import { cleanName } from "../presence";
 import type { Preferences } from "../preferences";
 import { TRANSPORT_ACTIONS, type KeyMap } from "../keymap";
 import { LUFS_PRESETS, formatLufs, parseTarget, targetChoice } from "../loudness";
@@ -149,6 +150,7 @@ export function SettingsDialog({
                 options={THEMES.map((theme) => ({ value: theme, label: t(`theme.${theme}`) }))}
                 onChange={(theme) => onPreferences({ ...preferences, theme })}
               />
+              <TextField label={t("settings.yourName")} value={preferences.name} placeholder={t("settings.yourNamePlaceholder")} onCommit={(name) => onPreferences({ ...preferences, name: cleanName(name) })} />
               <CheckField
                 label={t("settings.follow")}
                 checked={preferences.playheadFollowsSelection}

@@ -22,6 +22,7 @@ mod media_manage;
 mod media_sync;
 mod osc_net;
 mod outputs;
+pub mod presence;
 pub mod protocol;
 mod screens;
 mod wall_clock;

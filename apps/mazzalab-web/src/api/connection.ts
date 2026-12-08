@@ -16,6 +16,7 @@ import type {
   ServerMessage,
   Snapshot,
   StageState,
+  Peer,
   Status,
   TimecodeIn,
   Waveform,
@@ -43,6 +44,9 @@ export interface ShowState {
   timecode: (TimecodeIn & { at: number }) | null;
   /** What the stages show, with when it came (`performance.now()`). */
   stage: (StageState & { received: number }) | null;
+  /** Everyone connected, and which of them is this client. */
+  peers: Peer[];
+  you: number | null;
   toasts: Toast[];
 }
 
@@ -69,7 +73,7 @@ export class ShowConnection {
   private retries = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
-  private state: ShowState = { connection: "connecting", snapshot: null, status: null, audio: null, dmx: null, timecode: null, stage: null, toasts: [] };
+  private state: ShowState = { connection: "connecting", snapshot: null, status: null, audio: null, dmx: null, timecode: null, stage: null, peers: [], you: null, toasts: [] };
 
   /** What this client gives the server to be let in; null asks for nothing. */
   private passcode: string | null;
@@ -176,6 +180,11 @@ export class ShowConnection {
    */
   programmer(lines: string[], fade = 0): Promise<void> {
     return this.request({ type: "programmer", lines, fade });
+  }
+
+  /** Tells the others who this is and which cue is open for editing. */
+  presence(name: string, editing: Id | null): Promise<void> {
+    return this.request({ type: "presence", name, editing });
   }
 
   /** From a stage: the file of `cue` played to its end. */
@@ -365,7 +374,7 @@ export class ShowConnection {
   }
 
   private request(
-    message: { type: "command"; command: Command } | { type: "save" } | { type: "audition"; cue: Id | null } | { type: "programmer"; lines: string[]; fade: number } | { type: "stage_ended"; cue: Id },
+    message: { type: "command"; command: Command } | { type: "save" } | { type: "audition"; cue: Id | null } | { type: "programmer"; lines: string[]; fade: number } | { type: "stage_ended"; cue: Id } | { type: "presence"; name: string; editing: Id | null },
   ): Promise<void> {
     const socket = this.socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) {
@@ -432,6 +441,9 @@ export class ShowConnection {
         break;
       case "stage":
         this.update({ stage: { now: message.now, stages: message.stages, items: message.items, received: performance.now() } });
+        break;
+      case "presence":
+        this.update({ peers: message.peers, you: message.you });
         break;
       case "result": {
         const pending = this.pending.get(message.id);

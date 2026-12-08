@@ -28,6 +28,7 @@ JSON text frames in both directions.
 | `stage` | what the stages show: `now` (the server's clock, seconds), `stages` (the names the show has), `items` (the Video and Text cues that are up, lowest layer first) | on connect and whenever it changes |
 | `timecode` | `timecode` (`HH:MM:SS:FF`) and `format` of the timecode coming in | as it arrives, every two frames for MTC |
 | `midi_in` | `event`: a channel message that arrived on a MIDI input, as `kind` (`note_on`, `note_off`, `control_change`, `program_change`), `channel`, `number`, `value` | as it arrives; lets a client learn a trigger from the controller |
+| `presence` | `you` (this client's id) and `peers`: everyone connected, each with `id`, `name`, `role` (`view`, `control`, `edit`) and `editing`, the cue open in its inspector | on connect and whenever someone comes, goes, is renamed or opens another cue |
 | `result` | `id` of the request, `error` when it failed | in answer to each client message |
 
 ### Client to server
@@ -38,7 +39,13 @@ JSON text frames in both directions.
 { "type": "audition", "id": 9, "cue": "…" }
 { "type": "programmer", "id": 10, "lines": ["front wash @ 75"], "fade": 2 }
 { "type": "stage_ended", "id": 11, "cue": "…" }
+{ "type": "presence", "id": 12, "name": "Anna", "editing": "…" }
 ```
+
+`presence` tells the others who this client is and which cue it has open for
+editing (`null` or absent for none); a name that is absent or empty is left as it
+was (`Guest N` at first). It is a courtesy, not a lock: nothing is refused. It
+needs only view access.
 
 `audition` plays an audio cue by itself on the audition output, without
 running it in the show: no cue starts, the playhead stays, nothing is

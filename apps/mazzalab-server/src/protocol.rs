@@ -54,6 +54,12 @@ pub enum ServerMessage<'a> {
         #[serde(flatten)]
         timecode: &'a TimecodeIn,
     },
+    /// Who is connected, and the cue each has open for editing; `you` is the
+    /// id of the client it is sent to. Sent on connect and when it changes.
+    Presence {
+        you: u64,
+        peers: &'a [crate::presence::Peer],
+    },
     /// Answer to a client request carrying the same `id`.
     Result {
         id: u64,
@@ -93,6 +99,15 @@ pub enum ClientMessage {
         id: u64,
         cue: CueId,
     },
+    /// What this client tells the others about itself: its `name` (kept
+    /// when absent or empty) and the `cue` it has open for editing, if any.
+    Presence {
+        id: u64,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        editing: Option<CueId>,
+    },
 }
 
 impl ClientMessage {
@@ -103,7 +118,8 @@ impl ClientMessage {
             | Self::Save { id }
             | Self::Audition { id, .. }
             | Self::Programmer { id, .. }
-            | Self::StageEnded { id, .. } => *id,
+            | Self::StageEnded { id, .. }
+            | Self::Presence { id, .. } => *id,
         }
     }
 }

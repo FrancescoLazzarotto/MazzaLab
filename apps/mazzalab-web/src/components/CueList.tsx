@@ -60,6 +60,7 @@ export function CueList({
   onDropFiles,
   onDropMedia,
   onEdit,
+  editors,
 }: {
   cues: Cue[];
   /** Every cue of the show, to resolve targets in other lists. */
@@ -80,6 +81,8 @@ export function CueList({
   /** Files of the show's media folder were dropped, by path relative to the show. */
   onDropMedia?: (files: string[], drop: Drop) => void;
   onEdit: (cue: Cue) => void;
+  /** The names of the others who have a cue open for editing. */
+  editors?: Map<Id, string[]>;
 }) {
   const { t } = useI18n();
   const rows = flatten(cues).filter((row) => visible === null || visible.has(row.cue.id));
@@ -230,6 +233,11 @@ export function CueList({
                     </span>
                     <span className="name-text">{cell("name", displayName(cue))}</span>
                     {cue.triggers?.hotkey && <kbd className="hotkey-badge">{cue.triggers.hotkey}</kbd>}
+                    {editors?.get(cue.id) && (
+                      <span className="editor-mark" title={t("presence.editing").replace("{names}", editors.get(cue.id)?.join(", ") ?? "")}>
+                        <Icon name="edit" size={11} />
+                      </span>
+                    )}
                     {cue.others && (
                       <span className="others-mark" title={`${t(`others.${cue.others.action}`)} · ${t(`others.${cue.others.scope}`)}`}>
                         <Icon name={cue.others.action === "duck" ? "others-duck" : "others-stop"} size={12} />

@@ -132,6 +132,29 @@
           }
         },
         {
+          "title": "presence",
+          "description": "Who is connected and the cue each has open for editing. you is the id of the client it is sent to.",
+          "type": "object",
+          "required": ["type", "you", "peers"],
+          "properties": {
+            "type": { "const": "presence" },
+            "you": { "type": "integer", "minimum": 0 },
+            "peers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "name", "role"],
+                "properties": {
+                  "id": { "type": "integer", "minimum": 0 },
+                  "name": { "type": "string" },
+                  "role": { "enum": ["view", "control", "edit"] },
+                  "editing": { "$ref": "#/$defs/id" }
+                }
+              }
+            }
+          }
+        },
+        {
           "title": "result",
           "description": "The answer to a client request with the same id; error is absent on success.",
           "type": "object",
@@ -196,6 +219,18 @@
             "type": { "const": "stage_ended" },
             "id": { "type": "integer", "minimum": 0 },
             "cue": { "$ref": "#/$defs/id" }
+          }
+        },
+        {
+          "title": "presence",
+          "description": "What this client tells the others about itself: its name (kept when absent or empty) and the cue it has open for editing.",
+          "type": "object",
+          "required": ["type", "id"],
+          "properties": {
+            "type": { "const": "presence" },
+            "id": { "type": "integer", "minimum": 0 },
+            "name": { "type": "string" },
+            "editing": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }
           }
         }
       ]
