@@ -3777,3 +3777,7 @@ kbd {
 .icon-button.locked {
   color: var(--warn);
 }
+
+.hint.error {
+  color: var(--danger);
+}

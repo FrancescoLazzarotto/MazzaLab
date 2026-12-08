@@ -7,7 +7,13 @@ import { Field } from "./fields";
 
 /** The device descriptions the server knows, fetched once for the page. */
 export function useDevices(connection: ShowConnection): DeviceDescription[] {
+  return useDeviceList(connection).devices;
+}
+
+/** The same, with a way to read the list again after adding one. */
+export function useDeviceList(connection: ShowConnection): { devices: DeviceDescription[]; reload: () => void } {
   const [devices, setDevices] = useState<DeviceDescription[]>([]);
+  const [round, setRound] = useState(0);
   useEffect(() => {
     let current = true;
     connection
@@ -17,8 +23,8 @@ export function useDevices(connection: ShowConnection): DeviceDescription[] {
     return () => {
       current = false;
     };
-  }, [connection]);
-  return devices;
+  }, [connection, round]);
+  return { devices, reload: () => setRound((value) => value + 1) };
 }
 
 /** A menu of what a patch's device takes: picking one adds its message to the cue. */

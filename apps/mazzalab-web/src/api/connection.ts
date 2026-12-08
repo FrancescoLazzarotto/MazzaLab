@@ -332,6 +332,13 @@ export class ShowConnection {
     return (await response.json()) as DeviceDescription[];
   }
 
+  /** Adds a device description (its JSON text) to the folder beside the show; resolves with its id. */
+  async addDevice(json: string): Promise<string> {
+    const response = await this.fetchApi("/api/devices", { method: "POST", headers: { "Content-Type": "application/json" }, body: json });
+    if (!response.ok) throw new Error(await errorOf(response));
+    return ((await response.json()) as { id: string }).id;
+  }
+
   async midiPorts(): Promise<MidiPorts> {
     const response = await this.fetchApi("/api/midi");
     if (!response.ok) throw new Error(await errorOf(response));

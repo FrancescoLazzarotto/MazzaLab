@@ -241,6 +241,8 @@
   "settings.port": "Port",
   "settings.protocol": "Protocol",
   "settings.addFromDevice": "Add a known device…",
+  "settings.addDescription": "Add a description file…",
+  "settings.addDescriptionHint": "A device description in JSON (see the device documentation); it is kept in the devices folder beside the show, which must be saved",
   "inspector.deviceCommand": "Device command",
   "settings.addPatch": "Add patch",
   "settings.networkHint": "A Network cue without a patch uses the first one.",

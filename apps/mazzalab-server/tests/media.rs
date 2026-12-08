@@ -488,3 +488,62 @@ async fn devices_beside_the_show_are_listed_with_the_library() {
     server.stop().await;
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+async fn post_json(app: &Router, uri: &str, body: &str) -> (StatusCode, Value) {
+    let response = app
+        .clone()
+        .oneshot(
+            Request::post(uri)
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_owned()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status();
+    (status, json_of(response).await)
+}
+
+#[tokio::test]
+async fn a_description_sent_to_the_server_is_kept_beside_the_show() {
+    let dir = show_dir("add-device");
+    let show = dir.join("show.mazzalab");
+    let server = server(Some(&show), empty_workspace(), false).await;
+    let app = mazzalab_server::router(server.handle.clone(), None);
+    let lamp = r#"{ "schema": 1, "id": "new-lamp", "name": "New lamp", "protocol": "plain_udp",
+                    "port": 9000, "commands": [ { "name": "On", "message": "on" } ] }"#;
+
+    let (status, reply) = post_json(&app, "/api/devices", lamp).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reply["id"], "new-lamp");
+    assert!(dir.join("devices/new-lamp.json").is_file());
+    let (_, devices) = get(&app, "/api/devices").await;
+    assert!(
+        devices
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|device| device["id"] == "new-lamp")
+    );
+
+    // Not sound: refused, and nothing is written.
+    let (status, _) = post_json(&app, "/api/devices", "{").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let sneaky = lamp.replace("new-lamp", "../escape");
+    let (status, _) = post_json(&app, "/api/devices", &sneaky).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(!dir.join("escape.json").exists());
+    server.stop().await;
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_description_needs_a_saved_show_to_go_beside() {
+    let server = server(None, empty_workspace(), false).await;
+    let app = mazzalab_server::router(server.handle.clone(), None);
+    let lamp = r#"{ "schema": 1, "id": "lamp", "name": "Lamp", "protocol": "plain_udp",
+                    "port": 9000, "commands": [ { "name": "On", "message": "on" } ] }"#;
+    let (status, _) = post_json(&app, "/api/devices", lamp).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    server.stop().await;
+}

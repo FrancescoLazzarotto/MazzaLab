@@ -336,7 +336,8 @@ Parità con QLab e poi oltre.
       dispositivo ha protocollo, porta e comandi con segnaposto. Il server li
       elenca (`GET /api/devices`); nell'interfaccia si aggiunge una patch da un
       dispositivo noto e un cue Network ne sceglie i comandi. Le proprie si mettono in una cartella `devices`
-      accanto allo show; non c'è ancora un editor nell'interfaccia.
+      accanto allo show, o si aggiunge un file da Impostazioni, Network
+      (`POST /api/devices`); non c'è ancora un editor che li scriva.
 - [ ] Libreria iniziale di dispositivi (ci sono: proiettore PJLink, relè
       Shelly, mixer X32/M32, Resolume Arena, consolle ETC Eos, Companion, QLab,
       un altro MazzaLab; PTZ Panasonic e PTZOptics, Q-SYS Core, registratore HyperDeck; mancano altri

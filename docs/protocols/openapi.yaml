@@ -270,6 +270,33 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/DeviceDescription" }
+    post:
+      tags: [devices]
+      summary: Adds a device description to the `devices` folder beside the show.
+      description: |
+        Needs `edit`. The body is the JSON of one description (`device.schema.json`);
+        it is checked, then written to `devices/<id>.json` next to the show file,
+        replacing one of the same id. The show must have been saved, so there is
+        a folder to put it in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeviceDescription" }
+      responses:
+        "200":
+          description: Added.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        "400":
+          description: The description is not sound.
+        "409":
+          description: The show has no file yet.
   /api/outputs:
     get:
       tags: [devices]

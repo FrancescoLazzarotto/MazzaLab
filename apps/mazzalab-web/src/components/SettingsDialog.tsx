@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ShowConnection } from "../api/connection";
 import type {
   AudioInfo,
@@ -23,7 +23,7 @@ import { LUFS_PRESETS, formatLufs, parseTarget, targetChoice } from "../loudness
 import { parseDeviceId } from "../mscDevice";
 import { PROTOCOLS, usesUrl } from "../networkPatch";
 import { patchFor } from "../devices";
-import { useDevices } from "./DeviceCommands";
+import { useDeviceList } from "./DeviceCommands";
 import { THEMES } from "../theme";
 import { ChannelStrips } from "./ChannelStrips";
 import { EffectsEditor } from "./EffectsEditor";
@@ -376,7 +376,9 @@ function AudioTab({
 
 function NetworkTab({ connection, patches, onChange }: { connection: ShowConnection; patches: NetworkPatch[]; onChange: (patches: NetworkPatch[]) => void }) {
   const { t } = useI18n();
-  const devices = useDevices(connection);
+  const { devices, reload } = useDeviceList(connection);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const update = (index: number, patch: Partial<NetworkPatch>) =>
     onChange(patches.map((existing, position) => (position === index ? { ...existing, ...patch } : existing)));
   const add = () => {
@@ -408,6 +410,33 @@ function NetworkTab({ connection, patches, onChange }: { connection: ShowConnect
           <Icon name="plus" size={12} />
           {t("settings.addPatch")}
         </button>
+        <button
+          onClick={() => fileInput.current?.click()}
+          title={t("settings.addDescriptionHint")}
+        >
+          <Icon name="import" size={12} />
+          {t("settings.addDescription")}
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          aria-label={t("settings.addDescription")}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            file
+              .text()
+              .then((text) => connection.addDevice(text))
+              .then(() => {
+                setDescriptionError(null);
+                reload();
+              })
+              .catch((error: Error) => setDescriptionError(error.message));
+          }}
+        />
         {devices.length > 0 && (
           <select
             aria-label={t("settings.addFromDevice")}
@@ -426,6 +455,11 @@ function NetworkTab({ connection, patches, onChange }: { connection: ShowConnect
           </select>
         )}
       </div>
+      {descriptionError && (
+        <p className="hint error" role="alert">
+          {descriptionError}
+        </p>
+      )}
       <p className="hint">{t("settings.networkHint")}</p>
     </div>
   );

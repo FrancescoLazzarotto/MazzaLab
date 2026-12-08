@@ -73,7 +73,7 @@ pub fn router_with_screens(
         .route("/api/show/save-as", post(save_show_as))
         .route("/api/audio", get(audio))
         .route("/api/midi", get(midi))
-        .route("/api/devices", get(devices))
+        .route("/api/devices", get(devices).post(add_device))
         .route("/api/midi/in", post(midi_in))
         .route("/api/outputs", get(list_outputs))
         .route("/api/outputs/{name}/restart", post(restart_output))
@@ -546,6 +546,44 @@ async fn devices(State(state): State<AppState>) -> Json<Vec<mazzalab_network::De
         tracing::warn!(%problem, "a device description was not read");
     }
     Json(devices)
+}
+
+/// Adds a device description to the `devices` folder beside the show (the
+/// file is named after its id), replacing one of the same id.
+async fn add_device(State(state): State<AppState>, body: String) -> (StatusCode, Json<Value>) {
+    let Some(base) = state.handle.base_dir() else {
+        return failure(
+            StatusCode::CONFLICT,
+            "save the show first: device descriptions are stored next to the show file",
+        );
+    };
+    let description = match mazzalab_network::parse_device(&body) {
+        Ok(description) => description,
+        Err(error) => return failure(StatusCode::BAD_REQUEST, error.to_string()),
+    };
+    let sound = !description.id.is_empty()
+        && description
+            .id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        && !description.id.starts_with('.');
+    if !sound {
+        return failure(
+            StatusCode::BAD_REQUEST,
+            "the id may only have letters, digits, - _ and .",
+        );
+    }
+    let folder = base.join("devices");
+    let written = async {
+        tokio::fs::create_dir_all(&folder).await?;
+        let json = serde_json::to_string_pretty(&description).map_err(std::io::Error::other)?;
+        tokio::fs::write(folder.join(format!("{}.json", description.id)), json).await
+    }
+    .await;
+    match written {
+        Ok(()) => (StatusCode::OK, Json(json!({ "id": description.id }))),
+        Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+    }
 }
 
 /// The machine's displays and whether stages are up on them; a server
