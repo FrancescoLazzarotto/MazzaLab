@@ -344,7 +344,10 @@ Parità con QLab e poi oltre.
 - [x] Merge HTP/LTP tra più cue attivi: un cue Luci con "mantieni la scena"
       è un livello a parte (intensità HTP, colori e posizioni LTP) finché non
       viene fermato; i cue normali restano il livello di tracking.
-- [ ] Dashboard luci dal vivo e programmer con "registra nel cue".
+- [x] Programmer con "registra nel cue": nel pannello DMX si scrivono righe
+      che vanno subito sulle luci (messaggio `programmer`, senza toccare lo
+      show) e si scrivono nel cue Luce selezionato. Il pannello DMX è la
+      vista dal vivo degli slot accesi.
 - [ ] Visualizzatore 2D del palco (3D in seguito).
 
 ## Fase 6 — Video (XL)

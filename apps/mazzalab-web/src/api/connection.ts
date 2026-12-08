@@ -169,6 +169,14 @@ export class ShowConnection {
     return this.request({ type: "audition", cue });
   }
 
+  /**
+   * Runs light commands now, outside any cue and without touching the show;
+   * rejects with the lines that could not be read (the others still run).
+   */
+  programmer(lines: string[], fade = 0): Promise<void> {
+    return this.request({ type: "programmer", lines, fade });
+  }
+
   /** From a stage: the file of `cue` played to its end. */
   stageEnded(cue: Id): Promise<void> {
     return this.request({ type: "stage_ended", cue });
@@ -350,7 +358,7 @@ export class ShowConnection {
   }
 
   private request(
-    message: { type: "command"; command: Command } | { type: "save" } | { type: "audition"; cue: Id | null } | { type: "stage_ended"; cue: Id },
+    message: { type: "command"; command: Command } | { type: "save" } | { type: "audition"; cue: Id | null } | { type: "programmer"; lines: string[]; fade: number } | { type: "stage_ended"; cue: Id },
   ): Promise<void> {
     const socket = this.socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) {

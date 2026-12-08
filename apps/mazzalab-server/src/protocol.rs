@@ -76,6 +76,14 @@ pub enum ClientMessage {
         #[serde(default)]
         cue: Option<CueId>,
     },
+    /// Runs light commands now, outside any cue and without touching the
+    /// show: the programmer. `fade` is in seconds.
+    Programmer {
+        id: u64,
+        lines: Vec<String>,
+        #[serde(default)]
+        fade: f64,
+    },
     /// From a stage: it played the file of `cue` to its end.
     StageEnded {
         id: u64,
@@ -90,6 +98,7 @@ impl ClientMessage {
             Self::Command { id, .. }
             | Self::Save { id }
             | Self::Audition { id, .. }
+            | Self::Programmer { id, .. }
             | Self::StageEnded { id, .. } => *id,
         }
     }

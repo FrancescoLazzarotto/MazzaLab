@@ -341,7 +341,11 @@ valore è una percentuale, `full`, `out`, o un colore `#rrggbb`. La *durata* del
 cue è il tempo del fade. Un cue cambia solo gli slot che nomina, quindi i look
 si sommano; fermarla o premere Panic lascia le luci dove sono. Per un blackout
 usa `all @ out`. Il pannello DMX a destra mostra gli slot accesi, coi nomi delle
-fixture.
+fixture, e sotto ha un **programmer**: scrivi una riga (`front wash @ 75`), con un
+fade in secondi se vuoi, e premi Invio per vederla subito sulle luci, fuori da
+qualsiasi cue e senza cambiare lo show. **Registra nel cue Luce selezionato** (in
+modalità edit, con un solo cue Luce selezionato) aggiunge a quel cue le righe che
+hai eseguito.
 
 Per accendere una scena solo finché dura, spunta **Mantieni la scena** sul cue.
 La scena resta allora un livello a sé finché il cue non viene fermato, e i

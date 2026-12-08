@@ -328,7 +328,12 @@ a range (`1 thru 10`), `all` for a universe, or the name of a fixture or group.
 or a colour `#rrggbb`. The cue's *duration* is the fade time. A cue changes only
 the slots it names, so looks build on each other; stopping it or pressing
 Panic leaves the lights as they are. For a blackout use `all @ out`. The DMX
-panel at the right shows the lit slots, with the fixtures' names.
+panel at the right shows the lit slots, with the fixtures' names, and has a
+**programmer** under them: type a line (`front wash @ 75`), with a fade in
+seconds if you want one, and press Enter to see it on the lights now, outside
+any cue and without changing the show. **Record into the selected Light cue**
+(in edit mode, with one Light cue selected) appends the lines you ran to that
+cue.
 
 To light a scene only while it lasts, tick **Hold the look** on the cue. The
 look then stays a layer of its own until the cue is stopped, and layers merge

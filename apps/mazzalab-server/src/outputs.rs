@@ -899,6 +899,23 @@ impl Output for LightingBackend {
         }
     }
 
+    fn programmer(&mut self, show: &Show, lines: &[String], fade: Duration) -> Option<Vec<String>> {
+        let sender = self.sender.as_ref()?;
+        let patch = mazzalab_lighting::Patch::of(&show.workspace().settings);
+        let mut assignments = Vec::new();
+        let mut problems = Vec::new();
+        for line in lines.iter().filter(|line| !line.trim().is_empty()) {
+            match patch.parse(line) {
+                Ok(more) => assignments.extend(more),
+                Err(error) => problems.push(format!("\"{line}\": {error}")),
+            }
+        }
+        if !assignments.is_empty() {
+            sender.apply(assignments, fade);
+        }
+        Some(problems)
+    }
+
     fn sync(&mut self, show: &Show) {
         let outputs = &show.workspace().settings.dmx_outputs;
         if self.outputs.as_ref() != Some(outputs) {

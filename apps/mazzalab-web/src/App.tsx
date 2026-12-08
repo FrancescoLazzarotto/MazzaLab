@@ -12,6 +12,7 @@ import { PrintSheet } from "./components/PrintSheet";
 import { buildCsv, parseCueCsv, type CsvImport } from "./cueExport";
 import { downloadText, safeFileName } from "./download";
 import { DmxPanel } from "./components/DmxPanel";
+import { recordLines } from "./programmer";
 import { StageMonitor } from "./components/StageMonitor";
 import { slotLabels } from "./fixtures";
 import { Icon } from "./components/icons";
@@ -164,6 +165,12 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
     [connection],
   );
   const go = useCallback(() => list && run({ command: "go", list: list.id }), [list, run]);
+  // The programmer's lines can be written into the Light cue that is the whole selection.
+  const lightCue = selectedCues.length === 1 && selectedCues[0].type === "light" ? selectedCues[0] : null;
+  const lightCueToRecord =
+    editable && access.edit && lightCue
+      ? (lines: string[]) => run({ command: "update_cue", cue: { ...lightCue, commands: recordLines(lightCue.commands ?? [], lines) } })
+      : null;
   const save = useCallback(() => {
     connection.save().catch(() => {});
   }, [connection]);
@@ -763,7 +770,7 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
               onMaster={(master_db) => updateSettings({ ...workspace.settings, audio: { ...workspace.settings.audio, master_db } })}
               onOpenSettings={() => setSettingsOpen(true)}
             />
-            {dmx !== null && ((workspace.settings.dmx_outputs ?? []).length > 0 || dmx.length > 0) && <DmxPanel levels={dmx} labels={slotLabels(workspace.settings.fixtures ?? [])} />}
+            {dmx !== null && ((workspace.settings.dmx_outputs ?? []).length > 0 || dmx.length > 0) && <DmxPanel levels={dmx} labels={slotLabels(workspace.settings.fixtures ?? [])} programmer={canControl ? { run: (line, fade) => connection.programmer([line], fade), record: lightCueToRecord } : undefined} />}
             {flatten(workspace.cue_lists.flatMap((list) => list.cues)).some((row) => row.cue.type === "video" || row.cue.type === "text") && (
               <StageMonitor connection={connection} settings={workspace.settings} />
             )}

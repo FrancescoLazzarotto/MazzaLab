@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { DmxLevel } from "../api/types";
 import { useI18n } from "../i18n";
+import { Programmer } from "./Programmer";
 
 /** How many lit slots are drawn before the rest is summed up. */
 const SHOWN = 96;
@@ -19,9 +20,12 @@ export function percent(value: number): number {
 export function DmxPanel({
   levels,
   labels,
+  programmer,
 }: {
   levels: DmxLevel[];
   labels: Map<string, string>;
+  /** Light commands to try now; absent when the operator cannot control the show. */
+  programmer?: { run: (line: string, fade: number) => Promise<void>; record: ((lines: string[]) => void) | null };
 }) {
   const { t } = useI18n();
   return (
@@ -57,6 +61,7 @@ export function DmxPanel({
           )}
         </div>
       )}
+      {programmer && <Programmer run={programmer.run} record={programmer.record} />}
     </section>
   );
 }

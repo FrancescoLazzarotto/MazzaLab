@@ -170,6 +170,18 @@
           }
         },
         {
+          "title": "programmer",
+          "description": "Runs light commands now, outside any cue and without touching the show. fade is in seconds. The result names the lines that could not be read; the others still run.",
+          "type": "object",
+          "required": ["type", "id", "lines"],
+          "properties": {
+            "type": { "const": "programmer" },
+            "id": { "type": "integer", "minimum": 0 },
+            "lines": { "type": "array", "items": { "type": "string" } },
+            "fade": { "type": "number", "minimum": 0 }
+          }
+        },
+        {
           "title": "stage_ended",
           "description": "From a stage: it played the file of cue to its end.",
           "type": "object",

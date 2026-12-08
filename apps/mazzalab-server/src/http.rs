@@ -3,7 +3,7 @@
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use axum::body::Body;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -1125,6 +1125,7 @@ fn message_need(message: &ClientMessage) -> Need {
     match message {
         ClientMessage::Command { command, .. } => command_need(command),
         ClientMessage::Save { .. } | ClientMessage::Audition { .. } => Need::Edit,
+        ClientMessage::Programmer { .. } => Need::Control,
         ClientMessage::StageEnded { .. } => Need::View,
     }
 }
@@ -1183,6 +1184,12 @@ async fn client(socket: WebSocket, handle: ShowHandle, Passcode(code, local): Pa
                         Ok(ClientMessage::Command { id, command }) => (id, handle.execute(*command).await),
                         Ok(ClientMessage::Save { id }) => (id, handle.save().await),
                         Ok(ClientMessage::Audition { id, cue }) => (id, handle.audition(cue).await),
+                        Ok(ClientMessage::Programmer { id, lines, fade }) => (
+                            id,
+                            handle
+                                .programmer(lines, Duration::try_from_secs_f64(fade.max(0.0)).unwrap_or_default())
+                                .await,
+                        ),
                         Ok(ClientMessage::StageEnded { id, cue }) => {
                             handle.media_ended(cue).await;
                             (id, Ok(()))

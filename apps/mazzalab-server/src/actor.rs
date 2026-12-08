@@ -70,6 +70,17 @@ pub trait Output: Send {
     /// auditioned when `cue` is `None`. Nothing in the show changes.
     fn audition(&mut self, _show: &Show, _cue: Option<CueId>) {}
 
+    /// Runs light commands now, outside any cue: the programmer. `None` if
+    /// this output drives no lights; else the lines it could not read.
+    fn programmer(
+        &mut self,
+        _show: &Show,
+        _lines: &[String],
+        _fade: Duration,
+    ) -> Option<Vec<String>> {
+        None
+    }
+
     /// The DMX slots that are lit, as `(universe, address, value)`, for the
     /// backend that drives lights. Unless `force` is set, `None` means
     /// nothing changed since the last call.
@@ -284,6 +295,11 @@ enum Request {
     },
     Audition {
         cue: Option<CueId>,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+    Programmer {
+        lines: Vec<String>,
+        fade: Duration,
         reply: oneshot::Sender<Result<(), String>>,
     },
     Outputs {
@@ -539,6 +555,14 @@ impl ShowHandle {
     /// running it in the show; `None` stops what is being auditioned.
     pub async fn audition(&self, cue: Option<CueId>) -> Result<(), String> {
         self.ask(|reply| Request::Audition { cue, reply })
+            .await
+            .unwrap_or_else(|| Err(GONE.to_owned()))
+    }
+
+    /// Runs light commands now, outside any cue and without touching the
+    /// show; the error names the lines that could not be read.
+    pub async fn programmer(&self, lines: Vec<String>, fade: Duration) -> Result<(), String> {
+        self.ask(|reply| Request::Programmer { lines, fade, reply })
             .await
             .unwrap_or_else(|| Err(GONE.to_owned()))
     }
@@ -1280,6 +1304,23 @@ impl Actor {
                     Ok(())
                 } else {
                     Err("unknown cue".to_owned())
+                });
+            }
+            Request::Programmer { lines, fade, reply } => {
+                let mut driven = false;
+                let mut problems = Vec::new();
+                for output in &mut self.outputs {
+                    if let Some(found) = output.programmer(&self.show, &lines, fade) {
+                        driven = true;
+                        problems.extend(found);
+                    }
+                }
+                let _ = reply.send(if !driven {
+                    Err("this server drives no lights".to_owned())
+                } else if problems.is_empty() {
+                    Ok(())
+                } else {
+                    Err(problems.join("; "))
                 });
             }
             Request::Dmx { reply } => {

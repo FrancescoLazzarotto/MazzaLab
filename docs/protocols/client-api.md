@@ -36,7 +36,8 @@ JSON text frames in both directions.
 { "type": "command", "id": 7, "command": { "command": "go" } }
 { "type": "save", "id": 8 }
 { "type": "audition", "id": 9, "cue": "…" }
-{ "type": "stage_ended", "id": 10, "cue": "…" }
+{ "type": "programmer", "id": 10, "lines": ["front wash @ 75"], "fade": 2 }
+{ "type": "stage_ended", "id": 11, "cue": "…" }
 ```
 
 `audition` plays an audio cue by itself on the audition output, without
@@ -44,6 +45,12 @@ running it in the show: no cue starts, the playhead stays, nothing is
 edited. Without a `cue` it stops what is being auditioned. The `audio`
 message carries the cue being auditioned in `audition` and is sent again
 when the audition ends.
+
+`programmer` runs light commands now, as a Light cue's lines would, outside
+any cue: nothing in the show changes and it needs control, not edit. `fade`
+is in seconds (none by default). The `result` has an `error` naming the lines
+that could not be read, or saying that the server drives no lights; the
+lines that could be read still run.
 
 `id` is chosen by the client and comes back in the `result`.
 

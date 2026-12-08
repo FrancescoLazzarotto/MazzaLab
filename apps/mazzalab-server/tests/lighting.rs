@@ -260,3 +260,88 @@ async fn light_cues_call_fixtures_and_groups_of_the_show_patch() {
     assert_eq!(look[4], 0);
     server.stop().await;
 }
+
+#[tokio::test]
+async fn the_programmer_runs_light_commands_outside_the_show() {
+    let node = UdpSocket::bind((LOCALHOST, 0)).await.unwrap();
+    let mut workspace = Workspace::new("Programmer");
+    workspace.settings.dmx_outputs = vec![DmxOutput {
+        universe: 1,
+        protocol: DmxProtocol::ArtNet,
+        host: format!("127.0.0.1:{}", node.local_addr().unwrap().port()),
+        net_universe: 0,
+        sync: false,
+    }];
+    workspace.settings.fixtures = vec![Fixture::dimmer("Front", 1, 20)];
+    let config = ServerConfig {
+        bind: LOCALHOST,
+        osc_port: 0,
+        udp_reply_port: None,
+        http_port: 0,
+        announce: false,
+        ..ServerConfig::default()
+    };
+    let server = mazzalab_server::start(config, workspace, |completion| {
+        vec![Box::new(LightingBackend::new(completion)) as Box<dyn Output>]
+    })
+    .await
+    .unwrap();
+    let revision = server.handle.snapshot().await.unwrap().revision;
+
+    // Lines that can be read run at once, with no cue; the one that cannot
+    // is named in the error and the others still go out.
+    let error = server
+        .handle
+        .programmer(
+            vec![
+                "1 thru 2 @ full".into(),
+                "".into(),
+                "nonsense @ 50".into(),
+                "front @ 50".into(),
+            ],
+            Duration::ZERO,
+        )
+        .await
+        .unwrap_err();
+    assert!(error.contains("nonsense"), "{error}");
+    let look = dmx_until(&node, |data| data[0] == 255).await;
+    assert_eq!(look[..3], [255, 255, 0]);
+    assert_eq!(look[19], 128);
+
+    // The show is as it was: not edited, not even a new revision to save.
+    let snapshot = server.handle.snapshot().await.unwrap();
+    assert_eq!(snapshot.revision, revision);
+    assert!(!snapshot.dirty);
+
+    // Only lines that read fine: no error. A fade takes its time.
+    server
+        .handle
+        .programmer(vec!["1 @ out".into()], Duration::from_millis(400))
+        .await
+        .unwrap();
+    dmx_until(&node, |data| (30..225).contains(&data[0])).await;
+    dmx_until(&node, |data| data[0] == 0).await;
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_server_without_lights_says_so() {
+    let config = ServerConfig {
+        bind: LOCALHOST,
+        osc_port: 0,
+        udp_reply_port: None,
+        http_port: 0,
+        announce: false,
+        ..ServerConfig::default()
+    };
+    let server = mazzalab_server::start(config, Workspace::new("Dark"), |_| Vec::new())
+        .await
+        .unwrap();
+    let error = server
+        .handle
+        .programmer(vec!["1 @ full".into()], Duration::ZERO)
+        .await
+        .unwrap_err();
+    assert!(error.contains("no lights"), "{error}");
+    server.stop().await;
+}
