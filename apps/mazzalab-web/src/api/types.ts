@@ -187,10 +187,15 @@ export interface Triggers {
 
 export type Weekday = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 
-/** `HH:MM` or `HH:MM:SS` on the show machine's clock, on some days of the week (none: every day). */
+/**
+ * `HH:MM` or `HH:MM:SS` on the show machine's clock, on some days of the week
+ * (none: every day), and between two dates (`YYYY-MM-DD`, both included; none: no limit).
+ */
 export interface WallClockTrigger {
   time: string;
   days?: Weekday[];
+  from?: string;
+  until?: string;
 }
 
 /** Crosspoint levels in dB, `matrix[file channel][output]`; null is silent. */

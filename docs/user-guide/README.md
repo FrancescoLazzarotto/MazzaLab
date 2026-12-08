@@ -389,7 +389,8 @@ can have several.
   so the show can be rewound over its triggers. LTC is read from the input and
   channel chosen in Settings, *Audio*; its frame rate is detected.
 - **Time of day**: a time (`19:30`, or with seconds) and the days of the week;
-  none means every day. It fires as the machine's clock goes past the time; a
+  none means every day. Optionally *From date* and *Until date* (included)
+  limit it to a run of performances or a season. It fires as the machine's clock goes past the time; a
   machine that was asleep at that moment starts nothing.
 
 **Remote control by OSC.** The server answers on port 53000 the same

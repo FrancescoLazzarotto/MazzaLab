@@ -21,7 +21,7 @@ pub use cue::{
     GroupCue, GroupMode, LightCue, LoadCue, MicCue, MidiCue, MidiFileCue, MidiMessage, MidiTrigger,
     MidiTriggerKind, NetworkCue, Others, OthersAction, OthersScope, ScriptCue, SmpteFormat,
     TargetCue, TextCue, TimecodeCue, TimecodeSignal, Triggers, VideoCue, WaitCue, WallClockTrigger,
-    Weekday,
+    Weekday, parse_date,
 };
 pub use geometry::{DEFAULT_TEXT_SIZE, Fit, Geometry, TextAlign, TextStyle};
 pub use id::{CueId, WorkspaceId};

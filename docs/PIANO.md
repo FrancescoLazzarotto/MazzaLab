@@ -271,7 +271,9 @@ Parità con QLab e poi oltre.
 
 - [x] Trigger dei cue: tasti rapidi, MIDI, timecode, orario (con i giorni
       della settimana), messaggi OSC in ingresso, in una scheda Trigger.
-- [ ] "Second trigger" e calendario con date.
+- [x] Calendario con date: l'orario può valere da una data a un'altra
+      (`from`, `until`, comprese), oltre ai giorni della settimana.
+- [ ] "Second trigger" (un secondo evento che avvia il cue dopo il primo).
 - [x] `load` e `preview` sui cue.
 - [ ] **OSC completo**: coprire i circa 1.100 metodi documentati da QLab,
       in ordine di uso reale, con test di conformità basati sulla

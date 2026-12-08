@@ -17,6 +17,22 @@ export function normalizeClockTime(text: string): string | null {
 }
 
 /**
+ * A date as typed, `2026-12-10` or day first with dots or slashes
+ * (`10.12.2026`, `10/12/2026`), written the way show files keep it
+ * (`YYYY-MM-DD`); `null` if it is not a date that exists.
+ */
+export function normalizeDate(text: string): string | null {
+  const typed = text.trim();
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(typed) ?? /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(typed);
+  if (!match) return null;
+  const [year, month, day] = (match[1].length === 4 ? [match[1], match[2], match[3]] : [match[3], match[2], match[1]]).map(Number);
+  const real = new Date(Date.UTC(year, month - 1, day));
+  if (real.getUTCFullYear() !== year || real.getUTCMonth() !== month - 1 || real.getUTCDate() !== day) return null;
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${String(year).padStart(4, "0")}-${two(month)}-${two(day)}`;
+}
+
+/**
  * The days a wall clock trigger is on after clicking `day`: clicking a day
  * it is on takes it off, and the other way round. Every day is written as
  * none named; the last day cannot be taken off.

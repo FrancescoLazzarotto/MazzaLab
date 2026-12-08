@@ -406,7 +406,8 @@ GO. Un cue ne può avere più d'uno.
   L'LTC si legge dall'ingresso e dal canale scelti in Impostazioni, *Audio*; il
   frame rate viene riconosciuto dal segnale.
 - **Orario**: un orario (`19:30`, o con i secondi) e i giorni della settimana;
-  nessuno vale ogni giorno. Scatta quando l'orologio della macchina passa
+  nessuno vale ogni giorno. *Dalla data* e *Fino alla data* (inclusa) lo
+  limitano a una serie di repliche o a una stagione. Scatta quando l'orologio della macchina passa
   dall'orario; una macchina in sospensione in quel momento non avvia nulla.
 
 **Controllo remoto via OSC.** Il server risponde sulla porta 53000 agli stessi

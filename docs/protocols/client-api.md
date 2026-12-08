@@ -212,7 +212,9 @@ addresses.
 
 A cue's `triggers.wall_clock` starts it at a time of day on the show
 machine's clock: `time` (`HH:MM` or `HH:MM:SS`) and `days` (`monday` …
-`sunday`; none means every day). It fires as the clock goes past the
+`sunday`; none means every day) and, optionally, `from` and `until`
+(`YYYY-MM-DD`, both included; a date that does not exist makes it fire
+never). It fires as the clock goes past the
 time; a machine that was asleep then, or a clock set back, starts
 nothing.
 

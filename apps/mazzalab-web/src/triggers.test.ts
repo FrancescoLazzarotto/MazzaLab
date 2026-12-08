@@ -5,7 +5,7 @@ import { defaultMessage, formatHex, parseHex } from "./components/MidiFields";
 import { triggerFromEvent, triggerSummary } from "./components/MidiTriggerField";
 import { midiSummary, problemOf } from "./cues";
 import { cuesForHotkey, hotkeyOf, isReserved, type KeyPress } from "./hotkeys";
-import { normalizeClockTime, toggleWeekday } from "./triggers";
+import { normalizeClockTime, normalizeDate, toggleWeekday } from "./triggers";
 
 const press = (key: string, code: string, modifiers: Partial<KeyPress> = {}): KeyPress => ({
   key,
@@ -129,5 +129,19 @@ describe("wall clock triggers", () => {
     expect(toggleWeekday(toggleWeekday(weekdays, "sunday"), "saturday")).toBeUndefined();
     // The last day stays.
     expect(toggleWeekday(["monday"], "monday")).toEqual(["monday"]);
+  });
+});
+
+describe("trigger dates", () => {
+  it("reads a date the way it is typed and keeps it as year-month-day", () => {
+    expect(normalizeDate("2026-12-10")).toBe("2026-12-10");
+    expect(normalizeDate("2026-2-3")).toBe("2026-02-03");
+    expect(normalizeDate(" 10/12/2026 ")).toBe("2026-12-10");
+    expect(normalizeDate("1.2.2027")).toBe("2027-02-01");
+  });
+
+  it("refuses what is not a date", () => {
+    for (const wrong of ["", "soon", "2026-02-30", "29/02/2027", "2026-13-01", "10/12/26", "12/10"]) expect(normalizeDate(wrong), wrong).toBeNull();
+    expect(normalizeDate("29/02/2028")).toBe("2028-02-29");
   });
 });

@@ -3,7 +3,7 @@ import type { Cue, Triggers, Weekday } from "../api/types";
 import { useI18n } from "../i18n";
 import { hotkeyOf, isReserved } from "../hotkeys";
 import { normalizeTimecode } from "../timecode";
-import { normalizeClockTime, toggleWeekday, WEEKDAYS } from "../triggers";
+import { normalizeClockTime, normalizeDate, toggleWeekday, WEEKDAYS } from "../triggers";
 import { HotkeyField, TextField } from "./fields";
 import { MidiTriggerField } from "./MidiTriggerField";
 
@@ -19,6 +19,14 @@ export function TriggerFields({ connection, cue, set }: { connection: ShowConnec
   const clock = cue.triggers?.wall_clock;
   const days = clock?.days ?? [];
   const toggleDay = (day: Weekday) => clock && set({ triggers: triggers({ wall_clock: { ...clock, days: toggleWeekday(clock.days, day) } }) });
+  /** Sets or clears one end of the date range. */
+  const commitDate = (end: "from" | "until", text: string) => {
+    if (!clock) return;
+    if (text.trim() === "") return set({ triggers: triggers({ wall_clock: { ...clock, [end]: undefined } }) });
+    const date = normalizeDate(text);
+    if (date === null) connection.toast("error", t("trigger.badDate"));
+    else set({ triggers: triggers({ wall_clock: { ...clock, [end]: date } }) });
+  };
   return (
     <div className="form-columns trigger-fields">
       <div className="form-column">
@@ -78,6 +86,12 @@ export function TriggerFields({ connection, cue, set }: { connection: ShowConnec
               ))}
             </div>
           </div>
+        )}
+        {clock && (
+          <>
+            <TextField label={t("trigger.from")} value={clock.from ?? ""} placeholder={t("trigger.dateNone")} onCommit={(text) => commitDate("from", text)} />
+            <TextField label={t("trigger.until")} value={clock.until ?? ""} placeholder={t("trigger.dateNone")} onCommit={(text) => commitDate("until", text)} />
+          </>
         )}
       </div>
     </div>

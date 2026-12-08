@@ -166,13 +166,45 @@ impl Weekday {
 
 /// A time of day, on the show machine's clock, that starts a cue: an
 /// installation that opens at ten, a preshow loop at half past seven.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WallClockTrigger {
     /// `HH:MM` or `HH:MM:SS`, 24-hour.
     pub time: String,
     /// The days it starts the cue on; none means every day.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub days: Vec<Weekday>,
+    /// First date it starts the cue on, `YYYY-MM-DD`; none means no start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// Last date it starts the cue on (included), `YYYY-MM-DD`; none means
+    /// it never ends: a run of performances, a season.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+}
+
+/// Reads `YYYY-MM-DD` as year, month and day, if it is a date that exists.
+pub fn parse_date(text: &str) -> Option<(i32, u32, u32)> {
+    let mut parts = text.trim().split('-');
+    let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some()
+        || year.len() != 4
+        || month.len() != 2
+        || day.len() != 2
+        || !(year.bytes().chain(month.bytes()).chain(day.bytes())).all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let (year, month, day): (i32, u32, u32) =
+        (year.parse().ok()?, month.parse().ok()?, day.parse().ok()?);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let length = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    (1..=length).contains(&day).then_some((year, month, day))
 }
 
 impl WallClockTrigger {
@@ -206,6 +238,20 @@ impl WallClockTrigger {
     /// Whether it starts the cue on `day`.
     pub fn on(&self, day: Weekday) -> bool {
         self.days.is_empty() || self.days.contains(&day)
+    }
+
+    /// Whether the date is within `from` and `until`, both included. A
+    /// date that does not read as one makes the trigger fire never, rather
+    /// than always.
+    pub fn within(&self, date: (i32, u32, u32)) -> bool {
+        let bound = |text: &Option<String>| match text {
+            None => Some(None),
+            Some(text) => parse_date(text).map(Some),
+        };
+        let (Some(from), Some(until)) = (bound(&self.from), bound(&self.until)) else {
+            return false;
+        };
+        from.is_none_or(|from| from <= date) && until.is_none_or(|until| date <= until)
     }
 }
 

@@ -25,7 +25,8 @@ pub fn passed(trigger: &WallClockTrigger, before: NaiveDateTime, now: NaiveDateT
     loop {
         let at = day.and_time(time);
         let weekday = Weekday::from_monday(day.weekday().num_days_from_monday());
-        if before < at && at <= now && trigger.on(weekday) {
+        let date = (day.year(), day.month(), day.day());
+        if before < at && at <= now && trigger.on(weekday) && trigger.within(date) {
             return true;
         }
         if day >= now.date() {
@@ -52,6 +53,7 @@ mod tests {
         WallClockTrigger {
             time: time.into(),
             days: days.to_vec(),
+            ..WallClockTrigger::default()
         }
     }
 
@@ -68,6 +70,17 @@ mod tests {
             at(16, 19, 30, 4),
             at(16, 19, 30, 5)
         ));
+    }
+
+    #[test]
+    fn only_within_its_dates() {
+        let mut run = trigger("20:00", &[]);
+        run.from = Some("2026-11-17".into());
+        run.until = Some("2026-11-18".into());
+        assert!(!passed(&run, at(16, 19, 59, 59), at(16, 20, 0, 0)));
+        assert!(passed(&run, at(17, 19, 59, 59), at(17, 20, 0, 0)));
+        assert!(passed(&run, at(18, 19, 59, 59), at(18, 20, 0, 0)));
+        assert!(!passed(&run, at(19, 19, 59, 59), at(19, 20, 0, 0)));
     }
 
     #[test]

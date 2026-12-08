@@ -229,7 +229,7 @@ fn wall_clock_triggers_read_their_time_and_days() {
     use mazzalab_core::{WallClockTrigger, Weekday};
     let at = |time: &str| WallClockTrigger {
         time: time.into(),
-        days: Vec::new(),
+        ..WallClockTrigger::default()
     };
     assert_eq!(at("19:30").seconds(), Some(19 * 3600 + 30 * 60));
     assert_eq!(at("07:05:09").seconds(), Some(7 * 3600 + 5 * 60 + 9));
@@ -241,6 +241,7 @@ fn wall_clock_triggers_read_their_time_and_days() {
     let weekend = WallClockTrigger {
         time: "10:00".into(),
         days: vec![Weekday::Saturday, Weekday::Sunday],
+        ..WallClockTrigger::default()
     };
     assert!(weekend.on(Weekday::Sunday) && !weekend.on(Weekday::Monday));
     assert_eq!(Weekday::from_monday(6), Weekday::Sunday);
@@ -248,6 +249,47 @@ fn wall_clock_triggers_read_their_time_and_days() {
     assert_eq!(
         json,
         serde_json::json!({ "time": "10:00", "days": ["saturday", "sunday"] })
+    );
+}
+
+#[test]
+fn wall_clock_triggers_can_be_limited_to_a_run_of_dates() {
+    use mazzalab_core::{WallClockTrigger, parse_date};
+    let run = |from: Option<&str>, until: Option<&str>| WallClockTrigger {
+        time: "20:00".into(),
+        from: from.map(Into::into),
+        until: until.map(Into::into),
+        ..WallClockTrigger::default()
+    };
+    let season = run(Some("2026-12-10"), Some("2027-01-05"));
+    assert!(!season.within((2026, 12, 9)));
+    assert!(season.within((2026, 12, 10)) && season.within((2027, 1, 5)));
+    assert!(!season.within((2027, 1, 6)));
+    assert!(run(None, None).within((1999, 1, 1)));
+    assert!(run(Some("2026-12-10"), None).within((2030, 1, 1)));
+    assert!(run(None, Some("2026-12-10")).within((2020, 1, 1)));
+    // A date that does not read makes it never fire.
+    assert!(!run(Some("soon"), None).within((2026, 12, 10)));
+    assert!(!run(None, Some("2026-02-30")).within((2026, 1, 1)));
+    for wrong in [
+        "2026-13-01",
+        "2026-02-29",
+        "2026-2-1",
+        "26-02-01",
+        "2026-02",
+        "2026-02-01-1",
+        "",
+        "2026/02/01",
+    ] {
+        assert_eq!(parse_date(wrong), None, "{wrong}");
+    }
+    assert_eq!(parse_date("2028-02-29"), Some((2028, 2, 29)));
+    assert_eq!(parse_date(" 2026-12-07 "), Some((2026, 12, 7)));
+    // Kept in the file only when set.
+    let json = serde_json::to_value(run(None, Some("2027-01-05"))).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({ "time": "20:00", "until": "2027-01-05" })
     );
 }
 
