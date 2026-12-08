@@ -110,6 +110,11 @@ try {
   // The programmer: with a DMX output, a line runs at once and can be recorded into the selected Light cue.
   const settings = (await (await fetch(`${base}/api/snapshot`)).json()).workspace.settings;
   settings.dmx_outputs = [{ universe: 1, protocol: "art_net", host: "127.0.0.1:6454", net_universe: 0 }];
+  settings.fixtures = [
+    { name: "Wash L", address: 1, x: 25, y: 30 },
+    { name: "Wash R", address: 2, x: 75, y: 30 },
+    { name: "Par", address: 10, parameters: ["intensity", "red", "green", "blue"], x: 50, y: 65 },
+  ];
   await fetch(`${base}/api/command`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: "update_settings", settings }) });
   const line = page.getByLabel("Programmer line");
   await line.waitFor({ timeout: 5000 });
@@ -119,6 +124,25 @@ try {
   await page.getByRole("button", { name: "Record into the selected Light cue" }).click();
   await eventually(async () => (await cues()).find((cue) => cue.type === "light" && cue.commands?.includes("1 thru 3 @ 50")), "the recorded line in the Light cue");
   if (process.env.MAZZALAB_E2E_SHOT) await page.screenshot({ path: process.env.MAZZALAB_E2E_SHOT.replace(/\.png$/, "-programmer.png") });
+
+  // The stage view: a fixture is lit as the DMX says, and can be dragged where it stands.
+  await line.fill("par @ #ff8000");
+  await line.press("Enter");
+  const lamp = page.locator(".stage-view .stage-fixture").nth(2).locator(".stage-lamp");
+  await eventually(async () => (await lamp.getAttribute("fill")) === "rgb(255, 128, 0)", "the Par lit orange on the stage view");
+  const moved = page.locator(".stage-view .stage-fixture").first();
+  const at = await moved.boundingBox();
+  const view = await page.locator(".stage-view").boundingBox();
+  if (!at || !view) throw new Error("the stage view has no size");
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(view.x + view.width * 0.1, view.y + view.height * 0.8, { steps: 4 });
+  await page.mouse.up();
+  await eventually(async () => {
+    const fixture = (await (await fetch(`${base}/api/snapshot`)).json()).workspace.settings.fixtures.find((f) => f.name === "Wash L");
+    return fixture.x >= 8 && fixture.x <= 12 && fixture.y >= 78 && fixture.y <= 82;
+  }, "Wash L dragged to its new place");
+  if (process.env.MAZZALAB_E2E_SHOT) await page.screenshot({ path: process.env.MAZZALAB_E2E_SHOT.replace(/\.png$/, "-stage.png") });
 
   // The audio settings: name an output channel and put a limiter on the mix.
   await page.locator(".audio-panel").getByTitle("Audio").click();

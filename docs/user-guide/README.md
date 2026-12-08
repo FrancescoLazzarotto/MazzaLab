@@ -335,7 +335,9 @@ and others at once; `delay` and seconds (`@ 50 delay 2 fade 3`) makes a line
 wait before it starts. A cue changes only
 the slots it names, so looks build on each other; stopping it or pressing
 Panic leaves the lights as they are. For a blackout use `all @ out`. The DMX
-panel at the right shows the lit slots, with the fixtures' names, and has a
+panel at the right shows the stage from above, with each patched fixture lit
+as the DMX says (drag one to where it stands, in edit mode), the lit slots,
+with the fixtures' names, and has a
 **programmer** under them: type a line (`front wash @ 75`), with a fade in
 seconds if you want one, and press Enter to see it on the lights now, outside
 any cue and without changing the show. **Record into the selected Light cue**

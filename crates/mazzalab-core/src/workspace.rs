@@ -389,6 +389,12 @@ pub struct Fixture {
     /// `intensity`.
     #[serde(default = "dimmer", skip_serializing_if = "is_dimmer")]
     pub parameters: Vec<String>,
+    /// Where it stands on the stage drawn in the lighting panel, as a share
+    /// of its width (0 left, 100 right) and of its depth (0 back, 100 front), in whole percent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<u8>,
 }
 
 impl Fixture {
@@ -399,6 +405,8 @@ impl Fixture {
             universe,
             address,
             parameters: dimmer(),
+            x: None,
+            y: None,
         }
     }
 

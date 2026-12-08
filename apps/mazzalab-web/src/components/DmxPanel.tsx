@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
-import type { DmxLevel } from "../api/types";
+import type { DmxLevel, Fixture } from "../api/types";
 import { useI18n } from "../i18n";
 import { Programmer } from "./Programmer";
+import { StageView } from "./StageView";
 
 /** How many lit slots are drawn before the rest is summed up. */
 const SHOWN = 96;
@@ -20,10 +21,15 @@ export function percent(value: number): number {
 export function DmxPanel({
   levels,
   labels,
+  fixtures = [],
+  onMove,
   programmer,
 }: {
   levels: DmxLevel[];
   labels: Map<string, string>;
+  /** The patched fixtures, drawn on a stage view; `onMove` lets them be dragged. */
+  fixtures?: Fixture[];
+  onMove?: (name: string, x: number, y: number) => void;
   /** Light commands to try now; absent when the operator cannot control the show. */
   programmer?: { run: (line: string, fade: number) => Promise<void>; record: ((lines: string[]) => void) | null };
 }) {
@@ -34,6 +40,7 @@ export function DmxPanel({
         {t("dmx.title")}
         {levels.length > 0 && <span className="count">{levels.length}</span>}
       </h2>
+      {fixtures.length > 0 && <StageView fixtures={fixtures} levels={levels} onMove={onMove} />}
       {levels.length === 0 ? (
         <p className="placeholder">{t("dmx.dark")}</p>
       ) : (

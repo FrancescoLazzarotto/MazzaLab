@@ -310,6 +310,7 @@
   "programmer.noCue": "Seleziona un cue Luce, in modalità edit, per registrarci",
   "programmer.clear": "Svuota",
   "dmx.title": "DMX",
+  "dmx.stage": "Il palco visto dall'alto, con le fixture come sono accese",
   "dmx.dark": "Buio",
   "dmx.art_net": "Art-Net",
   "dmx.sacn": "sACN",

@@ -310,6 +310,7 @@
   "programmer.noCue": "Select one Light cue, in edit mode, to record into",
   "programmer.clear": "Clear",
   "dmx.title": "DMX",
+  "dmx.stage": "The stage from above, with the fixtures as they are lit",
   "dmx.dark": "Blackout",
   "dmx.art_net": "Art-Net",
   "dmx.sacn": "sACN",

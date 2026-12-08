@@ -15,6 +15,7 @@ import { DmxPanel } from "./components/DmxPanel";
 import { recordLines } from "./programmer";
 import { StageMonitor } from "./components/StageMonitor";
 import { slotLabels } from "./fixtures";
+import { moveFixture } from "./lightStage";
 import { Icon } from "./components/icons";
 import { Inspector } from "./components/Inspector";
 import { RenumberDialog } from "./components/RenumberDialog";
@@ -773,7 +774,7 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
               onMaster={(master_db) => updateSettings({ ...workspace.settings, audio: { ...workspace.settings.audio, master_db } })}
               onOpenSettings={() => setSettingsOpen(true)}
             />
-            {dmx !== null && ((workspace.settings.dmx_outputs ?? []).length > 0 || dmx.length > 0) && <DmxPanel levels={dmx} labels={slotLabels(workspace.settings.fixtures ?? [])} programmer={canControl ? { run: (line, fade) => connection.programmer([line], fade), record: lightCueToRecord } : undefined} />}
+            {dmx !== null && ((workspace.settings.dmx_outputs ?? []).length > 0 || dmx.length > 0) && <DmxPanel levels={dmx} labels={slotLabels(workspace.settings.fixtures ?? [])} fixtures={workspace.settings.fixtures ?? []} onMove={access.edit ? (name, x, y) => updateSettings({ ...workspace.settings, fixtures: moveFixture(workspace.settings.fixtures ?? [], name, x, y) }) : undefined} programmer={canControl ? { run: (line, fade) => connection.programmer([line], fade), record: lightCueToRecord } : undefined} />}
             {flatten(workspace.cue_lists.flatMap((list) => list.cues)).some((row) => row.cue.type === "video" || row.cue.type === "text") && (
               <StageMonitor connection={connection} settings={workspace.settings} />
             )}

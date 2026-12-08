@@ -3696,3 +3696,45 @@ kbd {
     display: none;
   }
 }
+
+/* Stage view of the lights */
+.stage-view {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  background: var(--surface-0);
+  touch-action: none;
+}
+
+.stage-floor {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The front of the stage, where the audience is. */
+.stage-edge {
+  stroke: var(--text-2);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.stage-fixture.movable {
+  cursor: grab;
+}
+
+.stage-fixture.movable:active {
+  cursor: grabbing;
+}
+
+.stage-lamp {
+  stroke: var(--text-2);
+  stroke-width: 0.3;
+  vector-effect: non-scaling-stroke;
+}

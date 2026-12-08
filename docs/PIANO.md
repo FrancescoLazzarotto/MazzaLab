@@ -368,7 +368,10 @@ Parità con QLab e poi oltre.
       che vanno subito sulle luci (messaggio `programmer`, senza toccare lo
       show) e si scrivono nel cue Luce selezionato. Il pannello DMX è la
       vista dal vivo degli slot accesi.
-- [ ] Visualizzatore 2D del palco (3D in seguito).
+- [ ] Visualizzatore 2D del palco: il pannello DMX mostra il palco dall'alto con
+      ogni fixture accesa del suo colore e della sua intensità, e si trascinano
+      al loro posto (`x` e `y` in percentuale). Manca la forma della luce
+      (coni, fasci, pan e tilt) e il 3D.
 
 ## Fase 6 — Video (XL)
 

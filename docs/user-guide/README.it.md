@@ -347,8 +347,9 @@ così un cue porta su lentamente alcune luci e subito le altre; `delay` e i
 secondi (`@ 50 delay 2 fade 3`) fa aspettare una riga prima di partire. La *durata* della
 cue è il tempo del fade. Un cue cambia solo gli slot che nomina, quindi i look
 si sommano; fermarla o premere Panic lascia le luci dove sono. Per un blackout
-usa `all @ out`. Il pannello DMX a destra mostra gli slot accesi, coi nomi delle
-fixture, e sotto ha un **programmer**: scrivi una riga (`front wash @ 75`), con un
+usa `all @ out`. Il pannello DMX a destra mostra il palco visto dall'alto, con ogni fixture
+patchata accesa come dice il DMX (trascinala dove sta, in modalità edit), e gli
+slot accesi, coi nomi delle fixture, e sotto ha un **programmer**: scrivi una riga (`front wash @ 75`), con un
 fade in secondi se vuoi, e premi Invio per vederla subito sulle luci, fuori da
 qualsiasi cue e senza cambiare lo show. **Registra nel cue Luce selezionato** (in
 modalità edit, con un solo cue Luce selezionato) aggiunge a quel cue le righe che

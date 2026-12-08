@@ -392,7 +392,9 @@ E1.31 sync packet for it follows once every output's frame is out.
 `workspace.settings.fixtures` is the rig: each fixture has a `name`, a
 `universe` (1 if absent), the first `address` it takes and `parameters`,
 what its channels do in order from that address (`["intensity"]`, a
-dimmer, if absent; `["red", "green", "blue"]` for an RGB LED).
+dimmer, if absent; `["red", "green", "blue"]` for an RGB LED). A fixture may
+also have `x` and `y`, whole percents (0 to 100) of the width and the depth of
+the stage view where it stands; they change nothing about the light.
 `workspace.settings.fixture_groups` gives `members` (names of fixtures or
 of other groups) a single `name`. Names are matched ignoring case and
 extra spaces.

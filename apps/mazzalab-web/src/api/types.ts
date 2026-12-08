@@ -432,6 +432,9 @@ export interface Fixture {
   address: number;
   /** What each channel does, in order from the first address; absent is a dimmer, `["intensity"]`. */
   parameters?: string[];
+  /** Where it stands on the stage view, in whole percent of the width (0 left) and the depth (0 back). */
+  x?: number;
+  y?: number;
 }
 
 /** Fixtures (or other groups) that light cues set together by one name. */
