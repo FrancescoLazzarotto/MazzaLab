@@ -50,6 +50,7 @@ changes that for the client (by its address) from then on; the port must be
 | `/new {type}` | Makes a cue of the type (`audio`, `midi file`, `group`…) after the selected cue, selects it and replies with its id |
 | `/delete/{number}`, `/delete_id/{id}` | Deletes the cues it matches |
 | `/undo`, `/redo` | Undo or redo the last edit |
+| `/save` | Writes the show to its file (needs edit access); an error reply when the show has none |
 | `/cue_id/{id}/{action}` | Same, by unique id |
 | `/cue/{n}/{property}` | Read a property; with an argument, write it |
 | `/cue/{n}/{property}/+ {delta}`, `/-`, `/+/{delta}` | Increment or decrement |

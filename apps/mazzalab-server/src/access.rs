@@ -130,7 +130,7 @@ pub fn osc_need(command: &mazzalab_osc::Command) -> Need {
     use mazzalab_osc::Command as Osc;
     match command {
         Osc::Connect { .. } | Osc::Disconnect | Osc::Thump | Osc::Version => Need::Nothing,
-        Osc::Undo | Osc::Redo | Osc::New { .. } | Osc::Delete(_) => Need::Edit,
+        Osc::Undo | Osc::Redo | Osc::Save | Osc::New { .. } | Osc::Delete(_) => Need::Edit,
         Osc::Updates(_)
         | Osc::AlwaysReply(_)
         | Osc::UdpReplyPort(_)

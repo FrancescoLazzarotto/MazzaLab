@@ -134,6 +134,8 @@ pub enum Command {
     /// Undo or redo the last edit.
     Undo,
     Redo,
+    /// Writes the show to its file.
+    Save,
     /// Makes a cue of a type (`/new audio`), after the selected one.
     New {
         kind: String,
@@ -244,6 +246,7 @@ pub fn parse(address: &str, args: &[Arg]) -> Result<Request, ParseError> {
         ["disconnect"] => Command::Disconnect,
         ["undo"] => Command::Undo,
         ["redo"] => Command::Redo,
+        ["save"] => Command::Save,
         ["new"] => Command::New {
             kind: args
                 .first()

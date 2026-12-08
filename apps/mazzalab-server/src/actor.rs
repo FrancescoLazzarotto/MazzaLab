@@ -1176,6 +1176,22 @@ impl Actor {
         }
     }
 
+    /// Writes the show to its file, keeping the backups, and takes back what
+    /// was autosaved.
+    fn save_now(&mut self) -> Result<(), String> {
+        let Some(path) = &self.path else {
+            return Err("the show has no file to save to".to_owned());
+        };
+        mazzalab_project::save_with_backups(path, &self.show.saved_workspace(), self.backups)
+            .map_err(|error| error.to_string())?;
+        self.show.mark_saved();
+        // What was autosaved is now in the show file.
+        mazzalab_project::discard_autosave(path);
+        self.autosaved = self.show.revision();
+        self.autosave_due = None;
+        Ok(())
+    }
+
     fn handle(&mut self, request: Request) {
         match request {
             Request::Command { command, reply } => {
@@ -1186,7 +1202,12 @@ impl Actor {
                 let _ = reply.send(result);
             }
             Request::Osc { request, reply } => {
-                let outcome = self.show.handle_osc(&request);
+                let mut outcome = self.show.handle_osc(&request);
+                if outcome.as_ref().is_some_and(|outcome| outcome.save)
+                    && let Err(error) = self.save_now()
+                {
+                    outcome = Some(OscOutcome::error(error));
+                }
                 if let Some(cue) = outcome.as_ref().and_then(|outcome| outcome.audition) {
                     for output in &mut self.outputs {
                         output.audition(&self.show, Some(cue));
@@ -1210,25 +1231,7 @@ impl Actor {
                 let _ = reply.send(self.show.status());
             }
             Request::Save { reply } => {
-                let result = match &self.path {
-                    None => Err("the show has no file to save to".to_owned()),
-                    Some(path) => {
-                        mazzalab_project::save_with_backups(
-                            path,
-                            &self.show.saved_workspace(),
-                            self.backups,
-                        )
-                        .map(|()| {
-                            self.show.mark_saved();
-                            // What was autosaved is now in the show file.
-                            mazzalab_project::discard_autosave(path);
-                            self.autosaved = self.show.revision();
-                            self.autosave_due = None;
-                        })
-                        .map_err(|error| error.to_string())
-                    }
-                };
-                let _ = reply.send(result);
+                let _ = reply.send(self.save_now());
             }
             Request::SaveCopy { path, reply } => {
                 let mut workspace = self.show.saved_workspace().into_owned();

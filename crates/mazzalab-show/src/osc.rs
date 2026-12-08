@@ -35,6 +35,8 @@ pub struct OscOutcome {
     /// The request was `preview`: the cue to play by itself on the audition
     /// output, which belongs to the server and not to the show.
     pub audition: Option<CueId>,
+    /// The request was `save`: the show's file belongs to the server.
+    pub save: bool,
 }
 
 impl OscOutcome {
@@ -45,6 +47,7 @@ impl OscOutcome {
             is_query: false,
             session: None,
             audition: None,
+            save: false,
         }
     }
 
@@ -56,7 +59,7 @@ impl OscOutcome {
         }
     }
 
-    fn error(message: impl Into<String>) -> Self {
+    pub fn error(message: impl Into<String>) -> Self {
         Self {
             status: ReplyStatus::Error,
             data: Some(Value::String(message.into())),
@@ -201,6 +204,10 @@ impl Show {
             Osc::Disconnect => OscOutcome::session(SessionRequest::Disconnect),
             Osc::Undo => self.execute(Command::Undo).into(),
             Osc::Redo => self.execute(Command::Redo).into(),
+            Osc::Save => OscOutcome {
+                save: true,
+                ..OscOutcome::ok()
+            },
             Osc::New { kind } => self.new_cue(kind),
             Osc::Delete(selector) => {
                 let cues = self.resolve(selector);

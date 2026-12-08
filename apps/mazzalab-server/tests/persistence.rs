@@ -91,6 +91,26 @@ async fn unsaved_edits_are_autosaved_and_saving_clears_them() {
 }
 
 #[tokio::test]
+async fn an_osc_save_writes_the_show_file() {
+    let dir = show_dir("osc-save");
+    let show = dir.join("Show.mazzalab");
+    let server = server(&show, Workspace::new("Show"), false).await;
+    rename(&server, "edited over the wire").await;
+    assert!(!show.exists());
+
+    let save = mazzalab_osc::parse("/save", &[]).unwrap();
+    let outcome = server.handle.osc(save).await.unwrap();
+    assert_eq!(outcome.status, mazzalab_osc::ReplyStatus::Ok);
+    assert_eq!(
+        mazzalab_project::load(&show).unwrap().name,
+        "edited over the wire"
+    );
+    assert!(!server.handle.snapshot().await.unwrap().dirty);
+    server.stop().await;
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
 async fn a_crash_leaves_changes_that_the_next_session_recovers() {
     let dir = show_dir("recover");
     let show = dir.join("Show.mazzalab");
