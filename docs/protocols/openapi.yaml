@@ -254,6 +254,34 @@ paths:
                 properties:
                   outputs: { type: array, items: { type: string } }
                   inputs: { type: array, items: { type: string } }
+  /api/outputs:
+    get:
+      tags: [devices]
+      summary: The outputs that can be restarted.
+      responses:
+        "200":
+          description: Their names (`audio`, `lights`, `midi`).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  outputs: { type: array, items: { type: string } }
+  /api/outputs/{name}/restart:
+    post:
+      tags: [devices]
+      summary: Opens an output's devices again without stopping the server.
+      description: >-
+        For an interface that was unplugged and plugged back in, or a port
+        that appeared later. What the output was playing stops. Needs
+        `control`. Answers 400 with the reason if the device is still
+        missing, or if no output has that name.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Failure" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/midi/in:
     post:
       tags: [testing]

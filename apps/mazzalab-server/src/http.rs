@@ -165,6 +165,8 @@ fn route_need(method: &Method, path: &str) -> Need {
         // Each command is checked on its own.
         (_, "/api/command") => Need::View,
         (_, "/api/midi/in" | "/api/timecode/in" | "/api/screens") => Need::Control,
+        // An operator whose interface dropped out must be able to bring it back.
+        (&Method::POST, path) if path.starts_with("/api/outputs/") => Need::Control,
         _ => Need::Edit,
     }
 }
