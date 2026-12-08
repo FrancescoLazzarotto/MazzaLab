@@ -6,6 +6,7 @@
 
 mod demo;
 mod diff;
+mod merge;
 mod theatre;
 
 use std::path::{Path, PathBuf};
@@ -65,6 +66,20 @@ enum Command {
         /// Print the differences as JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// Merge two versions of a show that both come from `base`, matching
+    /// cues, groups and lists by id: what only one side changed is taken, and
+    /// what both changed differently is a conflict (our side is kept and it
+    /// is listed). Writes the result to `--output`, or prints it. Exits 0 for
+    /// a clean merge and 1 with conflicts, so it can be a git merge driver:
+    /// `driver = mazzalab merge %O %A %B --output %A`.
+    Merge {
+        base: PathBuf,
+        ours: PathBuf,
+        theirs: PathBuf,
+        /// Where to write the merged show; without it, it is printed.
+        #[arg(long, short)]
+        output: Option<PathBuf>,
     },
     /// Replay a recorded performance (a `.jsonl` from the show's `logs`
     /// folder) and print its timeline.
@@ -169,6 +184,31 @@ fn run(command: Command) -> Result<ExitCode, String> {
                 }
             }
             Ok(if difference.is_empty() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
+        }
+        Command::Merge {
+            base,
+            ours,
+            theirs,
+            output,
+        } => {
+            let merged = merge::merge(&load(&base)?, &load(&ours)?, &load(&theirs)?)?;
+            match &output {
+                Some(path) => {
+                    mazzalab_project::save(path, &merged.workspace).map_err(|e| e.to_string())?;
+                }
+                None => println!(
+                    "{}",
+                    mazzalab_project::to_string(&merged.workspace).map_err(|e| e.to_string())?
+                ),
+            }
+            for conflict in &merged.conflicts {
+                eprintln!("conflict: {conflict}");
+            }
+            Ok(if merged.conflicts.is_empty() {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE

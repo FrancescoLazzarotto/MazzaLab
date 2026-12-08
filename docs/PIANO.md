@@ -436,9 +436,13 @@ Parità con QLab e poi oltre.
 - [ ] Sincronizzazione dei media tra macchine principale e render node (tra
       principale e backup c'è). Oggi si copiano solo i percorsi relativi
       alla cartella dello show: gli altri vanno prima consolidati.
-- [ ] `mazzalab diff` e merge degli show per lavorare con git. Il diff c'è
-      (`mazzalab diff a b [--json]`: cue aggiunti, tolti, spostati e cambiati
-      per id, liste e impostazioni; esce con 1 se differiscono); manca il merge.
+- [x] `mazzalab diff` e `mazzalab merge` degli show per lavorare con git.
+      Il diff (`mazzalab diff a b [--json]`: cue aggiunti, tolti, spostati e
+      cambiati per id, liste e impostazioni; esce con 1 se differiscono). Il
+      merge a tre vie unisce per id (cue, gruppi, liste) e per campo, tiene il
+      nostro lato nei conflitti e li elenca (esce con 1): è usabile come merge
+      driver di git. Un merge di impostazioni con liste senza id (fixture,
+      patch) vale per intero la lista, quindi un conflitto se la cambiano in due.
 
 ## Fase 8 — Script e plugin (L)
 

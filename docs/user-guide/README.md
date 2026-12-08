@@ -543,6 +543,16 @@ out (MIDI, network, lights); the backup records no input log until it takes over
 and a media file added on the main machine reaches the backup a few seconds
 after the edit. Try it before the show.
 
+**Shows in git.** A show is a text file, so it can live in a git repository.
+`mazzalab diff a.mazzalab b.mazzalab` lists what differs (cues added, removed,
+moved or changed, matched by id; `--json` for a machine), and
+`mazzalab merge base ours theirs --output merged.mazzalab` merges two versions
+that come from the same `base`: what only one side changed is taken, cues added
+or edited in different places merge, and what both changed differently is
+listed as a conflict (our side is kept; the exit code is 1). As a git merge
+driver, in `.gitattributes` `*.mazzalab merge=mazzalab` and in the git config
+`[merge "mazzalab"] driver = mazzalab merge %O %A %B --output %A`.
+
 ## 15. Keyboard shortcuts
 
 | Keys | Does |

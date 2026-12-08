@@ -565,6 +565,17 @@ hanno mandato fuori (MIDI, rete, luci); il backup non registra il registro degli
 input finché non subentra; e un media aggiunto sulla macchina principale arriva
 sul backup qualche secondo dopo la modifica. Provalo prima della replica.
 
+**Show in git.** Uno show è un file di testo, quindi può stare in un repository
+git. `mazzalab diff a.mazzalab b.mazzalab` elenca cosa differisce (cue aggiunti,
+tolti, spostati o cambiati, per id; `--json` per una macchina), e
+`mazzalab merge base ours theirs --output unito.mazzalab` unisce due versioni
+nate dalla stessa `base`: ciò che ha cambiato un solo lato viene preso, i cue
+aggiunti o modificati in punti diversi si fondono, e ciò che entrambi hanno
+cambiato in modo diverso è elencato come conflitto (resta il nostro lato; il
+codice di uscita è 1). Come merge driver di git, in `.gitattributes`
+`*.mazzalab merge=mazzalab` e nella configurazione di git
+`[merge "mazzalab"] driver = mazzalab merge %O %A %B --output %A`.
+
 ## 15. Scorciatoie da tastiera
 
 | Tasti | Fa |
