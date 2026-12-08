@@ -603,12 +603,22 @@ async fn save_show_as(app: AppHandle) {
 }
 
 /// Window close (or Quit): asks about unsaved changes first.
+/// How long closing the app waits for the cues that run at the close.
+const CLOSE_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
 async fn close(app: AppHandle) {
     let desktop = app.state::<Desktop>();
     let Ok(session) = desktop.session.try_lock() else {
         return;
     };
     if confirm_discard(&app, session.as_ref(), desktop.lang).await {
+        // The cues that ask to run at the close, with time to end.
+        if let Some(session) = session.as_ref() {
+            let (ran, finished) = session.server.handle.close(CLOSE_WAIT).await;
+            if ran > 0 && !finished {
+                tracing::warn!(cues = ran, "closing without waiting for the closing cues");
+            }
+        }
         desktop.closing.store(true, Ordering::SeqCst);
         // Stage windows would keep the app running.
         for (label, window) in app.webview_windows() {

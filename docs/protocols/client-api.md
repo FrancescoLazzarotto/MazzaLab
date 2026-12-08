@@ -226,7 +226,7 @@ it; it replays what the main server did.
 
 A cue's `triggers.on_close` (a boolean) starts it when the server is asked to
 close in good order (Ctrl+C at `mazzalab-server`, which then waits for those
-cues to end, up to `--close-wait` seconds, 30 by default, before it stops).
+cues to end, up to `--close-wait` seconds, 30 by default, before it stops; the desktop app does the same when it quits).
 
 A cue's `triggers.wall_clock` starts it at a time of day on the show
 machine's clock: `time` (`HH:MM` or `HH:MM:SS`) and `days` (`monday` …

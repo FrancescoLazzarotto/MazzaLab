@@ -436,8 +436,8 @@ can have several.
 - **When the server closes**: the cue starts when `mazzalab-server` is stopped
   with Ctrl+C, which then waits for it to end (up to `--close-wait` seconds,
   30 by default) before it stops. For leaving things as they should be: a light
-  state, a message that turns a projector off. Closing the desktop app does not
-  run it yet.
+  state, a message that turns a projector off. The desktop app runs it when you
+  quit, after the question about unsaved changes, and waits up to 30 seconds.
 
 **Remote control by OSC.** The server answers on port 53000 the same
 addresses as QLab 5's public OSC dictionary (`/go`, `/cue/1/start`,

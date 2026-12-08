@@ -246,7 +246,7 @@ Parità con QLab e poi oltre.
       un trigger "all'apertura dello show": il cue parte quando il server si
       avvia o si apre lo show. Anche la chiusura: un trigger "alla chiusura" che il server
       (`mazzalab-server`, Ctrl+C) esegue aspettando che i cue finiscano, fino a
-      `--close-wait`. L'app desktop non lo fa ancora.
+      `--close-wait`; l'app desktop lo fa all'uscita (30 s).
 
 ### Modalità di lavoro
 - [x] Modalità show e modalità edit; la modalità show si blocca con un PIN
