@@ -25,6 +25,7 @@ mod load;
 mod loudness;
 mod ltc;
 mod mixer;
+mod stretch;
 mod waveform;
 
 use std::collections::HashMap;
@@ -725,6 +726,7 @@ impl AudioOutput {
                 source_rate: info.sample_rate,
                 output_rate: self.info.sample_rate,
                 rate: audio.rate,
+                keep_pitch: audio.keep_pitch,
                 level_db: (audio.level_db + self.audio_settings.normalize_gain(audio.media_lufs))
                     as f32,
                 routes: self.routes(audio, info.channels),
@@ -776,6 +778,7 @@ impl AudioOutput {
                 source_rate: self.info.sample_rate,
                 output_rate: self.info.sample_rate,
                 rate: 1.0,
+                keep_pitch: false,
                 level_db: timecode.level_db as f32,
                 routes: Routes::from_matrix(&[row], 1, self.info.channels),
                 fade_in_frames: 0,
@@ -831,6 +834,7 @@ impl AudioOutput {
                 source_rate: opened.sample_rate,
                 output_rate: self.info.sample_rate,
                 rate: 1.0,
+                keep_pitch: false,
                 level_db: mic.level_db as f32,
                 routes,
                 fade_in_frames: self.frames(mic.fade_in),

@@ -692,6 +692,10 @@ pub struct AudioCue {
     pub last_slice_play_count: u32,
     #[serde(default = "default_rate", skip_serializing_if = "is_unit")]
     pub rate: f64,
+    /// `rate` changes the speed and not the pitch (time-stretching, between a
+    /// quarter and four times the speed; outside it the pitch follows).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_pitch: bool,
     /// Main output level in dB.
     #[serde(default)]
     pub level_db: f64,
@@ -740,6 +744,7 @@ impl Default for AudioCue {
             slices: Vec::new(),
             last_slice_play_count: 1,
             rate: 1.0,
+            keep_pitch: false,
             level_db: 0.0,
             output_patch: None,
             fade_in: Duration::ZERO,

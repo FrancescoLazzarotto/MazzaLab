@@ -166,6 +166,9 @@ An audio cue's `matrix` is `matrix[file channel][output]` in dB, with
 other files go channel for channel. `fade_in` and `fade_out` are built into
 the cue; `level_db` and `matrix` can be changed while the cue plays.
 
+An audio cue's `rate` changes speed and pitch together, as on a tape; with
+`keep_pitch` set it changes the speed alone (time-stretching, from 0.25 to 4).
+
 Object-based panning: `settings.audio.room` lists `speakers` (`name`, `x`, `y` in
 centimetres from the listener's seat, `x` to the right and `y` towards the stage,
 and the output `channel` from 0), the `panner` (`dbap` or `vbap`), and for DBAP

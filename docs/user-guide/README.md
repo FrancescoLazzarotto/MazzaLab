@@ -283,7 +283,10 @@ two flags at the top to set the start and end. Under the ruler, the squares on
 the fade line set the fade in and fade out lengths. Zoom with the wheel or a
 pinch, scroll with Shift and the wheel (or the bar that appears when zoomed),
 or use the zoom buttons. Click inside the played part to load the cue there.
-Loops: a play count, or loop forever.
+Loops: a play count, or loop forever. The **Rate** plays the file faster or slower
+and, as on a tape, higher or lower; tick **Keep the pitch** to change only the
+speed (between a quarter and four times; it costs a little more processing, and
+very slow rates smear sharp sounds a little).
 
 **Slices.** Alt-click the waveform to cut a slice. Each slice has its own play
 count (0 loops it until devamped); markers can be dragged. A **Devamp** cue aimed

@@ -293,7 +293,11 @@ quadratini sulla linea del fade impostano le durate di fade in e fade out. Lo
 zoom si fa con la rotella o con un pizzico, si scorre con Shift e la rotella (o
 con la barra che compare quando è ingrandita), o coi pulsanti di zoom. Un clic
 nella parte che suona carica il cue a quel punto. Loop: un numero di
-riproduzioni, o loop infinito.
+riproduzioni, o loop infinito. La **Velocità** suona il file più veloce o più
+lento e, come su un nastro, più acuto o più grave; spunta **Mantieni
+l'intonazione** per cambiare solo la velocità (tra un quarto e quattro volte;
+costa un po' più di elaborazione, e a velocità molto basse i suoni secchi si
+sfumano un po').
 
 **Slice.** Alt-clic sulla forma d'onda per tagliare una slice. Ogni slice ha il
 proprio numero di riproduzioni (0 la ripete finché non arriva un devamp); i

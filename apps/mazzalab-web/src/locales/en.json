@@ -88,6 +88,7 @@
   "inspector.playCount": "Play count",
   "inspector.loop": "Infinite loop",
   "inspector.rate": "Rate",
+  "inspector.keepPitch": "Keep the pitch",
   "inspector.duration": "Duration",
   "inspector.holdLook": "Hold the look",
   "inspector.holdLookHint": "The look stays a layer of its own until the cue is stopped, then fades out over the duration. Held looks merge: the highest intensity wins, and for colours and positions the latest does.",

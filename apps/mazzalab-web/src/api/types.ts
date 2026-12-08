@@ -225,6 +225,8 @@ export interface AudioFields {
   output_patch?: string;
   fade_in?: number;
   fade_out?: number;
+  /** The rate changes the speed and not the pitch (between 0.25 and 4). */
+  keep_pitch?: boolean;
   matrix?: Matrix;
   /** Where the sound is put in the room; with a room it replaces the matrix. */
   placement?: Placement;

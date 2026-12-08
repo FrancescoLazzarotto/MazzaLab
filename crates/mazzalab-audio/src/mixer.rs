@@ -9,6 +9,7 @@ use mazzalab_core::{CueId, FadeCurve};
 use rtrb::{Consumer, Producer};
 
 use crate::decode::{DEVAMP_END, DevampControl};
+use crate::stretch::{Input, Output, Stretcher};
 
 /// Maximum number of channels read from a source.
 pub(crate) const MAX_CHANNELS: usize = 16;
@@ -417,6 +418,8 @@ pub struct Voice {
     paused: bool,
     stopping: bool,
     output_rate: u32,
+    /// Changes the speed without the pitch, when the voice was asked to.
+    stretch: Option<Box<Stretcher>>,
 }
 
 /// Everything needed to build a [`Voice`].
@@ -430,6 +433,8 @@ pub(crate) struct VoiceConfig {
     pub output_rate: u32,
     /// Playback rate (1.0 is normal speed).
     pub rate: f64,
+    /// The rate changes the speed and not the pitch.
+    pub keep_pitch: bool,
     pub level_db: f32,
     pub routes: Routes,
     /// Length of the fade from silence at the start, in output frames.
@@ -461,6 +466,13 @@ impl Voice {
         } else {
             1.0
         };
+        // The stretcher takes the speed over: the voice then plays what it
+        // gives at the source's own rate.
+        let stretch = (config.keep_pitch
+            && rate != 1.0
+            && (crate::stretch::MIN_RATE..=crate::stretch::MAX_RATE).contains(&rate))
+        .then(|| Box::new(Stretcher::new(config.channels, config.source_rate, rate)));
+        let rate = if stretch.is_some() { 1.0 } else { rate };
         let mut envelope = Envelope::new(1.0);
         if config.fade_in_frames > 0 {
             envelope = Envelope::new(0.0);
@@ -493,6 +505,7 @@ impl Voice {
             paused: false,
             stopping: false,
             output_rate: config.output_rate,
+            stretch,
         }
     }
 
@@ -538,6 +551,39 @@ impl Voice {
     }
 
     fn pull(&mut self) -> Pull {
+        let Some(mut stretch) = self.stretch.take() else {
+            return match self.source_frame() {
+                Input::Frame(frame) => {
+                    self.shift(frame);
+                    Pull::Frame
+                }
+                Input::Drained => {
+                    self.shift([0.0; MAX_CHANNELS]);
+                    self.drained = self.drained.saturating_add(1);
+                    Pull::Drained
+                }
+                Input::Starved => Pull::Starved,
+            };
+        };
+        let output = stretch.next(&mut || self.source_frame());
+        self.stretch = Some(stretch);
+        match output {
+            Output::Frame(frame) => {
+                self.shift(frame);
+                Pull::Frame
+            }
+            Output::Drained => {
+                self.shift([0.0; MAX_CHANNELS]);
+                self.drained = self.drained.saturating_add(1);
+                Pull::Drained
+            }
+            Output::Starved => Pull::Starved,
+        }
+    }
+
+    /// The next frame of the source as it is played: past a slice's end the
+    /// stream goes on at the next one, and a devamp ends it.
+    fn source_frame(&mut self) -> Input {
         if let Some((at, skip)) = self.skip_at
             && self.pulled >= at
         {
@@ -552,9 +598,7 @@ impl Voice {
             self.skip_at = None;
         }
         if self.stop_at.is_some_and(|at| self.pulled >= at) {
-            self.shift([0.0; MAX_CHANNELS]);
-            self.drained = self.drained.saturating_add(1);
-            return Pull::Drained;
+            return Input::Drained;
         }
         // The frame is taken in one go: a read per sample would check the
         // queue's ends again and again.
@@ -564,21 +608,18 @@ impl Voice {
             frame[..first.len()].copy_from_slice(first);
             frame[first.len()..first.len() + second.len()].copy_from_slice(second);
             chunk.commit_all();
-            self.shift(frame);
             self.pulled += 1;
-            return Pull::Frame;
+            return Input::Frame(frame);
         }
         // The decoder pushes its last samples before raising `ended`, so
         // look at the buffer again once the flag is seen.
         if self.ended.load(Ordering::Acquire) {
             if self.samples.slots() >= self.channels {
-                return self.pull();
+                return self.source_frame();
             }
-            self.shift([0.0; MAX_CHANNELS]);
-            self.drained = self.drained.saturating_add(1);
-            return Pull::Drained;
+            return Input::Drained;
         }
-        Pull::Starved
+        Input::Starved
     }
 
     /// Where the meters read what this voice gives the mix.
@@ -1061,6 +1102,7 @@ mod tests {
             source_rate,
             output_rate: RATE,
             rate: 1.0,
+            keep_pitch: false,
             level_db,
             routes: Routes::default_for(channels, outputs),
             fade_in_frames: 0,
@@ -1136,6 +1178,47 @@ mod tests {
             )
             .collect();
         MixerCommand::Strips(Box::new(StripSettings::of(&channels, RATE)))
+    }
+
+    #[test]
+    fn a_voice_that_keeps_its_pitch_plays_faster_without_going_higher() {
+        // 20 Hz at 1 kHz, 2 s of it, at double speed: over in about 1 s, still 20 Hz.
+        let tone: Vec<f32> = (0..2000)
+            .map(|i| (std::f32::consts::TAU * 20.0 * i as f32 / RATE as f32).sin() * 0.5)
+            .collect();
+        let crossings = |out: &[f32], from: usize, to: usize| {
+            (from + 1..to)
+                .filter(|&frame| out[(frame - 1) * 2] <= 0.0 && out[frame * 2] > 0.0)
+                .count()
+        };
+        let render_with = |keep_pitch: bool| {
+            let mut rig = rig(2);
+            let mut settings = config(1, 1, RATE, 0.0, 2);
+            settings.rate = 2.0;
+            settings.keep_pitch = keep_pitch;
+            rig.commands
+                .push(MixerCommand::Add(voice_with(settings, &tone)))
+                .unwrap();
+            let out = render(&mut rig, 1500, 2);
+            (out, done(&mut rig))
+        };
+
+        let (kept, ended) = render_with(true);
+        // 20 crossings in a second of 20 Hz: the middle second has about 10 in half a second.
+        let count = crossings(&kept, 200, 700);
+        assert!(
+            (9..=11).contains(&count),
+            "pitch moved: {count} crossings in 0.5 s"
+        );
+        // And it ended early: before the 2 s a plain play would take at this rate...
+        assert_eq!(ended.len(), 1, "the voice ended");
+        // ...while without it the pitch doubles.
+        let (plain, _) = render_with(false);
+        let count = crossings(&plain, 100, 600);
+        assert!(
+            (18..=22).contains(&count),
+            "the plain voice went up: {count}"
+        );
     }
 
     #[test]

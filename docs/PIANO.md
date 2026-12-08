@@ -167,8 +167,10 @@ Parità con QLab e poi oltre.
       istante (gruppi timeline): i comandi di un GO arrivano al thread audio
       tutti insieme, quindi cominciano nello stesso buffer.
 - [x] Slice e loop per slice; il cue Devamp funziona davvero.
-- [ ] Cambio di velocità con intonazione mantenuta (time-stretch; verificare
-      la licenza della libreria scelta).
+- [x] Cambio di velocità con intonazione mantenuta: `keep_pitch` sul cue Audio,
+      con un WSOLA scritto qui (nessuna libreria, quindi nessuna licenza da
+      verificare), tra 0,25 e 4 volte. Un phase vocoder renderebbe meglio il
+      materiale tonale a velocità molto basse.
 - [x] Fade integrati in apertura e chiusura di ogni cue.
 - [ ] Formati: WAV (16 e 24 bit), AIFF, FLAC, MP3, AAC, Vorbis e l'audio di
       MP4 e MOV si aprono e si decodificano (un test per formato, in CI con

@@ -349,6 +349,7 @@ function AudioTime({
           <NumberField label={t("inspector.playCount")} value={cue.play_count ?? 1} min={1} onCommit={(play_count) => set({ play_count: Math.round(play_count) })} />
         )}
         <NumberField label={t("inspector.rate")} value={cue.rate ?? 1} step={0.05} min={0.05} onCommit={(rate) => set({ rate })} />
+        {(cue.rate ?? 1) !== 1 && <CheckField label={t("inspector.keepPitch")} checked={cue.keep_pitch ?? false} onChange={(keep_pitch) => set({ keep_pitch: keep_pitch || undefined })} />}
         {!sliced && <CheckField label={t("inspector.loop")} checked={cue.infinite_loop ?? false} onChange={(infinite_loop) => set({ infinite_loop })} />}
       </div>
       {cue.file && (
