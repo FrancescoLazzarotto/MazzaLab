@@ -492,21 +492,23 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
 
 - **Gestione dei media**: i file importati dalla UI finiscono in `media/`
   accanto allo show (stesso file = nessuna copia doppia). "Consolida" e il ricollegamento dei file mancanti per nome stanno nel
-  pannello Media (un solo annulla ciascuno). Manca l'avviso se un media
-  cambia su disco.
-- **Registro dei backend di uscita**: l'audio si riconfigura senza fermare
-  il server; manca un registro comune per luci, video e dispositivi.
+  pannello Media (un solo annulla ciascuno). Un media che cambia su disco
+  viene segnalato e riletto.
+- **Registro dei backend di uscita**: audio, luci e MIDI si riaprono senza
+  fermare il server (Diagnostica); mancano video e dispositivi di rete.
 - **Precaricamento**: i cue al playhead (e quelli nei gruppi al playhead)
   sono decodificati prima del GO. Manca la misura della latenza GO → suono.
-- **Meter**: picco per uscita. Mancano RMS, LUFS e i meter per cue.
+- **Meter**: picco, RMS e LUFS momentaneo per uscita. Mancano i meter per cue.
 - **Forma d'onda**: disegno, inizio e fine trascinabili, cursore di
   riproduzione, fade disegnati, marcatori di slice (Alt+clic per tagliare,
-  trascinabili) con le ripetizioni di ogni slice. Mancano zoom e scrub.
-- **Cue list**: aggiungere, rinominare, eliminare. Manca la vista di più
-  liste insieme.
+  trascinabili) con le ripetizioni di ogni slice, zoom, uso da tastiera.
+  Manca lo scrub.
+- **Cue list**: aggiungere, rinominare, eliminare, due liste affiancate.
 - **Impostazioni dello show**: nome, doppio GO, panic, audio, patch di
-  rete. Mancano i cue di apertura e chiusura.
-- **Modalità show/edit**: c'è il blocco delle modifiche, senza password.
+  rete, MIDI, luci, stage, parole d'ordine. Mancano i cue di apertura e
+  chiusura.
+- **Modalità show/edit**: il blocco delle modifiche si protegge con un PIN
+  per dispositivo; le parole d'ordine dello show danno i ruoli.
 - **Network cue**: OSC su UDP e TCP, testo su UDP e TCP, HTTP, WebSocket e
   i fade dei valori OSC. L'HTTP è solo in chiaro (niente TLS).
 - **Luci**: uscita Art-Net e sACN (unicast, broadcast o multicast), Light
@@ -515,8 +517,9 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
   tracking, monitor dei canali accesi. Patch delle fixture con tipo e
   canali, gruppi anche annidati, chiamati per nome nei cue
   (`front wash @ 75`, `spot.pan @ 50`, `cyc @ #ff8000`, CMY compreso).
-  Mancano interfacce DMX USB, RDM, import GDTF/OFL, palette, effetti,
-  dashboard e programmer.
+  Import delle fixture dalla Open Fixture Library e programmer nel pannello
+  DMX. Mancano interfacce DMX USB, RDM, import GDTF, fixture a matrice,
+  palette ed effetti.
 - **MIDI**: in uscita note, CC, program change, SysEx e MSC verso le
   patch MIDI dello show; in ingresso note, CC, program change e MSC da
   tutti gli ingressi; il MIDI File cue suona file MIDI standard.
