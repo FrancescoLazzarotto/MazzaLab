@@ -199,13 +199,8 @@ try {
   await eventually(async () => (await audio())?.room?.speakers?.[0]?.x === -300, "the speaker moved by its field");
   const roomView = dialog.locator(".room-view");
   await roomView.scrollIntoViewIfNeeded();
-  const speakerBox = await roomView.locator(".room-speaker").nth(1).boundingBox();
   const roomBox = await roomView.boundingBox();
-  await page.mouse.move(speakerBox.x + speakerBox.width / 2, speakerBox.y + speakerBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(roomBox.x + roomBox.width * 0.9, roomBox.y + roomBox.height * 0.2, { steps: 4 });
-  await page.mouse.up();
-  if (process.env.MAZZALAB_E2E_SHOT) await page.screenshot({ path: process.env.MAZZALAB_E2E_SHOT.replace(/\.png$/, "-room.png") });
+  await roomView.locator(".room-speaker").nth(1).dragTo(roomView, { targetPosition: { x: roomBox.width * 0.9, y: roomBox.height * 0.2 }, steps: 6 });
   await eventually(async () => {
     const speaker = (await audio())?.room?.speakers?.[1];
     return speaker && speaker.x > 250 && speaker.y < 200 && speaker.y > 50;
