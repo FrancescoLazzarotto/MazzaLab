@@ -300,8 +300,9 @@ Parità con QLab e poi oltre.
 - [x] MIDI in ingresso e in uscita (`midir`): note, CC, program change e
       SysEx in uscita; note, CC e program change in ingresso, come trigger
       dei cue e dei comandi del trasporto, con apprendimento dal controller.
-- [ ] MSC: in uscita c'è; in ingresso il messaggio si legge e si traduce in
-      azioni dello show (crate MIDI), ma non è ancora collegato al server.
+- [x] MSC in uscita e in ingresso: un messaggio MIDI Show Control da un
+      ingresso MIDI, per il device ID dello show o per tutti (127), fa GO,
+      start, stop, pausa, ripresa, reset e sposta il playhead.
 - [ ] MIDI File cue sincronizzato con lo show.
 - [x] Timecode MTC e LTC in uscita, MTC e LTC in ingresso, tutti i
       formati di frame (drop frame compreso); l'LTC si legge da un canale
@@ -499,11 +500,11 @@ Voci ancora aperte qui sopra di cui esiste già un pezzo:
   tracking, monitor dei canali accesi. Patch delle fixture con tipo e
   canali, gruppi anche annidati, chiamati per nome nei cue
   (`front wash @ 75`, `spot.pan @ 50`, `cyc @ #ff8000`, CMY compreso).
-  Mancano priorità e sincronizzazione sACN, interfacce DMX USB, RDM,
-  import GDTF/OFL, palette, effetti, merge HTP, dashboard e programmer.
+  Mancano interfacce DMX USB, RDM, import GDTF/OFL, palette, effetti,
+  dashboard e programmer.
 - **MIDI**: in uscita note, CC, program change, SysEx e MSC verso le
-  patch MIDI dello show; in ingresso note, CC e program change da tutti
-  gli ingressi. Mancano SysEx e MSC in ingresso e il MIDI File cue.
+  patch MIDI dello show; in ingresso note, CC, program change e MSC da
+  tutti gli ingressi. Manca il MIDI File cue.
 - **Timecode**: il cue Timecode genera MTC verso una patch MIDI o LTC su
   un'uscita della scheda audio (verificato sulla scheda), in tutti i
   formati, drop frame compreso; l'MTC in ingresso si vede nella barra di
