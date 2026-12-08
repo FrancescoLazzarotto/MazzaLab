@@ -507,12 +507,7 @@ impl Show {
                 CueKind::Text(c) => json!(c.opacity),
                 _ => return None,
             },
-            "text" | "stage" | "patch" | "holdLook" | "commands" => {
-                match name_property(&cue.kind, name) {
-                    Some(value) => value,
-                    None => return None,
-                }
-            }
+            "text" | "stage" | "patch" | "holdLook" | "commands" => name_property(&cue.kind, name)?,
             name if name.starts_with("level/") => match (&cue.kind, crosspoint(name)) {
                 (CueKind::Audio(audio), Some(point)) => json!(crosspoint_level(audio, point)),
                 _ => return None,
