@@ -254,6 +254,21 @@ paths:
                 properties:
                   outputs: { type: array, items: { type: string } }
                   inputs: { type: array, items: { type: string } }
+  /api/serial:
+    get:
+      tags: [devices]
+      summary: The serial ports of the server's machine, for USB DMX interfaces.
+      description: Empty where the system will not list them; a port can still be named by hand.
+      responses:
+        "200":
+          description: Port names.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ports]
+                properties:
+                  ports: { type: array, items: { type: string } }
   /api/devices:
     get:
       tags: [devices]

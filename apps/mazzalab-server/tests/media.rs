@@ -395,6 +395,9 @@ async fn midi_cues_report_missing_patches_and_ports() {
     let (status, ports) = get(&app, "/api/midi").await;
     assert_eq!(status, StatusCode::OK);
     assert!(ports["outputs"].is_array() && ports["inputs"].is_array());
+    let (status, serial) = get(&app, "/api/serial").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(serial["ports"].is_array());
 
     // The device descriptions that ship with the server.
     let (status, devices) = get(&app, "/api/devices").await;

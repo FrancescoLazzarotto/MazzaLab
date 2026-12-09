@@ -116,6 +116,7 @@ the target container once the cue has been taken out of its old place.
 | `POST /api/outputs/{name}/restart` | opens that output's devices again without stopping the server (needs `control`) (a plugged-back interface, a port that appeared); what it was playing stops. Answers 400 with the reason if the device is still missing |
 | `POST /api/midi/in` | feeds the show a MIDI message (`kind`, `channel`, `number`, `value`) as if it had arrived on an input, to try triggers without the controller |
 | `GET /api/audio` | `status` (as in the `audio` message, or `null` without an audio backend) and `devices`: every output device with `id`, `name`, `host`, `is_default`, `max_channels`, `sample_rates`, `default_sample_rate`; and `inputs`, every input device with `id`, `name`, `host`, `is_default`, `max_channels` |
+| `GET /api/serial` | the serial ports of the server's machine (`ports`, by name), to choose a USB DMX interface; empty where the system will not list them |
 | `GET /api/midi` | the MIDI ports of the server's machine: `outputs` and `inputs`, by name |
 | `GET /api/waveform?cue=ID&buckets=N` | the outline of an audio cue's file: `duration`, `channels`, `sample_rate`, and `peaks`, a minimum and a maximum (-127…127) for each of N slices. Cached per file |
 | `GET /api/media` | the files in the show's `media` folder |

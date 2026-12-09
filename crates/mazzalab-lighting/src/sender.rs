@@ -46,6 +46,17 @@ enum Command {
     Outputs(Vec<DmxOutput>),
 }
 
+/// The serial ports on this machine, by name, for choosing a USB DMX
+/// interface. Empty when the system will not list them (Linux builds
+/// without `libudev`): the name can still be typed.
+pub fn serial_ports() -> Vec<String> {
+    let mut names: Vec<String> = serialport::available_ports()
+        .map(|ports| ports.into_iter().map(|port| port.port_name).collect())
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
 type ErrorCallback = Box<dyn Fn(&DmxOutput, &str) + Send>;
 
 /// Opens a serial port by name, for a USB DMX interface.

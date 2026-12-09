@@ -27,7 +27,7 @@ pub use protocol::{
     sacn_sync,
 };
 pub use rig::Rig;
-pub use sender::{Levels, Sender};
+pub use sender::{Levels, Sender, serial_ports};
 
 /// Slots in a DMX universe.
 pub const UNIVERSE_SIZE: usize = 512;

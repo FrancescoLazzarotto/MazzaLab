@@ -356,8 +356,8 @@ Parità con QLab e poi oltre.
 - [ ] Interfacce DMX USB: l'Enttec DMX USB Pro (e le compatibili, come DMXking
       ultraDMX) c'è, come uscita `enttec_pro` su una porta seriale (messaggi
       con etichetta 6, provati con una porta finta; manca la prova su un
-      dispositivo vero). Mancano l'Enttec Open DMX, che chiede il break a mano
-      dal computer, e l'elenco delle porte nell'interfaccia.
+      dispositivo vero). Le porte del computer si propongono nell'interfaccia (`GET /api/serial`).
+      Manca l'Enttec Open DMX, che chiede il break a mano dal computer.
 - [ ] RDM: scoperta e indirizzamento delle fixture dalla rete.
 - [ ] Patch delle fixture con import di **GDTF** e della **Open Fixture
       Library** (formati aperti, dove QLab usa un formato suo). Fatto l'import

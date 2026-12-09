@@ -345,6 +345,13 @@ export class ShowConnection {
     return (await response.json()) as MidiPorts;
   }
 
+  /** The serial ports of the server's machine, by name (empty where it cannot list them). */
+  async serialPorts(): Promise<string[]> {
+    const response = await this.fetchApi("/api/serial");
+    if (!response.ok) throw new Error(await errorOf(response));
+    return ((await response.json()) as { ports: string[] }).ports;
+  }
+
   async waveform(cue: Id, buckets: number, signal?: AbortSignal): Promise<Waveform> {
     const response = await this.fetchApi(`/api/waveform?cue=${cue}&buckets=${buckets}`, { signal });
     if (!response.ok) throw new Error(await errorOf(response));

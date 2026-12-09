@@ -190,7 +190,7 @@ export function SettingsDialog({
               onMscDevice={(msc_device_id) => set({ msc_device_id })}
             />
           )}
-          {tab === "lights" && <LightsTab outputs={settings.dmx_outputs ?? []} onChange={(dmx_outputs) => set({ dmx_outputs })} />}
+          {tab === "lights" && <LightsTab connection={connection} outputs={settings.dmx_outputs ?? []} onChange={(dmx_outputs) => set({ dmx_outputs })} />}
           {tab === "video" && <StagesTab connection={connection} stages={settings.stages ?? []} onChange={(stages) => set({ stages })} />}
           {tab === "fixtures" && (
             <FixturesTab
@@ -682,8 +682,22 @@ function StagesTab({ connection, stages, onChange }: { connection: ShowConnectio
 
 const DMX_PROTOCOLS: DmxProtocol[] = ["art_net", "sacn", "enttec_pro"];
 
-function LightsTab({ outputs, onChange }: { outputs: DmxOutput[]; onChange: (outputs: DmxOutput[]) => void }) {
+function LightsTab({ connection, outputs, onChange }: { connection: ShowConnection; outputs: DmxOutput[]; onChange: (outputs: DmxOutput[]) => void }) {
   const { t } = useI18n();
+  // The serial ports, asked for only while an output needs one.
+  const needsPorts = outputs.some((output) => output.protocol === "enttec_pro");
+  const [ports, setPorts] = useState<string[]>([]);
+  useEffect(() => {
+    if (!needsPorts) return;
+    let current = true;
+    connection
+      .serialPorts()
+      .then((names) => current && setPorts(names))
+      .catch(() => current && setPorts([]));
+    return () => {
+      current = false;
+    };
+  }, [connection, needsPorts]);
   const update = (index: number, patch: Partial<DmxOutput>) =>
     onChange(outputs.map((existing, position) => (position === index ? { ...existing, ...patch } : existing)));
   const add = () => {
@@ -693,6 +707,11 @@ function LightsTab({ outputs, onChange }: { outputs: DmxOutput[]; onChange: (out
   };
   return (
     <div className="form-column">
+      <datalist id="serial-ports">
+        {ports.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
       {outputs.length === 0 && <p className="placeholder">{t("settings.noDmxOutputs")}</p>}
       {outputs.map((output, index) => {
         const protocol = output.protocol ?? "art_net";
@@ -719,6 +738,7 @@ function LightsTab({ outputs, onChange }: { outputs: DmxOutput[]; onChange: (out
               label={t("settings.host")}
               value={output.host ?? ""}
               placeholder={protocol === "art_net" ? t("settings.broadcast") : protocol === "sacn" ? t("settings.multicast") : t("settings.serialPort")}
+              list={protocol === "enttec_pro" ? "serial-ports" : undefined}
               onCommit={(host) => update(index, { host: host.trim() || undefined })}
             />
             {protocol !== "enttec_pro" && (

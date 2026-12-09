@@ -73,6 +73,7 @@ pub fn router_with_screens(
         .route("/api/show/save-as", post(save_show_as))
         .route("/api/audio", get(audio))
         .route("/api/midi", get(midi))
+        .route("/api/serial", get(serial))
         .route("/api/devices", get(devices).post(add_device))
         .route("/api/midi/in", post(midi_in))
         .route("/api/outputs", get(list_outputs))
@@ -532,6 +533,14 @@ async fn midi() -> Json<Value> {
     .await
     .unwrap_or_default();
     Json(json!({ "outputs": ports.0, "inputs": ports.1 }))
+}
+
+/// The serial ports on this machine, for USB DMX interfaces.
+async fn serial() -> Json<Value> {
+    let ports = tokio::task::spawn_blocking(mazzalab_lighting::serial_ports)
+        .await
+        .unwrap_or_default();
+    Json(json!({ "ports": ports }))
 }
 
 /// The descriptions of devices that ship with the server and those in a
