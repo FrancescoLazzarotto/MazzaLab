@@ -425,9 +425,11 @@ Next to a show file, the `backups` folder holds:
 ## Lights
 
 `workspace.settings.dmx_outputs` says where each universe of the show
-goes: `universe` (counted from 1, as cues name it), `protocol` (`art_net`
-or `sacn`), `host` (an address, optionally with a port; empty broadcasts
-Art-Net and uses the multicast group for sACN) and `net_universe`, the
+goes: `universe` (counted from 1, as cues name it), `protocol` (`art_net`,
+`sacn` or `enttec_pro`, an Enttec DMX USB Pro or a compatible interface),
+`host` (an address, optionally with a port; empty broadcasts
+Art-Net and uses the multicast group for sACN; for `enttec_pro` the serial
+port, `COM3` or `/dev/ttyUSB0`) and `net_universe`, the
 number on the wire (Art-Net counts from 0, sACN from 1). With `sync: true`
 an output's frames are released together: an ArtSync packet follows the
 frames (Art-Net), or the sACN data packets name sync universe 63999 and an

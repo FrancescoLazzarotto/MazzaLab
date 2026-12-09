@@ -320,7 +320,10 @@ MazzaLab drives lights over the network as **Art-Net** or **sACN**.
 
 **DMX outputs** (Settings, *Lights*): one row per universe. Choose the
 protocol, the node's address (empty broadcasts Art-Net and uses the multicast
-group for sACN) and the universe number on the wire.
+group for sACN) and the universe number on the wire. For a USB interface choose
+*Enttec DMX USB Pro* (the DMXking ultraDMX and other Pro-compatible ones work
+too) and give its serial port (`COM3`, `/dev/ttyUSB0`) as the address; it needs
+no universe number. The Open DMX USB is not supported.
 
 **Fixtures** (Settings, *Fixtures*): name each fixture, give its universe and
 first address, and say what its channels do in order (intensity, red, green,

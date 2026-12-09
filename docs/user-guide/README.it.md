@@ -332,7 +332,10 @@ MazzaLab comanda le luci in rete con **Art-Net** o **sACN**.
 
 **Uscite DMX** (Impostazioni, *Luci*): una riga per universo. Scegli il
 protocollo, l'indirizzo del nodo (vuoto: Art-Net in broadcast e per sACN il
-gruppo multicast) e il numero di universo sul cavo.
+gruppo multicast) e il numero di universo sul cavo. Per un'interfaccia USB scegli
+*Enttec DMX USB Pro* (vanno bene anche la DMXking ultraDMX e le altre compatibili
+con il Pro) e metti come indirizzo la sua porta seriale (`COM3`, `/dev/ttyUSB0`);
+non serve il numero di universo. L'Open DMX USB non è supportato.
 
 **Fixture** (Impostazioni, *Fixture*): dai un nome a ogni fixture, indica
 universo e primo indirizzo, e di' cosa fanno i suoi canali in ordine

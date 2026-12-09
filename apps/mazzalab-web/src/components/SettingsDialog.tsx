@@ -680,7 +680,7 @@ function StagesTab({ connection, stages, onChange }: { connection: ShowConnectio
   );
 }
 
-const DMX_PROTOCOLS: DmxProtocol[] = ["art_net", "sacn"];
+const DMX_PROTOCOLS: DmxProtocol[] = ["art_net", "sacn", "enttec_pro"];
 
 function LightsTab({ outputs, onChange }: { outputs: DmxOutput[]; onChange: (outputs: DmxOutput[]) => void }) {
   const { t } = useI18n();
@@ -707,23 +707,29 @@ function LightsTab({ outputs, onChange }: { outputs: DmxOutput[]; onChange: (out
               onChange={(next) =>
                 update(index, {
                   protocol: next,
-                  net_universe: next === protocol ? output.net_universe : Math.max(next === "sacn" ? 1 : 0, output.net_universe + (next === "sacn" ? 1 : -1)),
+                  // The universe number on the wire means nothing to a USB interface.
+                  net_universe:
+                    next === protocol || next === "enttec_pro" || protocol === "enttec_pro"
+                      ? output.net_universe
+                      : Math.max(next === "sacn" ? 1 : 0, output.net_universe + (next === "sacn" ? 1 : -1)),
                 })
               }
             />
             <TextField
               label={t("settings.host")}
               value={output.host ?? ""}
-              placeholder={protocol === "art_net" ? t("settings.broadcast") : t("settings.multicast")}
+              placeholder={protocol === "art_net" ? t("settings.broadcast") : protocol === "sacn" ? t("settings.multicast") : t("settings.serialPort")}
               onCommit={(host) => update(index, { host: host.trim() || undefined })}
             />
+            {protocol !== "enttec_pro" && (
             <NumberField
               label={t("settings.netUniverse")}
               value={output.net_universe}
               min={protocol === "sacn" ? 1 : 0}
               onCommit={(net_universe) => update(index, { net_universe: Math.round(net_universe) })}
             />
-            <CheckField label={t("settings.dmxSync")} checked={output.sync ?? false} onChange={(sync) => update(index, { sync: sync || undefined })} />
+            )}
+            {protocol !== "enttec_pro" && <CheckField label={t("settings.dmxSync")} checked={output.sync ?? false} onChange={(sync) => update(index, { sync: sync || undefined })} />}
             <button className="icon-button quiet" title={t("action.delete")} onClick={() => onChange(outputs.filter((_, position) => position !== index))}>
               <Icon name="trash" size={14} />
             </button>

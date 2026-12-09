@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 mazzalab-core.workspace = true
+serialport = { version = "4", default-features = false }
 thiserror.workspace = true
 tracing = "0.1"
 uuid.workspace = true

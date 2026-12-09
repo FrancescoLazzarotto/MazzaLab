@@ -1,6 +1,7 @@
 //! A rig running in real time, feeding the show's DMX outputs.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::io::Write;
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
@@ -11,8 +12,8 @@ use mazzalab_core::{CueId, DmxOutput, DmxProtocol};
 use crate::command::{Assignment, Slot};
 use crate::effect::Effect;
 use crate::protocol::{
-    ARTNET_PORT, SACN_PORT, SACN_SYNC_UNIVERSE, artnet_dmx, artnet_sync, sacn_data, sacn_multicast,
-    sacn_sync,
+    ARTNET_PORT, SACN_PORT, SACN_SYNC_UNIVERSE, artnet_dmx, artnet_sync, enttec_pro_dmx, sacn_data,
+    sacn_multicast, sacn_sync,
 };
 use crate::rig::Rig;
 
@@ -47,6 +48,17 @@ enum Command {
 
 type ErrorCallback = Box<dyn Fn(&DmxOutput, &str) + Send>;
 
+/// Opens a serial port by name, for a USB DMX interface.
+type Opener = Box<dyn Fn(&str) -> std::io::Result<Box<dyn Write + Send>> + Send>;
+
+fn open_serial(name: &str) -> std::io::Result<Box<dyn Write + Send>> {
+    // The Pro's USB link ignores the speed; it is a plain FTDI serial port.
+    let port = serialport::new(name, 57_600)
+        .timeout(Duration::from_millis(100))
+        .open()?;
+    Ok(Box::new(port))
+}
+
 /// Runs a [`Rig`] on a background thread and sends its universes to the
 /// configured outputs: at 40 Hz while levels move, once a second otherwise.
 #[derive(Debug)]
@@ -60,6 +72,15 @@ impl Sender {
     /// `on_error` is called (on the sender's thread) when an output cannot
     /// be reached, once until it works again.
     pub fn new(on_error: impl Fn(&DmxOutput, &str) + Send + 'static) -> std::io::Result<Self> {
+        Self::with_serial(on_error, Box::new(open_serial))
+    }
+
+    /// A sender that opens serial ports with `open`, for a test that has
+    /// no interface plugged in.
+    fn with_serial(
+        on_error: impl Fn(&DmxOutput, &str) + Send + 'static,
+        open: Opener,
+    ) -> std::io::Result<Self> {
         let (commands, queue) = mpsc::channel();
         let levels: Arc<Mutex<Levels>> = Arc::default();
         let version = Arc::new(AtomicU64::new(0));
@@ -76,6 +97,8 @@ impl Sender {
             levels: levels.clone(),
             version: version.clone(),
             on_error: Box::new(on_error),
+            serial: HashMap::new(),
+            open,
         };
         std::thread::Builder::new()
             .name("mazzalab-lighting".into())
@@ -144,6 +167,9 @@ struct Worker {
     levels: Arc<Mutex<Levels>>,
     version: Arc<AtomicU64>,
     on_error: ErrorCallback,
+    /// The serial ports open now, by name.
+    serial: HashMap<String, Box<dyn Write + Send>>,
+    open: Opener,
 }
 
 /// Where an output's packets go: the address it names (with an optional
@@ -152,12 +178,14 @@ fn destination(output: &DmxOutput) -> Result<SocketAddr, String> {
     let port = match output.protocol {
         DmxProtocol::ArtNet => ARTNET_PORT,
         DmxProtocol::Sacn => SACN_PORT,
+        DmxProtocol::EnttecPro => return Err("a USB interface has no network address".into()),
     };
     let host = output.host.trim();
     if host.is_empty() {
         return Ok(match output.protocol {
             DmxProtocol::ArtNet => SocketAddr::from(([255, 255, 255, 255], port)),
             DmxProtocol::Sacn => SocketAddr::from((sacn_multicast(output.net_universe), port)),
+            DmxProtocol::EnttecPro => unreachable!("returned above"),
         });
     }
     let resolved = if host.contains(':') {
@@ -220,9 +248,37 @@ impl Worker {
             Command::Outputs(outputs) => {
                 self.outputs = outputs;
                 self.failed.clear();
+                // Ports no output names any more are let go.
+                let named: HashSet<&str> = self
+                    .outputs
+                    .iter()
+                    .filter(|output| output.protocol == DmxProtocol::EnttecPro)
+                    .map(|output| output.host.trim())
+                    .collect();
+                self.serial.retain(|name, _| named.contains(name.as_str()));
             }
         }
         true
+    }
+
+    /// Writes to the serial port `output` names, opening it the first time
+    /// and again after a failure, so that an interface plugged in later is found.
+    fn send_serial(&mut self, output: &DmxOutput, packet: &[u8]) -> Result<(), String> {
+        let name = output.host.trim();
+        if name.is_empty() {
+            return Err("name the serial port of the interface".into());
+        }
+        if !self.serial.contains_key(name) {
+            let port = (self.open)(name).map_err(|error| format!("{name}: {error}"))?;
+            self.serial.insert(name.to_owned(), port);
+        }
+        let port = self.serial.get_mut(name).expect("opened above");
+        let written = port.write_all(packet).and_then(|()| port.flush());
+        if let Err(error) = written {
+            self.serial.remove(name);
+            return Err(format!("{name}: {error}"));
+        }
+        Ok(())
     }
 
     fn send(&mut self) {
@@ -230,10 +286,27 @@ impl Worker {
         // Where synchronization packets go, once each, after every frame is out.
         let mut artnet_sync_to: Vec<SocketAddr> = Vec::new();
         let mut sacn_sync_to: Vec<SocketAddr> = Vec::new();
-        for (index, output) in self.outputs.iter().enumerate() {
+        // A copy, so that a serial port can be opened and kept while looping.
+        let outputs = self.outputs.clone();
+        for (index, output) in outputs.iter().enumerate() {
             let frame = self.rig.frame(output.universe);
+            if output.protocol == DmxProtocol::EnttecPro {
+                match self.send_serial(output, &enttec_pro_dmx(&frame)) {
+                    Ok(()) => {
+                        self.failed.remove(&index);
+                    }
+                    Err(error) => {
+                        if self.failed.insert(index) {
+                            tracing::warn!(universe = output.universe, %error, "DMX output failed");
+                            (self.on_error)(output, &error);
+                        }
+                    }
+                }
+                continue;
+            }
             let packet = match output.protocol {
                 DmxProtocol::ArtNet => artnet_dmx(output.net_universe, self.sequence, &frame),
+                DmxProtocol::EnttecPro => unreachable!("sent above"),
                 DmxProtocol::Sacn => sacn_data(
                     self.cid,
                     "MazzaLab",
@@ -267,7 +340,7 @@ impl Worker {
                             sacn_sync_to.push(to);
                         }
                     }
-                    DmxProtocol::ArtNet => {}
+                    DmxProtocol::ArtNet | DmxProtocol::EnttecPro => {}
                 }
             }
             match sent {
@@ -404,6 +477,84 @@ mod tests {
         assert_eq!(lit.len(), 2);
         assert_eq!((lit[0].0.address, lit[0].1), (2, 255));
         assert_eq!((lit[1].0.universe, lit[1].0.address, lit[1].1), (2, 5, 128));
+    }
+
+    /// A serial port that keeps what is written to it.
+    #[derive(Clone, Default)]
+    struct Wire(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Wire {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_usb_interface_is_sent_framed_messages_on_the_port_it_is_named_by() {
+        let wire = Wire::default();
+        let opened = Arc::new(Mutex::new(Vec::<String>::new()));
+        let (seen, handle) = (opened.clone(), wire.clone());
+        let sender = Sender::with_serial(
+            |_, _| {},
+            Box::new(move |name| {
+                seen.lock().unwrap().push(name.to_owned());
+                Ok(Box::new(handle.clone()))
+            }),
+        )
+        .unwrap();
+        sender.set_outputs(vec![DmxOutput {
+            universe: 1,
+            protocol: DmxProtocol::EnttecPro,
+            host: "COM7".into(),
+            net_universe: 0,
+            sync: false,
+        }]);
+        sender.apply(vec![parse_command("1 @ full").unwrap()], Duration::ZERO);
+        let message = loop {
+            let bytes = wire.0.lock().unwrap().clone();
+            if let Some(start) = bytes.windows(6).position(|w| w[0] == 0x7E && w[5] == 255) {
+                break bytes[start..start + 518].to_vec();
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert_eq!(message[..4], [0x7E, 6, 0x01, 0x02]);
+        assert_eq!(message[5], 255);
+        assert_eq!(message[517], 0xE7);
+        // The port is opened once, however many frames go out.
+        assert_eq!(*opened.lock().unwrap(), vec!["COM7".to_owned()]);
+    }
+
+    #[test]
+    fn an_interface_that_cannot_be_opened_is_reported_once() {
+        let reports = Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen = reports.clone();
+        let sender = Sender::with_serial(
+            move |_, error| seen.lock().unwrap().push(error.to_owned()),
+            Box::new(|name| {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    format!("no {name}"),
+                ))
+            }),
+        )
+        .unwrap();
+        sender.set_outputs(vec![DmxOutput {
+            universe: 1,
+            protocol: DmxProtocol::EnttecPro,
+            host: "COM9".into(),
+            net_universe: 0,
+            sync: false,
+        }]);
+        sender.apply(vec![parse_command("1 @ full").unwrap()], Duration::ZERO);
+        sender.apply(vec![parse_command("1 @ 50").unwrap()], Duration::ZERO);
+        std::thread::sleep(Duration::from_millis(300));
+        let reports = reports.lock().unwrap();
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("COM9"));
     }
 
     #[test]

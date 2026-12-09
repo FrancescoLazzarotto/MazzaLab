@@ -352,7 +352,11 @@ Parità con QLab e poi oltre.
 
 - [x] Uscita Art-Net e sACN (E1.31) con priorità, per universo e con indirizzo
       del nodo, con sincronizzazione (ArtSync; universo di sync 63999 per sACN).
-- [ ] Interfacce DMX USB (Enttec Open e Pro, DMXking) via `serialport`.
+- [ ] Interfacce DMX USB: l'Enttec DMX USB Pro (e le compatibili, come DMXking
+      ultraDMX) c'è, come uscita `enttec_pro` su una porta seriale (messaggi
+      con etichetta 6, provati con una porta finta; manca la prova su un
+      dispositivo vero). Mancano l'Enttec Open DMX, che chiede il break a mano
+      dal computer, e l'elenco delle porte nell'interfaccia.
 - [ ] RDM: scoperta e indirizzamento delle fixture dalla rete.
 - [ ] Patch delle fixture con import di **GDTF** e della **Open Fixture
       Library** (formati aperti, dove QLab usa un formato suo). Fatto l'import

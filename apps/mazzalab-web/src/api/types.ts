@@ -455,7 +455,7 @@ export interface MidiPatch {
   port: string;
 }
 
-export type DmxProtocol = "art_net" | "sacn";
+export type DmxProtocol = "art_net" | "sacn" | "enttec_pro";
 
 /** Sends one of the show's DMX universes to the network. */
 export interface DmxOutput {

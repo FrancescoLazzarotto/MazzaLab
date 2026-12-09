@@ -24,6 +24,21 @@ pub fn artnet_dmx(universe: u16, sequence: u8, data: &[u8; UNIVERSE_SIZE]) -> Ve
     packet
 }
 
+/// A message for an Enttec DMX USB Pro that sends one universe ("Output
+/// Only Send DMX Packet", label 6): the interface does the timing of the
+/// break itself.
+pub fn enttec_pro_dmx(data: &[u8; UNIVERSE_SIZE]) -> Vec<u8> {
+    let length = (UNIVERSE_SIZE + 1) as u16; // the start code and the slots
+    let mut packet = Vec::with_capacity(UNIVERSE_SIZE + 6);
+    packet.push(0x7E);
+    packet.push(6);
+    packet.extend_from_slice(&length.to_le_bytes());
+    packet.push(0); // start code: dimmer data
+    packet.extend_from_slice(data);
+    packet.push(0xE7);
+    packet
+}
+
 /// The universe sACN sync packets go out on, and that data packets of an
 /// output with sync on name as theirs: the last one the standard allows.
 pub const SACN_SYNC_UNIVERSE: u16 = 63_999;
@@ -129,6 +144,17 @@ mod tests {
 
     fn ramp() -> [u8; UNIVERSE_SIZE] {
         std::array::from_fn(|index| index as u8)
+    }
+
+    #[test]
+    fn enttec_pro_message_layout() {
+        let packet = enttec_pro_dmx(&ramp());
+        assert_eq!(packet.len(), 518);
+        assert_eq!(packet[..4], [0x7E, 6, 0x01, 0x02]); // start, label, 513 low byte first
+        assert_eq!(packet[4], 0, "the start code");
+        assert_eq!(packet[5..8], [0, 1, 2]);
+        assert_eq!(packet[516], 255);
+        assert_eq!(packet[517], 0xE7);
     }
 
     #[test]

@@ -356,6 +356,9 @@ pub enum DmxProtocol {
     ArtNet,
     /// sACN (ANSI E1.31), multicast unless an address is given.
     Sacn,
+    /// An Enttec DMX USB Pro (or a compatible one, like the DMXking
+    /// ultraDMX), on the serial port `host` names (`COM3`, `/dev/ttyUSB0`).
+    EnttecPro,
 }
 
 /// Sends one of the show's DMX universes to the network.
@@ -366,7 +369,8 @@ pub struct DmxOutput {
     #[serde(default)]
     pub protocol: DmxProtocol,
     /// Address of the node, optionally with a port; empty broadcasts
-    /// (Art-Net) or uses the universe's multicast group (sACN).
+    /// (Art-Net) or uses the universe's multicast group (sACN). For a USB
+    /// interface, the name of its serial port.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub host: String,
     /// The universe number on the wire: Art-Net counts from 0, sACN from 1.
