@@ -278,6 +278,11 @@ così che niente superi il suo tetto, e un'**eco** con feedback. Ognuno si può
 escludere, spostare su e giù o togliere. Cambiarne uno lo fa ripartire, quindi la
 coda di un'eco si taglia.
 
+Un cue Audio e un cue Mic possono avere **effetti propri**, degli stessi tipi, in
+*Effetti* in fondo all'Ispettore. Lavorano sul suono di quel cue prima del suo
+livello e del suo instradamento, e si leggono all'avvio del cue: una modifica
+arriva a un cue già in corso alla prossima partenza.
+
 **Canali di uscita.** Sotto il livello master, ogni canale del dispositivo ha un
 nome, un livello in dB, un muto, un inverti-polarità e un ritardo (fino a 500 ms;
 1 ms sono circa 34 cm d'aria, quindi serve ad allineare gli altoparlanti a quelli

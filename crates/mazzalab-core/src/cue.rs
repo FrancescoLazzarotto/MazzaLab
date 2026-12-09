@@ -701,6 +701,9 @@ pub struct AudioCue {
     /// quarter and four times the speed; outside it the pitch follows).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keep_pitch: bool,
+    /// Processors on this cue's sound, in order, before its level and routing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sound_effects: Vec<crate::OutputEffect>,
     /// Main output level in dB.
     #[serde(default)]
     pub level_db: f64,
@@ -750,6 +753,7 @@ impl Default for AudioCue {
             last_slice_play_count: 1,
             rate: 1.0,
             keep_pitch: false,
+            sound_effects: Vec::new(),
             level_db: 0.0,
             output_patch: None,
             fade_in: Duration::ZERO,
@@ -874,6 +878,9 @@ pub struct MicCue {
     /// Fade from silence when the cue starts.
     #[serde(default, with = "seconds", skip_serializing_if = "Duration::is_zero")]
     pub fade_in: Duration,
+    /// Processors on the input's sound, in order, before its level and routing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sound_effects: Vec<crate::OutputEffect>,
 }
 
 impl MicCue {

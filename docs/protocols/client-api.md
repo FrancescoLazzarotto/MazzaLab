@@ -179,6 +179,9 @@ the error `cue … is locked`; running it is not refused. `update_cue` with
 
 An audio cue's `rate` changes speed and pitch together, as on a tape; with
 `keep_pitch` set it changes the speed alone (time-stretching, from 0.25 to 4).
+`sound_effects` (on an audio cue and on a mic cue) is a list of the same effects
+as `settings.audio.effects`, run on the cue's sound before its level and routing;
+they are read when the cue starts.
 
 Object-based panning: `settings.audio.room` lists `speakers` (`name`, `x`, `y` in
 centimetres from the listener's seat, `x` to the right and `y` towards the stage,

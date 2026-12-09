@@ -741,7 +741,12 @@ impl AudioOutput {
             consumer,
             ended.clone(),
             devamp.clone(),
-        );
+        )
+        .with_effects(Box::new(effects::Chain::build(
+            &audio.sound_effects,
+            self.info.sample_rate,
+            info.channels,
+        )));
         let playback = Playback {
             segments: timeline.segments(),
             start,
@@ -843,7 +848,12 @@ impl AudioOutput {
             consumer,
             Arc::new(AtomicBool::new(false)),
             Arc::default(),
-        );
+        )
+        .with_effects(Box::new(effects::Chain::build(
+            &mic.sound_effects,
+            self.info.sample_rate,
+            channels,
+        )));
         self.send(MixerCommand::Add(Box::new(voice)));
         self.mics.insert(cue, input);
     }

@@ -209,8 +209,9 @@ Parità con QLab e poi oltre.
 
 ### Ingressi
 - [ ] Mic cue: un ingresso dal vivo (dispositivo, canali, livello, fade in,
-      matrice) attraverso le uscite dello show. Mancano gli effetti e una misura
-      della latenza.
+      matrice) attraverso le uscite dello show, con effetti propri (come sui cue
+      Audio: `sound_effects`, equalizzatore, compressore, limiter, eco, letti
+      all'avvio). Manca una misura della latenza.
 
 ### Prove
 - [x] Benchmark del mixer e test di carico (128 voci): 128 voci stereo, metà

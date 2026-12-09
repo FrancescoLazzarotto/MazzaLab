@@ -35,6 +35,7 @@ import { formatLufs, formatTrim, normalizeGain } from "../loudness";
 import { isOsc, messageExample, patchPlace } from "../networkPatch";
 import { appendLine } from "../devices";
 import { DeviceCommands } from "./DeviceCommands";
+import { EffectsEditor } from "./EffectsEditor";
 import { MicFields } from "./MicFields";
 import { OthersFields } from "./OthersFields";
 import { TimelineView } from "./TimelineView";
@@ -371,6 +372,10 @@ function AudioTime({
           onChange={set}
         />
       )}
+      <details className="cue-effects">
+        <summary>{t("effects.title")}</summary>
+        <EffectsEditor effects={cue.sound_effects ?? []} onChange={(sound_effects) => set({ sound_effects })} />
+      </details>
     </div>
   );
 }

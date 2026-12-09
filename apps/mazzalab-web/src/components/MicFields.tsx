@@ -4,6 +4,7 @@ import type { Cue, InputDevice } from "../api/types";
 import { useI18n } from "../i18n";
 import { asAudioCue, formatChannels, missingChannels, parseChannels, startingMicMatrix, takenChannels } from "../micCue";
 import { CheckField, LevelField, SelectField, TextField, TimeField } from "./fields";
+import { EffectsEditor } from "./EffectsEditor";
 import { MatrixEditor } from "./MatrixEditor";
 
 type Mic = Extract<Cue, { type: "mic" }>;
@@ -57,6 +58,10 @@ export function MicFields({ connection, cue, outputs, set }: { connection: ShowC
           onChange={(on) => set({ matrix: on ? startingMicMatrix(takenChannels(cue).length, Math.max(2, outputs)) : undefined })}
         />
         {cue.matrix !== undefined && <MatrixEditor cue={asAudioCue(cue)} outputs={outputs} onChange={(matrix) => set({ matrix })} />}
+        <details className="cue-effects">
+          <summary>{t("effects.title")}</summary>
+          <EffectsEditor effects={cue.sound_effects ?? []} onChange={(sound_effects) => set({ sound_effects })} />
+        </details>
       </div>
     </div>
   );

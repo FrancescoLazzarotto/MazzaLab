@@ -232,6 +232,8 @@ export interface AudioFields {
   fade_out?: number;
   /** The rate changes the speed and not the pitch (between 0.25 and 4). */
   keep_pitch?: boolean;
+  /** Processors on this cue's sound, before its level and routing. */
+  sound_effects?: OutputEffect[];
   matrix?: Matrix;
   /** Where the sound is put in the room; with a room it replaces the matrix. */
   placement?: Placement;
@@ -270,7 +272,7 @@ export type Cue = CueBase &
         effects?: PictureEffect[];
       }
     | { type: "text"; text: string; stage?: string; layer?: number; opacity?: number; style?: TextStyle; geometry?: Geometry }
-    | { type: "mic"; device?: string; channels?: number[]; level_db?: number; matrix?: Matrix; fade_in?: number }
+    | { type: "mic"; device?: string; channels?: number[]; level_db?: number; matrix?: Matrix; fade_in?: number; sound_effects?: OutputEffect[] }
     | { type: "camera"; input_patch?: string; stage?: string }
     | { type: "light"; commands?: string[]; duration?: number; hold?: boolean }
     | { type: "fade"; duration?: number; curve?: FadeCurve; level_db?: number; relative?: boolean; matrix?: Matrix; placement?: Placement; opacity?: number; geometry?: Geometry; stop_target_when_done?: boolean }

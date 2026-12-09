@@ -269,6 +269,11 @@ attack, release, make-up; every channel is turned down together), a
 ceiling, and an **echo** with feedback. Each can be bypassed, moved up or down
 or removed. Changing one starts it over, so an echo's tail is cut short.
 
+An Audio cue and a Mic cue can have **effects of their own**, the same kinds, in
+*Effects* at the bottom of the Inspector. They work on that cue's sound before its
+level and routing, and are taken when the cue starts: a change reaches a running
+cue the next time it starts.
+
 **Output channels.** Below the master level, each channel of the device has a
 name, a trim in dB, a mute, a polarity switch and a delay (up to 500 ms; 1 ms is
 about 34 cm of air, so it lines speakers up with the ones nearer the audience).

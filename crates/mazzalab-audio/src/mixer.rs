@@ -420,6 +420,8 @@ pub struct Voice {
     output_rate: u32,
     /// Changes the speed without the pitch, when the voice was asked to.
     stretch: Option<Box<Stretcher>>,
+    /// This cue's own effects, on the source's channels before the level.
+    effects: Option<Box<crate::effects::Chain>>,
 }
 
 /// Everything needed to build a [`Voice`].
@@ -506,7 +508,14 @@ impl Voice {
             stopping: false,
             output_rate: config.output_rate,
             stretch,
+            effects: None,
         }
+    }
+
+    /// Puts the cue's own effects on the voice. An empty chain is nothing.
+    pub(crate) fn with_effects(mut self, chain: Box<crate::effects::Chain>) -> Self {
+        self.effects = (!chain.is_empty()).then_some(chain);
+        self
     }
 
     fn stop(&mut self) {
@@ -680,7 +689,14 @@ impl Voice {
                     h1[channel]
                 } else {
                     hermite(h0[channel], h1[channel], h2[channel], h3[channel], t)
-                } * gain;
+                };
+            }
+            // The cue's effects work on the sound itself, one frame at a time.
+            if let Some(chain) = &mut self.effects {
+                chain.process(&mut inputs[..self.channels], self.channels);
+            }
+            for value in inputs.iter_mut().take(self.channels) {
+                *value *= gain;
                 *peak = peak.max(value.abs());
             }
             for route in &mut self.routes.items[..self.routes.count] {
@@ -1411,6 +1427,38 @@ mod tests {
         // At 997 Hz in both channels, BS.1770 reads 0 LUFS.
         let lufs = -0.691 + 10.0 * f64::from(power).log10();
         assert!(lufs.abs() < 0.3, "loudness {lufs} LUFS");
+    }
+
+    #[test]
+    fn a_voices_own_effects_work_on_its_sound_before_its_level() {
+        let limiter = mazzalab_core::OutputEffect {
+            bypass: false,
+            kind: mazzalab_core::EffectKind::Limiter {
+                ceiling_db: -12.0,
+                release_ms: 50.0,
+            },
+        };
+        let loud = vec![0.9_f32; 1000];
+        let played = |effects: &[mazzalab_core::OutputEffect], level_db: f32| {
+            let mut rig = rig(2);
+            let mut voice = voice(1, &loud, 1, RATE, level_db);
+            if !effects.is_empty() {
+                voice = Box::new(
+                    voice.with_effects(Box::new(crate::effects::Chain::build(effects, RATE, 1))),
+                );
+            }
+            rig.commands.push(MixerCommand::Add(voice)).unwrap();
+            let out = render(&mut rig, 600, 2);
+            out[2 * 500]
+        };
+        // Without it the voice plays as loud as it is...
+        assert!((played(&[], 0.0) - 0.9).abs() < 1e-3);
+        // ...with it, the sound is held to the ceiling (-12 dB is 0.25)...
+        let limited = played(std::slice::from_ref(&limiter), 0.0);
+        assert!((limited - 0.251).abs() < 0.02, "{limited}");
+        // ...and the voice's level comes after it: the ceiling, then -6 dB.
+        let then_quieter = played(&[limiter], -6.0);
+        assert!((then_quieter - 0.126).abs() < 0.015, "{then_quieter}");
     }
 
     #[test]
