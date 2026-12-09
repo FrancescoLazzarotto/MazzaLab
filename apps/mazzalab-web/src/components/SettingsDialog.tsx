@@ -27,6 +27,7 @@ import { useDeviceList } from "./DeviceCommands";
 import { RoomEditor } from "./RoomEditor";
 import { THEMES } from "../theme";
 import { ChannelStrips } from "./ChannelStrips";
+import { DeviceEditor } from "./DeviceEditor";
 import { EffectsEditor } from "./EffectsEditor";
 import { ProjectionFields } from "./ProjectionFields";
 import { CheckField, LevelField, NumberField, SelectField, TextField, TimeField } from "./fields";
@@ -382,6 +383,7 @@ function NetworkTab({ connection, patches, onChange }: { connection: ShowConnect
   const { devices, reload } = useDeviceList(connection);
   const fileInput = useRef<HTMLInputElement>(null);
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
   const update = (index: number, patch: Partial<NetworkPatch>) =>
     onChange(patches.map((existing, position) => (position === index ? { ...existing, ...patch } : existing)));
   const add = () => {
@@ -419,6 +421,10 @@ function NetworkTab({ connection, patches, onChange }: { connection: ShowConnect
         >
           <Icon name="import" size={12} />
           {t("settings.addDescription")}
+        </button>
+        <button onClick={() => setWriting(true)} disabled={writing}>
+          <Icon name="plus" size={12} />
+          {t("deviceEditor.write")}
         </button>
         <input
           ref={fileInput}
@@ -458,6 +464,16 @@ function NetworkTab({ connection, patches, onChange }: { connection: ShowConnect
           </select>
         )}
       </div>
+      {writing && (
+        <DeviceEditor
+          onSave={async (json) => {
+            await connection.addDevice(json);
+            setDescriptionError(null);
+            reload();
+          }}
+          onClose={() => setWriting(false)}
+        />
+      )}
       {descriptionError && (
         <p className="hint error" role="alert">
           {descriptionError}

@@ -3985,3 +3985,37 @@ kbd {
 .cue-effects[open] > summary {
   margin-bottom: 6px;
 }
+
+.device-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.device-editor h4 {
+  margin: 4px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+.device-command {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.device-parameter {
+  padding-left: 14px;
+  align-items: end;
+}
+.parameter-name {
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  padding-bottom: 6px;
+  min-width: 80px;
+}

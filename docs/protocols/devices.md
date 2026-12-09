@@ -12,7 +12,10 @@ and in the patch and cue menus; one with the id of a built-in replaces it. A fil
 that is not sound is skipped, and the server's log says why. In the interface,
 Settings, *Network*, *Add a description file…* does the same: it sends the file to
 `POST /api/devices`, which checks it and writes it to that folder (the show must
-have been saved).
+have been saved). *Write a description…* beside it opens a form that writes one:
+name, protocol and port, and the commands with their messages (a parameter is
+made for each `{placeholder}`, with a type, a default and a range); it says what is
+wrong before saving and then sends the result the same way.
 
 A description is a JSON file in the format of [`device.schema.json`](device.schema.json),
 version 1:
