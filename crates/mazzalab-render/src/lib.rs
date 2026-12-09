@@ -14,7 +14,7 @@ pub use compositor::{Compositor, Layer, Picture, RenderError, WindowTarget};
 pub use layout::{Placement, picture_box, place};
 pub use mazzalab_core::ColorTransform;
 
-use mazzalab_core::{Fit, color_transform};
+use mazzalab_core::{Fit, blur_radius, color_transform};
 use mazzalab_video::{Content, StageItem, StageState};
 
 /// The layers of the stage called `stage` at `now`, lowest first: each item
@@ -48,15 +48,18 @@ pub fn stage_layers<'a>(
             if matches!(item.content, Content::Text { .. }) {
                 geometry.fit = Fit::Native;
             }
-            let color = match &item.content {
-                Content::Video { effects, .. } => color_transform(effects),
-                Content::Text { .. } => ColorTransform::NONE,
+            let (color, blur) = match &item.content {
+                Content::Video { effects, .. } => {
+                    (color_transform(effects), blur_radius(effects) as f32)
+                }
+                Content::Text { .. } => (ColorTransform::NONE, 0.0),
             };
             Some(Layer {
                 picture,
                 placement: place(&geometry, size, media),
                 opacity: item.opacity_at(now).clamp(0.0, 1.0) as f32,
                 color,
+                blur,
             })
         })
         .collect()

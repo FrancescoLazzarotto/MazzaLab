@@ -431,7 +431,7 @@ new geometry.
 other: brightness, contrast, saturation, hue, grayscale, sepia, invert (the
 colour ones, in percent or degrees, as CSS filters have them) and blur (pixels of
 the stage). Add them at the bottom of the Video tab. The browser stage shows all of them;
-the native stage applies the colour ones on the graphics card and does not blur yet.
+the native stage applies them all on the graphics card (its blur is a gaussian, with the edges of the picture fading out, as in a browser).
 
 **Projector output.** For a native stage, Settings, *Stages*, *Projector output*
 squares up a picture thrown at an angle (move each corner, in percent of the

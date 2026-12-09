@@ -7,6 +7,8 @@ struct Frame {
     color_r: vec4<f32>,
     color_g: vec4<f32>,
     color_b: vec4<f32>,
+    // The blur's standard deviation, in shares of the picture's width and height.
+    blur: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -34,9 +36,41 @@ fn vertex_main(input: Vertex) -> Varying {
     return out;
 }
 
+// A gaussian blur: a grid of taps out to twice the deviation, a fraction of a
+// deviation apart. What is beyond the picture's edge is clear, as in a browser.
+fn blurred(uv: vec2<f32>) -> vec4<f32> {
+    var sum = vec4<f32>(0.0);
+    var weights = 0.0;
+    for (var j = -4; j <= 4; j++) {
+        for (var i = -4; i <= 4; i++) {
+            let step = vec2<f32>(f32(i), f32(j)) * 0.5;
+            let weight = exp(-0.5 * dot(step, step));
+            let at = uv + step * frame.blur.xy;
+            var tap = vec4<f32>(0.0);
+            if (at.x >= 0.0 && at.x <= 1.0 && at.y >= 0.0 && at.y <= 1.0) {
+                let sample = textureSampleLevel(picture, picture_sampler, at, 0.0);
+                // Premultiplied, so that clear taps do not darken the colour.
+                tap = vec4<f32>(sample.rgb * sample.a, sample.a);
+            }
+            sum += tap * weight;
+            weights += weight;
+        }
+    }
+    let mean = sum / weights;
+    if (mean.a <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    return vec4<f32>(mean.rgb / mean.a, mean.a);
+}
+
 @fragment
 fn fragment_main(input: Varying) -> @location(0) vec4<f32> {
-    let color = textureSample(picture, picture_sampler, input.uv);
+    var color: vec4<f32>;
+    if (frame.blur.x > 0.0 || frame.blur.y > 0.0) {
+        color = blurred(input.uv);
+    } else {
+        color = textureSampleLevel(picture, picture_sampler, input.uv, 0.0);
+    }
     let adjusted = clamp(
         vec3<f32>(
             dot(frame.color_r.xyz, color.rgb) + frame.color_r.w,

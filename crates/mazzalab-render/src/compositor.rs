@@ -76,6 +76,8 @@ pub struct Layer<'a> {
     pub opacity: f32,
     /// What the layer's colour effects do to its colours.
     pub color: ColorTransform,
+    /// How far its picture is blurred: the standard deviation, in stage pixels.
+    pub blur: f32,
 }
 
 #[repr(C)]
@@ -93,6 +95,8 @@ struct Frame {
     _pad: f32,
     /// The colour transform, a row each: the matrix's row in `xyz`, the offset in `w`.
     color: [[f32; 4]; 3],
+    /// The blur's standard deviation as a share of the picture's width and height (`xy`).
+    blur: [f32; 4],
 }
 
 /// Composes frames of one stage on the GPU.
@@ -614,6 +618,7 @@ impl Compositor {
                 let [x, y, z] = layer.color.matrix[row];
                 [x, y, z, layer.color.offset[row]]
             }),
+            blur: blur_in_picture(layer),
         };
         let uniform = self
             .device
@@ -676,6 +681,23 @@ fn fitted(stage: (u32, u32), window: (u32, u32)) -> (f32, f32, f32, f32) {
         width.floor().max(1.0),
         height.floor().max(1.0),
     )
+}
+
+/// The blur of a layer as the picture's own share of its width and height:
+/// a blur of so many stage pixels is a smaller share of a picture that is
+/// drawn larger.
+fn blur_in_picture(layer: &Layer<'_>) -> [f32; 4] {
+    let Placement { corners, uv } = layer.placement;
+    let span = |from: usize, to: usize| {
+        let on_stage = (corners[to][0] - corners[from][0]).hypot(corners[to][1] - corners[from][1]);
+        let in_picture = (uv[to][0] - uv[from][0]).hypot(uv[to][1] - uv[from][1]);
+        if on_stage > 0.0 {
+            layer.blur.max(0.0) * in_picture / on_stage
+        } else {
+            0.0
+        }
+    };
+    [span(0, 1), span(0, 3), 0.0, 0.0]
 }
 
 /// The pipeline that puts a stage frame on a target of `format`, through
@@ -879,6 +901,7 @@ mod tests {
             placement: place(&left_half, stage, None),
             opacity,
             color: ColorTransform::NONE,
+            blur: 0.0,
         };
         // Opaque red on the left half over black.
         let frame = compositor
@@ -929,12 +952,14 @@ mod tests {
                         placement: whole,
                         opacity: 1.0,
                         color: ColorTransform::NONE,
+                        blur: 0.0,
                     },
                     Layer {
                         picture: &green,
                         placement: corner,
                         opacity: 1.0,
                         color: ColorTransform::NONE,
+                        blur: 0.0,
                     },
                 ],
                 [0.0, 0.0, 0.0, 1.0],
@@ -961,6 +986,7 @@ mod tests {
                         placement: whole,
                         opacity: 1.0,
                         color: color_transform(effects),
+                        blur: 0.0,
                     }],
                     [0.0, 0.0, 0.0, 1.0],
                 )
@@ -990,6 +1016,47 @@ mod tests {
         assert!(grey[0].abs_diff(grey[1]) <= 2 && grey[1].abs_diff(grey[2]) <= 2);
     }
 
+    #[test]
+    fn a_blur_softens_an_edge_and_leaves_flat_colour_alone() {
+        let Some((mut compositor, _turn)) = compositor(64, 64) else {
+            return;
+        };
+        // White on the left half, black on the right.
+        let mut rgba = Vec::new();
+        for _ in 0..64 {
+            for x in 0..64 {
+                rgba.extend(if x < 32 { [255; 4] } else { [0, 0, 0, 255] });
+            }
+        }
+        let halves = Picture::new(64, 64, rgba).unwrap();
+        let whole = place(&Geometry::default(), (64.0, 64.0), Some((64.0, 64.0)));
+        let drawn = |compositor: &mut Compositor, blur: f32| {
+            compositor
+                .render(
+                    &[Layer {
+                        picture: &halves,
+                        placement: whole,
+                        opacity: 1.0,
+                        color: ColorTransform::NONE,
+                        blur,
+                    }],
+                    [0.0, 0.0, 0.0, 1.0],
+                )
+                .unwrap()
+        };
+        let sharp = drawn(&mut compositor, 0.0);
+        assert_eq!(pixel(&sharp, 64, 28, 32)[0], 255);
+        assert_eq!(pixel(&sharp, 64, 36, 32)[0], 0);
+        let soft = drawn(&mut compositor, 8.0);
+        let before = pixel(&soft, 64, 28, 32)[0];
+        let after = pixel(&soft, 64, 36, 32)[0];
+        assert!((130..230).contains(&before), "before the edge: {before}");
+        assert!((25..125).contains(&after), "after the edge: {after}");
+        // Inside the white, the taps reach the picture's own edge, where what
+        // is beyond is clear, and only a little is lost.
+        assert!(pixel(&soft, 64, 12, 32)[0] > 240);
+    }
+
     /// A stage frame of one flat colour, projected.
     fn projected(compositor: &mut Compositor, projection: Projection) -> Vec<u8> {
         let white = Picture::solid(2, 2, [255; 4]);
@@ -1007,6 +1074,7 @@ mod tests {
                 placement: whole,
                 opacity: 1.0,
                 color: ColorTransform::NONE,
+                blur: 0.0,
             }],
             [0.0, 0.0, 0.0, 1.0],
         );

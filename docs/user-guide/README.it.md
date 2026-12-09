@@ -445,8 +445,8 @@ cue Video o Text può sfumarne l'opacità e portarlo a una nuova geometria.
 dopo l'altro: luminosità, contrasto, saturazione, tinta, scala di grigi, seppia,
 inverti (quelli di colore, in percentuale o gradi, come i filtri CSS) e sfocatura
 (pixel dello stage). Si aggiungono in fondo alla scheda Video. Lo stage del browser
-li mostra tutti; lo stage nativo applica quelli di colore sulla scheda grafica e non
-sfoca ancora.
+li mostra tutti; lo stage nativo li applica tutti sulla scheda grafica (la sfocatura è gaussiana e i
+bordi dell'immagine sfumano, come in un browser).
 
 **Uscita al proiettore.** Per uno stage nativo, Impostazioni, *Stage*, *Uscita al
 proiettore* raddrizza un'immagine proiettata di sbieco (si sposta ogni angolo, in
