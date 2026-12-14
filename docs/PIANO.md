@@ -200,7 +200,13 @@ Parità con QLab e poi oltre.
       (Impostazioni, Audio). Cambiare un effetto lo fa ripartire da zero. Per
       cue e per singola uscita servono le patch di uscita.
 - [ ] **Plugin CLAP e VST3** su cue e uscite, su tutti i sistemi (QLab
-      supporta solo Audio Unit, quindi solo macOS).
+      supporta solo Audio Unit, quindi solo macOS). Decisione di progetto: i
+      plugin audio di terzi girano **in un processo separato** (un host che
+      scambia blocchi di campioni con il mixer su memoria condivisa), perché un
+      plugin che si pianta non deve portarsi via lo show; il mixer, se l'host
+      sparisce, lascia passare il suono senza l'effetto. Prima CLAP (formato
+      aperto e semplice), poi VST3. Non iniziato: serve almeno un plugin vero
+      per provarlo.
 - [x] **Spazializzazione a oggetti** (VBAP/DBAP) su configurazioni
       multi-altoparlante, con editor grafico della sala: la sala ha gli altoparlanti
       (posto in cm dall'ascoltatore e uscita), un cue Audio ha un posto nella sala e
