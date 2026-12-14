@@ -549,7 +549,12 @@ Parità con QLab e poi oltre.
 
 ### Distribuzione
 - [ ] Installer firmati: Windows (MSI/NSIS), macOS (DMG notarizzato),
-      Linux (AppImage, deb, rpm, Flatpak).
+      Linux (AppImage, deb, rpm, Flatpak). Fatto: il workflow `release.yml`
+      costruisce NSIS e MSI (Windows), DMG (macOS), AppImage e deb (Linux), a
+      mano o con un tag `v*` in una bozza di release (`docs/release.md`); firma
+      di Windows con `signtool` se ci sono i segreti. Manca il certificato (un
+      acquisto), la notarizzazione macOS, rpm e Flatpak, e non è mai stato
+      eseguito.
 - [ ] Aggiornamento automatico con canali stable/beta e ritorno alla
       versione precedente; mai durante uno show.
 - [ ] Server senza schermo per Linux ARM (Raspberry Pi e simili): il job di CI

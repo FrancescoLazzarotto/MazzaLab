@@ -30,20 +30,46 @@ pub enum DecodeError {
     NoVideo(String),
 }
 
-/// An FFmpeg that runs: the one `MAZZALAB_FFMPEG` names, else the first
-/// `ffmpeg` on the path that answers `-version`. A file by that name that
-/// does not run (a stub, a broken install) is passed over.
+/// An FFmpeg that runs: the one `MAZZALAB_FFMPEG` names, else one beside the
+/// program (`ffmpeg.exe` next to it, or in an `ffmpeg` or `ffmpeg/bin` folder
+/// there, which is where an installed copy on Windows can put it, with no
+/// need to touch the PATH), else the first `ffmpeg` on the path that answers
+/// `-version`. A file by that name that does not run (a stub, a broken
+/// install) is passed over.
 pub fn find_ffmpeg() -> Option<PathBuf> {
     let from_env = std::env::var_os("MAZZALAB_FFMPEG").map(PathBuf::from);
-    let from_path = std::env::var_os("PATH").into_iter().flat_map(|paths| {
-        std::env::split_paths(&paths)
-            .flat_map(|dir| [dir.join("ffmpeg"), dir.join("ffmpeg.exe")])
-            .collect::<Vec<_>>()
-    });
-    from_env
+    let beside = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    let path = std::env::var_os("PATH");
+    candidates(from_env, beside.as_deref(), path.as_deref())
         .into_iter()
-        .chain(from_path)
         .find(|candidate| candidate.is_file() && runs(candidate))
+}
+
+/// Where to look for FFmpeg, in order.
+fn candidates(
+    from_env: Option<PathBuf>,
+    beside: Option<&Path>,
+    path: Option<&std::ffi::OsStr>,
+) -> Vec<PathBuf> {
+    let named = |dir: &Path| [dir.join("ffmpeg"), dir.join("ffmpeg.exe")];
+    let mut found: Vec<PathBuf> = from_env.into_iter().collect();
+    if let Some(dir) = beside {
+        for folder in [
+            dir.to_path_buf(),
+            dir.join("ffmpeg"),
+            dir.join("ffmpeg").join("bin"),
+        ] {
+            found.extend(named(&folder));
+        }
+    }
+    if let Some(paths) = path {
+        for dir in std::env::split_paths(paths) {
+            found.extend(named(&dir));
+        }
+    }
+    found
 }
 
 fn runs(ffmpeg: &Path) -> bool {
@@ -171,5 +197,33 @@ pub(crate) mod testing {
             .ok()?
             .success();
         made.then_some((ffmpeg, file))
+    }
+}
+
+#[cfg(test)]
+mod find_tests {
+    use super::*;
+
+    #[test]
+    fn ffmpeg_is_looked_for_by_name_then_beside_the_program_then_on_the_path() {
+        let path = std::env::join_paths(["/usr/bin", "/opt/bin"]).unwrap();
+        let found = candidates(
+            Some(PathBuf::from("/chosen/ffmpeg")),
+            Some(Path::new("/app")),
+            Some(&path),
+        );
+        assert_eq!(found[0], PathBuf::from("/chosen/ffmpeg"));
+        let position = |wanted: &Path| found.iter().position(|p| p == wanted).unwrap();
+        let beside = position(&Path::new("/app").join("ffmpeg.exe"));
+        let bin = position(
+            &Path::new("/app")
+                .join("ffmpeg")
+                .join("bin")
+                .join("ffmpeg.exe"),
+        );
+        let on_path = position(&Path::new("/usr/bin").join("ffmpeg"));
+        assert!(0 < beside && beside < bin && bin < on_path);
+        // Nothing to go on: nothing to try.
+        assert!(candidates(None, None, None).is_empty());
     }
 }

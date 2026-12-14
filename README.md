@@ -76,7 +76,8 @@ desktop or server build. It needs LLVM (`LIBCLANG_PATH` pointing at its
 names one. ASIO devices then appear in the Audio settings next to the
 WASAPI ones. Distributing such a build needs Steinberg's ASIO licence.
 
-Installers: from `apps/mazzalab-desktop`, run
+Installers: the Release workflow builds them (see `docs/release.md`); by hand,
+from `apps/mazzalab-desktop`, run
 `npx @tauri-apps/cli build --config tauri.bundle.conf.json` after building
 the web UI.
 
