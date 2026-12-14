@@ -174,8 +174,10 @@ Parità con QLab e poi oltre.
 - [x] Fade integrati in apertura e chiusura di ogni cue.
 - [ ] Formati: WAV (16 e 24 bit), AIFF, FLAC, MP3, AAC, Vorbis e l'audio di
       MP4 e MOV si aprono e si decodificano (un test per formato, in CI con
-      FFmpeg). Manca Opus: symphonia non lo decodifica; serve `libopus` o
-      un decoder in Rust puro.
+      FFmpeg). Opus (e WMA, AC-3...) passa da FFmpeg quando ce n'è uno che
+      funziona (decisione: nessun decoder in Rust puro né libopus, per non
+      legare la licenza); senza FFmpeg Opus non si apre. Verificato solo in CI
+      su Linux, dove c'è FFmpeg.
 - [x] Probe della durata anche quando un file viene cambiato dalla UI.
 
 ### Fade e dinamica

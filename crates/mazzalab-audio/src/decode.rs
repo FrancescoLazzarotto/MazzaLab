@@ -3,7 +3,9 @@
 
 use std::collections::VecDeque;
 use std::fs::File;
-use std::path::Path;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::Child;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::JoinHandle;
@@ -34,14 +36,120 @@ pub struct MediaInfo {
 
 /// An opened file, ready to be decoded.
 pub(crate) struct Source {
-    format: Box<dyn FormatReader>,
-    decoder: Box<dyn AudioDecoder>,
-    track_id: u32,
-    time_base: Option<TimeBase>,
+    backend: Backend,
     pub(crate) info: MediaInfo,
 }
 
+enum Backend {
+    /// The program's own decoders.
+    Symphonia {
+        format: Box<dyn FormatReader>,
+        decoder: Box<dyn AudioDecoder>,
+        track_id: u32,
+        time_base: Option<TimeBase>,
+    },
+    /// What they do not read (Opus, WMA, AC-3...), through an `ffmpeg` that runs.
+    Ffmpeg(FfmpegAudio),
+}
+
+/// FFmpeg decoding a file to raw floats, restarted wherever it must seek to.
+struct FfmpegAudio {
+    ffmpeg: PathBuf,
+    path: PathBuf,
+    child: Option<Child>,
+    /// Bytes read that do not yet make a whole frame.
+    carry: Vec<u8>,
+}
+
+impl FfmpegAudio {
+    fn start(&mut self, at: f64, info: &MediaInfo) -> Option<()> {
+        self.stop();
+        let child = mazzalab_decode::spawn_audio(
+            &self.ffmpeg,
+            &self.path,
+            at,
+            info.channels,
+            info.sample_rate,
+        )
+        .ok()?;
+        self.child = Some(child);
+        self.carry.clear();
+        Some(())
+    }
+
+    fn stop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+impl Drop for FfmpegAudio {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// What the next piece of a file is.
+pub(crate) enum Block {
+    /// Samples were put in the buffer, this many channels interleaved.
+    Samples(usize),
+    /// Nothing from this packet: ask again.
+    Skip,
+    /// The end of the file, or an error that ends it.
+    End,
+}
+
 pub(crate) fn open(path: &Path) -> Result<Source, AudioError> {
+    match open_symphonia(path) {
+        Ok(source) => Ok(source),
+        Err(error) => {
+            // What the program cannot read, an `ffmpeg` may; a file that is
+            // not there is not worth asking it about.
+            if !path.is_file() {
+                return Err(error);
+            }
+            let ffmpeg = ffmpeg().ok_or(error)?;
+            open_ffmpeg(path, ffmpeg)
+        }
+    }
+}
+
+/// The `ffmpeg` that runs, looked for once.
+fn ffmpeg() -> Option<&'static Path> {
+    static FFMPEG: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    FFMPEG.get_or_init(mazzalab_decode::find_ffmpeg).as_deref()
+}
+
+/// A file read by FFmpeg, whether or not the program could read it itself.
+pub(crate) fn open_ffmpeg(path: &Path, ffmpeg: &Path) -> Result<Source, AudioError> {
+    let error = |message: String| AudioError::Media {
+        path: path.to_owned(),
+        message,
+    };
+    let probe = mazzalab_decode::probe_audio(ffmpeg, path).map_err(|e| error(e.to_string()))?;
+    let info = MediaInfo {
+        duration: probe.duration.map(Duration::from_secs_f64),
+        channels: probe.channels.clamp(1, MAX_CHANNELS),
+        sample_rate: probe.sample_rate,
+    };
+    let mut audio = FfmpegAudio {
+        ffmpeg: ffmpeg.to_owned(),
+        path: path.to_owned(),
+        child: None,
+        carry: Vec::new(),
+    };
+    audio
+        .start(0.0, &info)
+        .ok_or_else(|| error("FFmpeg could not be run".into()))?;
+    Ok(Source {
+        backend: Backend::Ffmpeg(audio),
+        info,
+    })
+}
+
+fn open_symphonia(path: &Path) -> Result<Source, AudioError> {
     let error = |message: String| AudioError::Media {
         path: path.to_owned(),
         message,
@@ -81,10 +189,12 @@ pub(crate) fn open(path: &Path) -> Result<Source, AudioError> {
     let track_id = track.id;
     let time_base = track.time_base;
     Ok(Source {
-        format,
-        decoder,
-        track_id,
-        time_base,
+        backend: Backend::Symphonia {
+            format,
+            decoder,
+            track_id,
+            time_base,
+        },
         info: MediaInfo {
             duration,
             channels: channels.clamp(1, MAX_CHANNELS),
@@ -93,36 +203,126 @@ pub(crate) fn open(path: &Path) -> Result<Source, AudioError> {
     })
 }
 
+/// Frames read from FFmpeg at a time.
+const FFMPEG_FRAMES: usize = 4096;
+
 impl Source {
+    /// The next piece of the file, as interleaved samples in `out`.
+    pub(crate) fn next_block(&mut self, out: &mut Vec<f32>) -> Block {
+        match &mut self.backend {
+            Backend::Symphonia {
+                format,
+                decoder,
+                track_id,
+                ..
+            } => {
+                let packet = match format.next_packet() {
+                    Ok(Some(packet)) => packet,
+                    Ok(None) => return Block::End,
+                    Err(SymphoniaError::DecodeError(_)) => return Block::Skip,
+                    Err(error) => {
+                        tracing::warn!(%error, "audio file read error");
+                        return Block::End;
+                    }
+                };
+                if packet.track_id != *track_id {
+                    return Block::Skip;
+                }
+                let decoded = match decoder.decode(&packet) {
+                    Ok(decoded) => decoded,
+                    Err(SymphoniaError::DecodeError(_) | SymphoniaError::IoError(_)) => {
+                        return Block::Skip;
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "audio decode error");
+                        return Block::End;
+                    }
+                };
+                out.resize(decoded.samples_interleaved(), 0.0);
+                decoded.copy_to_slice_interleaved(&mut out[..]);
+                Block::Samples(decoded.spec().channels().count().max(1))
+            }
+            Backend::Ffmpeg(audio) => {
+                let channels = self.info.channels;
+                let Some(stdout) = audio.child.as_mut().and_then(|child| child.stdout.as_mut())
+                else {
+                    return Block::End;
+                };
+                let frame_bytes = channels * 4;
+                let mut bytes = std::mem::take(&mut audio.carry);
+                let wanted = FFMPEG_FRAMES * frame_bytes;
+                let mut chunk = vec![0_u8; wanted];
+                while bytes.len() < wanted {
+                    match stdout.read(&mut chunk[..wanted - bytes.len()]) {
+                        Ok(0) => break,
+                        Ok(read) => bytes.extend_from_slice(&chunk[..read]),
+                        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                        Err(_) => break,
+                    }
+                }
+                let whole = bytes.len() / frame_bytes * frame_bytes;
+                if whole == 0 {
+                    return Block::End;
+                }
+                audio.carry = bytes.split_off(whole);
+                out.clear();
+                out.extend(
+                    bytes
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|four| f32::from_le_bytes(*four)),
+                );
+                Block::Samples(channels)
+            }
+        }
+    }
+
+    /// Moves to `start` and says how many decoded frames to drop to land
+    /// exactly on it.
+    pub(crate) fn seek(&mut self, start: Duration) -> Option<u64> {
+        match &mut self.backend {
+            Backend::Symphonia {
+                format,
+                decoder,
+                track_id,
+                time_base,
+            } => {
+                let time = Time::try_from_secs_f64(start.as_secs_f64())?;
+                let seeked = format
+                    .seek(
+                        SeekMode::Accurate,
+                        SeekTo::Time {
+                            time,
+                            track_id: Some(*track_id),
+                        },
+                    )
+                    .ok()?;
+                decoder.reset();
+                let ticks = (seeked.required_ts.get() - seeked.actual_ts.get()).max(0) as f64;
+                let seconds = time_base.map_or(0.0, |base| {
+                    ticks * f64::from(base.numer.get()) / f64::from(base.denom.get())
+                });
+                Some((seconds * f64::from(self.info.sample_rate)).round() as u64)
+            }
+            Backend::Ffmpeg(audio) => {
+                // FFmpeg starts where it is told, to the sample.
+                audio.start(start.as_secs_f64(), &self.info)?;
+                Some(0)
+            }
+        }
+    }
+
     /// Decodes the whole file from the current position, handing each block
     /// of interleaved samples to `sink` together with its channel count.
     pub(crate) fn decode_all(&mut self, mut sink: impl FnMut(&[f32], usize)) {
         let mut interleaved = Vec::new();
         loop {
-            let packet = match self.format.next_packet() {
-                Ok(Some(packet)) => packet,
-                Ok(None) => return,
-                Err(SymphoniaError::DecodeError(_)) => continue,
-                Err(error) => {
-                    tracing::warn!(%error, "audio file read error");
-                    return;
-                }
-            };
-            if packet.track_id != self.track_id {
-                continue;
+            match self.next_block(&mut interleaved) {
+                Block::Samples(channels) => sink(&interleaved, channels),
+                Block::Skip => {}
+                Block::End => return,
             }
-            let decoded = match self.decoder.decode(&packet) {
-                Ok(decoded) => decoded,
-                Err(SymphoniaError::DecodeError(_) | SymphoniaError::IoError(_)) => continue,
-                Err(error) => {
-                    tracing::warn!(%error, "audio decode error");
-                    return;
-                }
-            };
-            let channels = decoded.spec().channels().count().max(1);
-            interleaved.resize(decoded.samples_interleaved(), 0.0);
-            decoded.copy_to_slice_interleaved(&mut interleaved[..]);
-            sink(&interleaved, channels);
         }
     }
 }
@@ -354,24 +554,7 @@ impl Reader {
     /// Seeks to `start` and returns how many decoded frames to drop to land
     /// exactly on it.
     fn seek(&mut self, start: Duration) -> Option<u64> {
-        let time = Time::try_from_secs_f64(start.as_secs_f64())?;
-        let seeked = self
-            .source
-            .format
-            .seek(
-                SeekMode::Accurate,
-                SeekTo::Time {
-                    time,
-                    track_id: Some(self.source.track_id),
-                },
-            )
-            .ok()?;
-        self.source.decoder.reset();
-        let ticks = (seeked.required_ts.get() - seeked.actual_ts.get()).max(0) as f64;
-        let seconds = self.source.time_base.map_or(0.0, |base| {
-            ticks * f64::from(base.numer.get()) / f64::from(base.denom.get())
-        });
-        Some((seconds * f64::from(self.source.info.sample_rate)).round() as u64)
+        self.source.seek(start)
     }
 
     /// Decodes one pass, dropping `skip` frames first and stopping after
@@ -380,29 +563,11 @@ impl Reader {
         let channels = self.source.info.channels;
         let mut written = 0_u64;
         loop {
-            let packet = match self.source.format.next_packet() {
-                Ok(Some(packet)) => packet,
-                Ok(None) => return Flow::Continue,
-                Err(SymphoniaError::DecodeError(_)) => continue,
-                Err(error) => {
-                    tracing::warn!(%error, "audio file read error");
-                    return Flow::Continue;
-                }
+            let source_channels = match self.source.next_block(&mut self.interleaved) {
+                Block::Samples(channels) => channels,
+                Block::Skip => continue,
+                Block::End => return Flow::Continue,
             };
-            if packet.track_id != self.source.track_id {
-                continue;
-            }
-            let decoded = match self.source.decoder.decode(&packet) {
-                Ok(decoded) => decoded,
-                Err(SymphoniaError::DecodeError(_) | SymphoniaError::IoError(_)) => continue,
-                Err(error) => {
-                    tracing::warn!(%error, "audio decode error");
-                    return Flow::Continue;
-                }
-            };
-            let source_channels = decoded.spec().channels().count().max(1);
-            self.interleaved.resize(decoded.samples_interleaved(), 0.0);
-            decoded.copy_to_slice_interleaved(&mut self.interleaved[..]);
 
             let frames = self.interleaved.len() / source_channels;
             let mut first = 0;
@@ -488,6 +653,42 @@ pub(crate) mod tests {
         let path = dir.join(name);
         write_ramp_wav(&path, rate, channels, frames);
         path
+    }
+
+    #[test]
+    fn ffmpeg_reads_a_file_and_seeks_to_the_sample() {
+        let Some(ffmpeg) = mazzalab_decode::find_ffmpeg() else {
+            assert!(
+                std::env::var_os("MAZZALAB_REQUIRE_FFMPEG").is_none_or(|value| value.is_empty()),
+                "MAZZALAB_REQUIRE_FFMPEG is set but no FFmpeg runs"
+            );
+            return;
+        };
+        let path = temp_wav("through-ffmpeg.wav", 8000, 2, 8000);
+        let mut source = open_ffmpeg(&path, &ffmpeg).unwrap();
+        assert_eq!(source.info.channels, 2);
+        assert_eq!(source.info.sample_rate, 8000);
+        // The whole file: a ramp, sample i of both channels being i / 32768.
+        let mut first = Vec::new();
+        let mut frames = 0;
+        source.decode_all(|samples, channels| {
+            assert_eq!(channels, 2);
+            if first.is_empty() {
+                first.extend_from_slice(&samples[..4]);
+            }
+            frames += samples.len() / 2;
+        });
+        assert_eq!(frames, 8000);
+        assert!((first[2] - 1.0 / 32768.0).abs() < 1e-6, "{first:?}");
+        // Seeking restarts it at a time, with nothing to drop.
+        assert_eq!(source.seek(Duration::from_millis(250)), Some(0));
+        let mut at = None;
+        let mut buffer = Vec::new();
+        if let Block::Samples(_) = source.next_block(&mut buffer) {
+            at = Some(buffer[0]);
+        }
+        let expected = 2000.0 / 32768.0;
+        assert!((at.unwrap() - expected).abs() < 2e-3, "{at:?}");
     }
 
     fn segment(from_ms: u64, to_ms: Option<u64>, passes: Option<u32>) -> Segment {

@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 cpal = "0.18"
 mazzalab-core.workspace = true
+mazzalab-decode.workspace = true
 mazzalab-engine.workspace = true
 mazzalab-timecode.workspace = true
 rtrb = "0.4"

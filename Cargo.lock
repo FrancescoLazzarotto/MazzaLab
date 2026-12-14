@@ -2970,6 +2970,7 @@ version = "0.1.0"
 dependencies = [
  "cpal",
  "mazzalab-core",
+ "mazzalab-decode",
  "mazzalab-engine",
  "mazzalab-timecode",
  "rtrb",

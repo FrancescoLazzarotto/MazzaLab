@@ -8,6 +8,7 @@
 //! [`Player`] is what stages use: it follows a clock, keeping the frame that
 //! belongs to the moment and restarting the decoder where the clock jumps.
 
+mod audio;
 mod player;
 mod probe;
 
@@ -17,6 +18,7 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 
 use thiserror::Error;
 
+pub use audio::{AudioProbe, probe_audio, spawn_audio};
 pub use player::{Player, Region};
 pub use probe::{Probe, probe};
 
