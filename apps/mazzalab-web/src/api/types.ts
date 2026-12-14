@@ -275,7 +275,7 @@ export type Cue = CueBase &
     | { type: "mic"; device?: string; channels?: number[]; level_db?: number; matrix?: Matrix; fade_in?: number; sound_effects?: OutputEffect[] }
     | { type: "camera"; input_patch?: string; stage?: string }
     | { type: "light"; commands?: string[]; duration?: number; hold?: boolean }
-    | { type: "fade"; duration?: number; curve?: FadeCurve; level_db?: number; relative?: boolean; matrix?: Matrix; placement?: Placement; opacity?: number; geometry?: Geometry; stop_target_when_done?: boolean }
+    | { type: "fade"; duration?: number; curve?: FadeCurve; level_db?: number; relative?: boolean; matrix?: Matrix; placement?: Placement; path?: Placement[]; opacity?: number; geometry?: Geometry; stop_target_when_done?: boolean }
     | { type: "network"; patch?: string; message: string; duration?: number }
     | { type: "midi"; patch?: string; message: MidiMessage }
     | { type: "midi_file"; file?: string; patch?: string; rate?: number; media_duration?: number }

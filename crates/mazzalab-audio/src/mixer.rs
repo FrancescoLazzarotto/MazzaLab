@@ -261,6 +261,13 @@ impl Routes {
         }
     }
 
+    /// No crosspoint is in the middle of a fade.
+    pub(crate) fn settled(&self) -> bool {
+        self.items[..self.count]
+            .iter()
+            .all(|route| route.remaining == 0)
+    }
+
     pub(crate) fn as_slice(&self) -> &[Route] {
         &self.items[..self.count]
     }
@@ -422,6 +429,16 @@ pub struct Voice {
     stretch: Option<Box<Stretcher>>,
     /// This cue's own effects, on the source's channels before the level.
     effects: Option<Box<crate::effects::Chain>>,
+    /// A path through the room being walked: its legs, and the next to start
+    /// once the crosspoints have settled on the last.
+    path: Option<(Arc<Path>, usize)>,
+}
+
+/// A sound's way through the room as crosspoints: each leg is where the
+/// routes go next and the frames they take to get there.
+#[derive(Debug)]
+pub(crate) struct Path {
+    pub(crate) legs: Vec<(Routes, u32)>,
 }
 
 /// Everything needed to build a [`Voice`].
@@ -509,6 +526,7 @@ impl Voice {
             output_rate: config.output_rate,
             stretch,
             effects: None,
+            path: None,
         }
     }
 
@@ -649,6 +667,14 @@ impl Voice {
 
     fn mix_block(&mut self, out: &mut [f32], out_channels: usize, peak: &mut f32) -> bool {
         self.follow_devamp();
+        // The next leg of a path starts when the last has been reached.
+        if let Some((path, next)) = &mut self.path
+            && self.routes.settled()
+            && let Some((to, frames)) = path.legs.get(*next)
+        {
+            self.routes.fade_to(to, *frames);
+            *next += 1;
+        }
         for frame in out.chunks_exact_mut(out_channels) {
             if self.paused {
                 continue;
@@ -756,6 +782,11 @@ pub(crate) enum MixerCommand {
         routes: Box<Routes>,
         frames: u32,
     },
+    /// Walks the crosspoints of a playing cue through a path, leg by leg.
+    FadePath {
+        cue: CueId,
+        path: Arc<Path>,
+    },
     Master(f32),
     /// Replaces what the output channels do to the mix.
     Strips(Box<StripSettings>),
@@ -812,6 +843,8 @@ pub(crate) enum MixerEvent {
     Done { voice: Box<Voice>, natural: bool },
     /// Memory to free outside the audio thread.
     Garbage(Box<Routes>),
+    /// A path that was replaced or is done with.
+    OldPath(Arc<Path>),
     /// Output channel settings that were replaced.
     OldStrips(Box<StripSettings>),
     /// Effects that were replaced.
@@ -956,6 +989,9 @@ impl Mixer {
             MixerCommand::Route { cue, routes } => {
                 for voice in find(&mut self.voices, cue) {
                     voice.routes = *routes;
+                    if let Some((old, _)) = voice.path.take() {
+                        let _ = self.events.push(MixerEvent::OldPath(old));
+                    }
                 }
                 // The box is freed away from the audio thread.
                 let _ = self.events.push(MixerEvent::Garbage(routes));
@@ -967,8 +1003,20 @@ impl Mixer {
             } => {
                 for voice in find(&mut self.voices, cue).filter(|voice| !voice.stopping) {
                     voice.routes.fade_to(&routes, frames);
+                    if let Some((old, _)) = voice.path.take() {
+                        let _ = self.events.push(MixerEvent::OldPath(old));
+                    }
                 }
                 let _ = self.events.push(MixerEvent::Garbage(routes));
+            }
+            MixerCommand::FadePath { cue, path } => {
+                for voice in find(&mut self.voices, cue).filter(|voice| !voice.stopping) {
+                    if let Some((old, _)) = voice.path.replace((path.clone(), 0)) {
+                        let _ = self.events.push(MixerEvent::OldPath(old));
+                    }
+                }
+                // The command's own hold is let go away from the audio thread.
+                let _ = self.events.push(MixerEvent::OldPath(path));
             }
             // A short glide keeps master moves free of zipper noise.
             MixerCommand::Master(db) => self.master.fade_to(db, 512, FadeCurve::Linear),
@@ -1871,5 +1919,45 @@ mod tests {
                 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 16.0, 17.0, 18.0, 19.0, 20.0
             ]
         );
+    }
+
+    #[test]
+    fn a_path_moves_the_sound_from_one_output_to_the_other_leg_by_leg() {
+        let mut rig = rig(2);
+        rig.commands
+            .push(MixerCommand::Add(voice(1, &[1.0; 40_000], 1, RATE, 0.0)))
+            .unwrap();
+        // Three legs of 1000 frames: to the left, to both, to the right.
+        let leg = |left: f32, right: f32| {
+            let mut routes = Routes::empty();
+            routes.push(0, 0, left);
+            routes.push(0, 1, right);
+            (routes, 1000)
+        };
+        let path = Arc::new(Path {
+            legs: vec![leg(1.0, 0.0), leg(0.7, 0.7), leg(0.0, 1.0)],
+        });
+        rig.commands
+            .push(MixerCommand::FadePath {
+                cue: CueId::from_u128(1),
+                path,
+            })
+            .unwrap();
+        // Blocks of 100 frames, as a device would ask for them.
+        let mut out = Vec::new();
+        for _ in 0..40 {
+            out.extend(render(&mut rig, 100, 2));
+        }
+        let at = |frame: usize| (out[frame * 2], out[frame * 2 + 1]);
+        // End of the first leg: left only. End of the second: both. End of the third: right only.
+        let (l, r) = at(990);
+        assert!(l > 0.95 && r < 0.05, "{l} {r}");
+        let (l, r) = at(1990);
+        assert!((l - 0.7).abs() < 0.05 && (r - 0.7).abs() < 0.05, "{l} {r}");
+        let (l, r) = at(2990);
+        assert!(l < 0.05 && r > 0.95, "{l} {r}");
+        // And it stays where the path ended.
+        let (l, r) = at(3900);
+        assert!(l < 0.01 && r > 0.99, "{l} {r}");
     }
 }

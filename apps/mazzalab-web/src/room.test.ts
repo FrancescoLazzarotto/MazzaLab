@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addSpeaker, centimetres, changeSpeaker, extentOf, fromPicture, hasSpeakers, metres, nextSpeakerName, removeSpeaker, toPicture } from "./room";
+import { MAX_PATH_POINTS, addPathPoint, addSpeaker, centimetres, changePathPoint, removePathPoint, startingPath, changeSpeaker, extentOf, fromPicture, hasSpeakers, metres, nextSpeakerName, removeSpeaker, toPicture } from "./room";
 
 describe("the picture of a room", () => {
   it("is at least 4 by 3 metres and has room round what is in it", () => {
@@ -57,5 +57,26 @@ describe("metres", () => {
     expect(centimetres("")).toBeUndefined();
     expect(centimetres("far")).toBeUndefined();
     expect(centimetres("101")).toBeUndefined();
+  });
+});
+
+describe("a path through the room", () => {
+  it("starts with two points and grows from the last", () => {
+    const path = startingPath();
+    expect(path).toHaveLength(2);
+    const longer = addPathPoint(path);
+    expect(longer).toHaveLength(3);
+    expect(longer[2].x).toBe(path[1].x + 150);
+    let many = path;
+    for (let i = 0; i < 50; i++) many = addPathPoint(many);
+    expect(many).toHaveLength(MAX_PATH_POINTS);
+  });
+
+  it("moves a point and keeps at least two", () => {
+    const path = addPathPoint(startingPath());
+    expect(changePathPoint(path, 1, { y: 50 })[1].y).toBe(50);
+    expect(changePathPoint(path, 1, { y: 50 })[0]).toEqual(path[0]);
+    expect(removePathPoint(path, 1)).toHaveLength(2);
+    expect(removePathPoint(removePathPoint(path, 1), 0)).toHaveLength(2);
   });
 });

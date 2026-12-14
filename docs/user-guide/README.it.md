@@ -329,7 +329,9 @@ canali *Canali distanziati* l'uno dall'altro. Due modi di dividere il suono: il
 la forma della sala; il **VBAP** dai due altoparlanti ai lati, più netto quando
 gli altoparlanti stanno attorno al posto. In ogni caso il volume totale resta lo
 stesso ovunque sia il suono. Un cue **Fade** che punta al suono può *Spostare il
-suono nella sala* in un altro punto nel suo tempo, così che viaggi.
+suono nella sala* in un altro punto nel suo tempo, così che viaggi. Per farlo passare
+da più punti, spunta *Muovi lungo un percorso nella sala* e trascina i punti numerati:
+il suono parte dal punto 1 e va all'ultimo con passo regolare lungo la linea.
 
 ## 9. Luci
 

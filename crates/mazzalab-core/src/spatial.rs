@@ -108,6 +108,54 @@ fn is_zero(value: &u32) -> bool {
     *value == 0
 }
 
+/// The most points a path may have.
+pub const MAX_PATH_POINTS: usize = 32;
+
+/// `steps` places evenly along the length of the path through `path`, the
+/// last being the path's end: where a sound moving along it is, one step
+/// after the other. Positions and widths are worked out between the points.
+/// Nothing for an empty path or no steps.
+pub fn along(path: &[Placement], steps: usize) -> Vec<Placement> {
+    let Some(first) = path.first() else {
+        return Vec::new();
+    };
+    let path = &path[..path.len().min(MAX_PATH_POINTS)];
+    let point = |p: &Placement| (f64::from(p.x), f64::from(p.y), f64::from(p.width));
+    let lengths: Vec<f64> = path
+        .windows(2)
+        .map(|pair| {
+            let (a, b) = (point(&pair[0]), point(&pair[1]));
+            ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt()
+        })
+        .collect();
+    let total: f64 = lengths.iter().sum();
+    (1..=steps)
+        .map(|step| {
+            if total <= 0.0 {
+                return *path.last().unwrap_or(first);
+            }
+            let mut left = total * step as f64 / steps as f64;
+            for (pair, length) in path.windows(2).zip(&lengths) {
+                if left <= *length || std::ptr::eq(&pair[1], path.last().unwrap()) {
+                    let t = if *length > 0.0 {
+                        (left / length).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    };
+                    let (a, b) = (point(&pair[0]), point(&pair[1]));
+                    return Placement {
+                        x: (a.0 + (b.0 - a.0) * t).round() as i32,
+                        y: (a.1 + (b.1 - a.1) * t).round() as i32,
+                        width: (a.2 + (b.2 - a.2) * t).round().max(0.0) as u32,
+                    };
+                }
+                left -= length;
+            }
+            *path.last().unwrap_or(first)
+        })
+        .collect()
+}
+
 impl Room {
     /// What every speaker of the room gets of a sound at (`x`, `y`) in
     /// centimetres, as (output channel, gain) pairs, loudest first. The
@@ -485,5 +533,58 @@ mod tests {
         assert_eq!(serde_json::from_str::<Room>(&json).unwrap(), room);
         // Defaults are not written.
         assert!(!json.contains("rolloff_db") && !json.contains("blur_cm"));
+    }
+
+    fn at(x: i32, y: i32) -> Placement {
+        Placement { x, y, width: 0 }
+    }
+
+    #[test]
+    fn a_path_is_walked_evenly_by_length_and_ends_where_it_ends() {
+        // Along a corner: 100 cm right, then 100 cm up. Four steps are 50 cm each.
+        let path = [at(0, 0), at(100, 0), at(100, 100)];
+        let steps = along(&path, 4);
+        assert_eq!(
+            steps,
+            vec![at(50, 0), at(100, 0), at(100, 50), at(100, 100)]
+        );
+        // One step is the end; one point, or no length, stays put.
+        assert_eq!(along(&path, 1), vec![at(100, 100)]);
+        assert_eq!(along(&[at(7, 8)], 3), vec![at(7, 8); 3]);
+        assert_eq!(along(&[at(7, 8), at(7, 8)], 2), vec![at(7, 8); 2]);
+        assert!(along(&[], 3).is_empty() && along(&path, 0).is_empty());
+    }
+
+    #[test]
+    fn a_path_moves_the_width_with_the_position() {
+        let path = [
+            Placement {
+                x: 0,
+                y: 0,
+                width: 0,
+            },
+            Placement {
+                x: 200,
+                y: 0,
+                width: 100,
+            },
+        ];
+        let steps = along(&path, 2);
+        assert_eq!(
+            steps[0],
+            Placement {
+                x: 100,
+                y: 0,
+                width: 50
+            }
+        );
+        assert_eq!(
+            steps[1],
+            Placement {
+                x: 200,
+                y: 0,
+                width: 100
+            }
+        );
     }
 }

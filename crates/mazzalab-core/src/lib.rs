@@ -37,7 +37,8 @@ pub use projection::{
 };
 pub use slice::{Position, Segment, SliceMarker};
 pub use spatial::{
-    MAX_DISTANCE_CM, MAX_SPEAKERS, Panner, Placement, Room, Speaker, effective_matrix,
+    MAX_DISTANCE_CM, MAX_PATH_POINTS, MAX_SPEAKERS, Panner, Placement, Room, Speaker, along,
+    effective_matrix,
 };
 pub use validate::{Issue, validate};
 pub use workspace::{

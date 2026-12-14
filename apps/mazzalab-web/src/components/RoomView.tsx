@@ -3,7 +3,7 @@ import type { Placement, Room } from "../api/types";
 import { useI18n } from "../i18n";
 import { extentOf, fromPicture, toPicture } from "../room";
 
-type Drag = { kind: "speaker"; index: number; x: number; y: number } | { kind: "sound"; x: number; y: number };
+type Drag = { kind: "speaker"; index: number; x: number; y: number } | { kind: "sound"; x: number; y: number } | { kind: "path"; index: number; x: number; y: number };
 
 /**
  * The room seen from above, the stage at the top and the listener's seat in
@@ -16,6 +16,8 @@ export function RoomView({
   channels = 1,
   onMoveSpeaker,
   onPlace,
+  path,
+  onMovePathPoint,
 }: {
   room: Room | undefined;
   placement?: Placement;
@@ -23,11 +25,14 @@ export function RoomView({
   channels?: number;
   onMoveSpeaker?: (index: number, x: number, y: number) => void;
   onPlace?: (x: number, y: number) => void;
+  /** A route the sound takes through the room: drawn as a line with numbered points. */
+  path?: Placement[];
+  onMovePathPoint?: (index: number, x: number, y: number) => void;
 }) {
   const { t } = useI18n();
   const box = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const extent = extentOf(room, placement);
+  const extent = extentOf(room, placement, path);
   const unit = extent.x / 20;
   const point = (event: React.PointerEvent) => {
     const rect = box.current?.getBoundingClientRect();
@@ -52,6 +57,7 @@ export function RoomView({
       onPointerUp={() => {
         if (drag?.kind === "speaker") onMoveSpeaker?.(drag.index, drag.x, drag.y);
         if (drag?.kind === "sound") onPlace?.(drag.x, drag.y);
+        if (drag?.kind === "path") onMovePathPoint?.(drag.index, drag.x, drag.y);
         setDrag(null);
       }}
     >
@@ -88,6 +94,41 @@ export function RoomView({
             <rect x={-unit * 0.7} y={-unit * 0.7} width={unit * 1.4} height={unit * 1.4} rx={unit * 0.25} />
             <text y={unit * 0.3} textAnchor="middle" fontSize={unit * 0.9}>
               {speaker.channel + 1}
+            </text>
+          </g>
+        );
+      })}
+      {path && path.length > 1 && (
+        <polyline
+          className="room-path"
+          points={path
+            .map((point, index) => {
+              const at = drag?.kind === "path" && drag.index === index ? drag : point;
+              const place = toPicture(extent, at.x, at.y);
+              return `${place.x},${place.y}`;
+            })
+            .join(" ")}
+        />
+      )}
+      {path?.map((point, index) => {
+        const at = drag?.kind === "path" && drag.index === index ? drag : point;
+        const place = toPicture(extent, at.x, at.y);
+        return (
+          <g
+            key={`path${index}`}
+            className={onMovePathPoint ? "room-path-point movable" : "room-path-point"}
+            transform={`translate(${place.x} ${place.y})`}
+            onPointerDown={(event) => {
+              if (!onMovePathPoint) return;
+              event.stopPropagation();
+              box.current?.setPointerCapture(event.pointerId);
+              setDrag({ kind: "path", index, x: point.x, y: point.y });
+            }}
+          >
+            <title>{`${t("room.pathPoint")} ${index + 1}`}</title>
+            <circle r={unit * 0.6} />
+            <text y={unit * 0.3} textAnchor="middle" fontSize={unit * 0.8}>
+              {index + 1}
             </text>
           </g>
         );

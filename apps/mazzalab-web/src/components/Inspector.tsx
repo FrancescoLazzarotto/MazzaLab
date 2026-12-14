@@ -22,7 +22,7 @@ import { CueIcon, Icon } from "./icons";
 import { LightCommands } from "./LightCommands";
 import { SliceList } from "./SliceList";
 import { MatrixEditor } from "./MatrixEditor";
-import { PlacementFields } from "./RoomEditor";
+import { PathFields, PlacementFields } from "./RoomEditor";
 import { hasSpeakers } from "../room";
 import { MidiFields } from "./MidiFields";
 import { MidiFileFields } from "./MidiFileFields";
@@ -268,6 +268,7 @@ function FadeFields({ cue, set, target, outputs, room }: { cue: Extract<Cue, { t
           />
           {cue.matrix !== undefined && <MatrixEditor cue={asAudioCue(cue, target)} outputs={outputs} onChange={(matrix) => set({ matrix })} />}
           <PlacementFields room={room} placement={cue.placement} channels={targetChannels(target)} label={t("room.moveTo")} onChange={(placement) => set({ placement })} />
+          <PathFields room={room} path={cue.path} onChange={(path) => set({ path })} />
           {target?.type === "group" && <p className="hint">{t("fade.group")}</p>}
         </>
       )}

@@ -9,9 +9,9 @@ export interface Extent {
 }
 
 /** How far the picture reaches round the seat: everything in the room and the sound, with a margin, in steps of a metre and never under 4 m by 3 m. */
-export function extentOf(room: Room | undefined, placement?: Placement): Extent {
-  const xs = [...(room?.speakers ?? []).map((speaker) => Math.abs(speaker.x)), Math.abs(placement?.x ?? 0)];
-  const ys = [...(room?.speakers ?? []).map((speaker) => Math.abs(speaker.y)), Math.abs(placement?.y ?? 0)];
+export function extentOf(room: Room | undefined, placement?: Placement, path: Placement[] = []): Extent {
+  const xs = [...(room?.speakers ?? []).map((speaker) => Math.abs(speaker.x)), Math.abs(placement?.x ?? 0), ...path.map((point) => Math.abs(point.x))];
+  const ys = [...(room?.speakers ?? []).map((speaker) => Math.abs(speaker.y)), Math.abs(placement?.y ?? 0), ...path.map((point) => Math.abs(point.y))];
   const round = (value: number, least: number) => Math.max(least, Math.ceil((value * 1.25) / 100) * 100);
   const x = round(Math.max(...xs), 400);
   const y = round(Math.max(...ys), 300);
@@ -78,4 +78,29 @@ export function centimetres(text: string): number | undefined {
 /** Whether the room can pan anything: it has a speaker. */
 export function hasSpeakers(room: Room | undefined): room is Room {
   return (room?.speakers.length ?? 0) > 0;
+}
+
+/** The most points a path through the room has. */
+export const MAX_PATH_POINTS = 32;
+
+/** A path of two points across the front of the room, to start from. */
+export function startingPath(from?: Placement): Placement[] {
+  const start = from ?? { x: -200, y: 300 };
+  return [start, { ...start, x: start.x + 400 }];
+}
+
+/** The path with a point added after the last, a metre and a half along. */
+export function addPathPoint(path: Placement[]): Placement[] {
+  if (path.length >= MAX_PATH_POINTS) return path;
+  const last = path[path.length - 1] ?? { x: 0, y: 300 };
+  return [...path, { ...last, x: last.x + 150 }];
+}
+
+export function changePathPoint(path: Placement[], index: number, patch: Partial<Placement>): Placement[] {
+  return path.map((point, position) => (position === index ? { ...point, ...patch } : point));
+}
+
+/** The path without a point; a path keeps at least two, or it is no path. */
+export function removePathPoint(path: Placement[], index: number): Placement[] {
+  return path.length <= 2 ? path : path.filter((_, position) => position !== index);
 }

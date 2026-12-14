@@ -211,7 +211,9 @@ Parità con QLab e poi oltre.
       multi-altoparlante, con editor grafico della sala: la sala ha gli altoparlanti
       (posto in cm dall'ascoltatore e uscita), un cue Audio ha un posto nella sala e
       ne esce la matrice, un Fade sposta il suono nel suo tempo. VBAP è a due
-      dimensioni; mancano il 3D (altezza) e un percorso con più punti.
+      dimensioni. Un Fade può anche far percorrere al suono una traiettoria
+      (`path`, da 2 a 32 punti, passo regolare per tutta la durata; il mixer la
+      percorre a tappe di 80 ms al massimo). Manca il 3D (altezza).
 
 ### Ingressi
 - [ ] Mic cue: un ingresso dal vivo (dispositivo, canali, livello, fade in,

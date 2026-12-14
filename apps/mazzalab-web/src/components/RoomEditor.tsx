@@ -1,6 +1,6 @@
 import type { Panner, Placement, Room } from "../api/types";
 import { useI18n } from "../i18n";
-import { addSpeaker, centimetres, changeSpeaker, hasSpeakers, metres, removeSpeaker } from "../room";
+import { MAX_PATH_POINTS, addPathPoint, addSpeaker, centimetres, changePathPoint, changeSpeaker, hasSpeakers, metres, removePathPoint, removeSpeaker, startingPath } from "../room";
 import { CheckField, NumberField, SelectField, TextField, useDraft } from "./fields";
 import { Icon } from "./icons";
 import { RoomView } from "./RoomView";
@@ -135,6 +135,38 @@ export function PlacementFields({
               />
             )}
           </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A route through the room that a Fade cue walks the sound along, over its whole duration. */
+export function PathFields({ room, path, onChange }: { room: Room | undefined; path: Placement[] | undefined; onChange: (path: Placement[] | undefined) => void }) {
+  const { t } = useI18n();
+  if (!hasSpeakers(room)) return null;
+  const points = path ?? [];
+  return (
+    <div className="placement">
+      <CheckField label={t("room.path")} checked={points.length > 0} onChange={(on) => onChange(on ? startingPath() : undefined)} />
+      {points.length > 0 && (
+        <>
+          <RoomView room={room} path={points} onMovePathPoint={(index, x, y) => onChange(changePathPoint(points, index, { x, y }))} />
+          {points.map((point, index) => (
+            <div className="row" key={index}>
+              <span className="path-number">{index + 1}</span>
+              <TextField label={t("room.x")} value={metres(point.x)} onCommit={(text) => { const x = centimetres(text); if (x !== undefined) onChange(changePathPoint(points, index, { x })); }} />
+              <TextField label={t("room.y")} value={metres(point.y)} onCommit={(text) => { const y = centimetres(text); if (y !== undefined) onChange(changePathPoint(points, index, { y })); }} />
+              <button className="icon-button quiet" title={t("action.delete")} disabled={points.length <= 2} onClick={() => onChange(removePathPoint(points, index))}>
+                <Icon name="trash" size={13} />
+              </button>
+            </div>
+          ))}
+          <button type="button" onClick={() => onChange(addPathPoint(points))} disabled={points.length >= MAX_PATH_POINTS}>
+            <Icon name="plus" size={12} />
+            {t("room.addPathPoint")}
+          </button>
+          <p className="hint">{t("room.pathHint")}</p>
         </>
       )}
     </div>

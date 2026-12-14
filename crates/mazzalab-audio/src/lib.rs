@@ -67,7 +67,7 @@ pub struct MeterLevels {
 pub use waveform::{Waveform, waveform};
 
 use decode::{DevampControl, Playback};
-use mixer::{Mixer, MixerCommand, MixerEvent, Routes, Voice, VoiceConfig};
+use mixer::{Mixer, MixerCommand, MixerEvent, Path as RoomPath, Routes, Voice, VoiceConfig};
 
 /// Seconds of audio each reader decodes ahead.
 const READ_AHEAD_SECONDS: f64 = 1.0;
@@ -253,6 +253,7 @@ impl AudioOutput {
                                 drop(voice);
                             }
                             MixerEvent::Garbage(garbage) => drop(garbage),
+                            MixerEvent::OldPath(path) => drop(path),
                             MixerEvent::OldStrips(old) => drop(old),
                             MixerEvent::OldEffects(old) => drop(old),
                         }
@@ -428,7 +429,35 @@ impl AudioOutput {
                                 .room
                                 .clone()
                                 .filter(|room| !room.speakers.is_empty());
-                            let to_place = fade.placement.zip(room.as_ref());
+                            // A path through the room, leg by leg.
+                            if let (Some(target), Some(room), false) =
+                                (definition.target, room.as_ref(), fade.path.is_empty())
+                            {
+                                let total = self.frames(fade.duration);
+                                for cue in sounds_in(workspace, target) {
+                                    let channels =
+                                        lock(&self.playing).get(&cue).map(|entry| entry.channels);
+                                    if let Some(channels) = channels {
+                                        let legs = path_legs(
+                                            room,
+                                            &fade.path,
+                                            channels,
+                                            self.info.channels,
+                                            total,
+                                            fade.duration,
+                                        );
+                                        self.send(MixerCommand::FadePath {
+                                            cue,
+                                            path: Arc::new(RoomPath { legs }),
+                                        });
+                                    }
+                                }
+                            }
+                            let to_place = if fade.path.is_empty() {
+                                fade.placement.zip(room.as_ref())
+                            } else {
+                                None
+                            };
                             if let (Some(target), true) = (
                                 definition.target,
                                 to_place.is_some() || fade.matrix.is_some(),
@@ -905,6 +934,42 @@ fn collect_audio<'a>(cue: &'a Cue, out: &mut Vec<(CueId, &'a AudioCue, Duration)
     }
 }
 
+/// How long one step of a path is, at most: the crosspoints glide linearly
+/// between steps, and a step this short is smooth to the ear.
+const PATH_STEP: f64 = 0.08;
+/// The most steps of a path, so that a very long fade does not hold a very
+/// long list.
+const MAX_PATH_STEPS: usize = 300;
+
+/// The crosspoints a sound goes through along `path` in `duration`, each with
+/// the frames it takes to get there: the frames add up to `total`.
+fn path_legs(
+    room: &mazzalab_core::Room,
+    path: &[mazzalab_core::Placement],
+    channels: usize,
+    outputs: usize,
+    total: u32,
+    duration: Duration,
+) -> Vec<(Routes, u32)> {
+    let steps = ((duration.as_secs_f64() / PATH_STEP).ceil() as usize)
+        .clamp(1, MAX_PATH_STEPS)
+        .min(total.max(1) as usize);
+    let each = total / steps as u32;
+    mazzalab_core::along(path, steps)
+        .into_iter()
+        .enumerate()
+        .map(|(step, placement)| {
+            let frames = if step + 1 == steps {
+                total - each * (steps as u32 - 1)
+            } else {
+                each
+            };
+            let matrix = room.matrix(placement, channels);
+            (Routes::from_matrix(&matrix, channels, outputs), frames)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use mazzalab_core::{CueList, GroupCue, GroupMode, WaitCue};
@@ -997,5 +1062,60 @@ mod batch_tests {
             (0..6).map(|_| MixerCommand::StopAll).collect(),
         );
         assert_eq!(consumer.slots(), 4);
+    }
+
+    #[test]
+    fn a_path_is_cut_into_legs_that_fill_the_time_and_walk_the_room() {
+        use mazzalab_core::{Panner, Placement, Room, Speaker};
+        let speaker = |name: &str, x: i32, channel: u8| Speaker {
+            name: name.into(),
+            x,
+            y: 300,
+            channel,
+        };
+        let room = Room {
+            speakers: vec![speaker("Left", -300, 0), speaker("Right", 300, 1)],
+            panner: Panner::Vbap,
+            ..Room::default()
+        };
+        let at = |x: i32| Placement {
+            x,
+            y: 300,
+            width: 0,
+        };
+        let total = 48_000 * 4;
+        let legs = path_legs(
+            &room,
+            &[at(-300), at(300)],
+            1,
+            2,
+            total,
+            Duration::from_secs(4),
+        );
+        // 4 s in steps of at most 80 ms.
+        assert_eq!(legs.len(), 50);
+        assert_eq!(legs.iter().map(|(_, frames)| *frames).sum::<u32>(), total);
+        // It begins on the left speaker and ends on the right one.
+        let gain = |legs: &[(Routes, u32)], index: usize, output: u8| {
+            legs[index]
+                .0
+                .as_slice()
+                .iter()
+                .find(|route| route.output == output)
+                .map_or(0.0, |route| route.gain)
+        };
+        assert!(gain(&legs, 0, 0) > gain(&legs, 0, 1));
+        assert!(gain(&legs, 49, 1) > gain(&legs, 49, 0));
+        // In the middle the two are about even.
+        assert!((gain(&legs, 24, 0) - gain(&legs, 24, 1)).abs() < 0.1);
+        // A fade shorter than a step is one leg; none at all makes one frame.
+        assert_eq!(
+            path_legs(&room, &[at(0)], 1, 2, 100, Duration::from_millis(10)).len(),
+            1
+        );
+        assert_eq!(
+            path_legs(&room, &[at(0), at(5)], 1, 2, 0, Duration::ZERO).len(),
+            1
+        );
     }
 }

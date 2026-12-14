@@ -317,7 +317,9 @@ nearest loudest, whatever the shape of the room; **VBAP** plays it from the two
 speakers on either side of it, sharper when the speakers stand round the seat.
 Either way the total loudness stays the same wherever the sound is. A **Fade**
 cue aimed at the sound can *Move the sound in the room* to another place over
-its time, so that it travels.
+its time, so that it travels. To make it travel through several places, tick
+*Move along a path through the room* and drag the numbered points: the sound starts
+at point 1 and keeps an even pace along the line to the last point.
 
 ## 9. Lights
 

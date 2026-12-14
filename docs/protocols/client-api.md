@@ -190,7 +190,10 @@ and the output `channel` from 0), the `panner` (`dbap` or `vbap`), and for DBAP
 `rolloff_db` (6) and `blur_cm` (50). An audio cue with a `placement` (`x`, `y`,
 and `width`, the centimetres between the channels of a wide file) is routed by
 the room instead of by its `matrix`; so is a fade cue's, which moves its target to
-that place over its duration. A room without speakers does nothing.
+that place over its duration. A fade cue may carry a `path` instead, 2 to 32
+placements: the sound starts at the first and walks the line through the others,
+at an even pace over the cue's whole duration, ending on the last. A room without
+speakers does nothing.
 
 ## Network patches
 

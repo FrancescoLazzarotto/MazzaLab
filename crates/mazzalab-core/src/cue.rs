@@ -950,6 +950,12 @@ pub struct FadeCue {
     /// `matrix` when the show has a room with speakers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<crate::Placement>,
+    /// A route through the room: the sound moves along these points, in
+    /// order, taking the whole duration to reach the last, instead of going
+    /// straight to `placement`. It starts at the first, so that a path says
+    /// where it begins. Needs a room with speakers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<crate::Placement>,
     /// Target opacity, when the fade affects video.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f64>,
