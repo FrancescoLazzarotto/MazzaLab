@@ -26,6 +26,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+    env:
+      # Job-level, so that a step's `if` can read it (it cannot read secrets).
+      HAS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: System libraries (Linux)
@@ -52,7 +55,6 @@ jobs:
         # .pfx file in base64, WINDOWS_CERTIFICATE_PASSWORD its password.
         if: runner.os == 'Windows' && env.HAS_CERTIFICATE == 'true'
         env:
-          HAS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         shell: pwsh
