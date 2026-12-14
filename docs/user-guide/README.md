@@ -518,6 +518,12 @@ a sandbox and can read the show; only a plugin signed with a key listed in
 `plugins/trusted-keys.txt` may press buttons for you. `mazzalab plugin keygen`,
 `seal` and `check` make and check them.
 
+**Crash reports.** If MazzaLab stops on a fault, it leaves a text report in a
+`crashes` folder beside the show (the version, the system, where it stopped and the
+stack; nothing of the show) and says so the next time you connect. Settings, *General*
+lists them to download or delete. Nothing is ever sent for you: to have a fault looked
+at, send the report yourself.
+
 **MIDI patches** (Settings, *MIDI*): a name and one of the server machine's
 output ports. A **MIDI cue** sends a note on or off, a controller, a program
 change, SysEx bytes, or MIDI Show Control (device, command format, command, cue

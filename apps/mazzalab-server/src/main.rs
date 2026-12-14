@@ -79,6 +79,14 @@ async fn main() -> ExitCode {
         )
         .init();
     let args = Args::parse();
+    // A fault leaves a report beside the show, to be read and sent by hand.
+    mazzalab_server::crash::install(
+        args.show
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .map_or_else(|| PathBuf::from("."), PathBuf::from)
+            .join("crashes"),
+    );
 
     let mut workspace = match mazzalab_server::load_or_create(&args.show) {
         Ok(workspace) => workspace,

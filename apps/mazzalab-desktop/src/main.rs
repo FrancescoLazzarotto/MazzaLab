@@ -180,6 +180,10 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     let lang = Lang::detect();
     let ui_dir = ui_dir(app);
     let show = initial_show(app)?;
+    // A fault leaves a report beside the show, to be read and sent by hand.
+    if let Some(folder) = show.parent() {
+        mazzalab_server::crash::install(folder.join("crashes"));
+    }
     let (workspace, recovered) = mazzalab_server::read_show(&show)?;
     let screens = DesktopScreens::new(app.handle().clone());
     app.manage(Arc::clone(&screens));

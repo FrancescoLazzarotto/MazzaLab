@@ -75,6 +75,8 @@ pub fn router_with_screens(
         .route("/api/midi", get(midi))
         .route("/api/serial", get(serial))
         .route("/api/devices", get(devices).post(add_device))
+        .route("/api/crashes", get(list_crashes))
+        .route("/api/crashes/{name}", get(read_crash).delete(delete_crash))
         .route("/api/plugins", get(list_plugins))
         .route("/api/plugins/{id}/files/{*path}", get(plugin_file))
         .route("/api/midi/in", post(midi_in))
@@ -581,6 +583,46 @@ async fn devices(State(state): State<AppState>) -> Json<Vec<mazzalab_network::De
     }
     devices.sort_by(|a, b| a.name.cmp(&b.name));
     Json(devices)
+}
+
+/// The crash reports left by a fault, newest first. They are only listed
+/// here, to be read and sent by hand: nothing leaves the machine.
+async fn list_crashes() -> Json<Value> {
+    let reports = match crate::crash::folder() {
+        Some(folder) => {
+            let folder = folder.to_owned();
+            tokio::task::spawn_blocking(move || crate::crash::list(&folder))
+                .await
+                .unwrap_or_default()
+        }
+        None => Vec::new(),
+    };
+    Json(json!({ "reports": reports }))
+}
+
+async fn read_crash(axum::extract::Path(name): axum::extract::Path<String>) -> Response {
+    let text = crate::crash::folder().and_then(|folder| crate::crash::read(folder, &name));
+    match text {
+        Some(text) => (
+            [
+                (
+                    axum::http::header::CONTENT_TYPE,
+                    "text/plain; charset=utf-8",
+                ),
+                (axum::http::header::CONTENT_DISPOSITION, "attachment"),
+            ],
+            text,
+        )
+            .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn delete_crash(axum::extract::Path(name): axum::extract::Path<String>) -> StatusCode {
+    match crate::crash::folder() {
+        Some(folder) if crate::crash::remove(folder, &name) => StatusCode::NO_CONTENT,
+        _ => StatusCode::NOT_FOUND,
+    }
 }
 
 /// The plugins in the `plugins` folder beside the show, and those that could

@@ -64,6 +64,12 @@ const MAX_TOASTS = 5;
  * A WebSocket connection to mazzalab-server. Keeps the latest snapshot and
  * status, reconnects automatically, and turns requests into promises.
  */
+export interface CrashReport {
+  name: string;
+  bytes: number;
+  summary: string;
+}
+
 export class ShowConnection {
   private socket: WebSocket | null = null;
   private nextId = 1;
@@ -325,6 +331,22 @@ export class ShowConnection {
     const response = await this.fetchApi("/api/media");
     if (!response.ok) throw new Error(await errorOf(response));
     return ((await response.json()) as { files: MediaFile[] }).files;
+  }
+
+  /** The reports a fault left beside the show, newest first. */
+  async crashes(): Promise<CrashReport[]> {
+    const response = await this.fetchApi("/api/crashes");
+    if (!response.ok) throw new Error(await errorOf(response));
+    return ((await response.json()) as { reports: CrashReport[] }).reports;
+  }
+
+  crashUrl(name: string): string {
+    return withPasscode(`${this.httpBase}/api/crashes/${encodeURIComponent(name)}`, this.passcode);
+  }
+
+  async deleteCrash(name: string): Promise<void> {
+    const response = await this.fetchApi(`/api/crashes/${encodeURIComponent(name)}`, { method: "DELETE" });
+    if (!response.ok) throw new Error(await errorOf(response));
   }
 
   /** The plugins beside the show, what they add and how far each is trusted. */

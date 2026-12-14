@@ -541,6 +541,12 @@ plugin firmato con una chiave elencata in `plugins/trusted-keys.txt` può premer
 pulsanti al posto tuo. `mazzalab plugin keygen`, `seal` e `check` li creano e
 verificano.
 
+**Rapporti di arresto.** Se MazzaLab si ferma per un guasto, lascia un rapporto di
+testo in una cartella `crashes` accanto allo show (versione, sistema, dove si è
+fermato e lo stack; niente dello show) e te lo dice alla connessione successiva.
+Impostazioni, *Generale* li elenca per scaricarli o cancellarli. Non viene mai
+inviato nulla al posto tuo: per far guardare un guasto, manda tu il rapporto.
+
 **Patch MIDI** (Impostazioni, *MIDI*): un nome e una delle porte di uscita della
 macchina del server. Una **cue MIDI** manda una nota on o off, un controller, un
 program change, byte SysEx, o MIDI Show Control (device, formato del comando,

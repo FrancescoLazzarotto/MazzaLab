@@ -29,6 +29,7 @@ import { THEMES } from "../theme";
 import { ChannelStrips } from "./ChannelStrips";
 import { DeviceEditor } from "./DeviceEditor";
 import { EffectsEditor } from "./EffectsEditor";
+import { CrashReports } from "./CrashReports";
 import { ProjectionFields } from "./ProjectionFields";
 import { CheckField, LevelField, NumberField, SelectField, TextField, TimeField } from "./fields";
 import { screenLabels, screensInOrder, stageUrl } from "../stage";
@@ -168,6 +169,7 @@ export function SettingsDialog({
                 </button>
               </div>
               <KeyMapFields keymap={preferences.keymap} cues={workspace.cue_lists.flatMap((list) => list.cues)} onChange={(keymap) => onPreferences({ ...preferences, keymap })} />
+              <CrashReports connection={connection} canEdit={canEdit} />
             </div>
           )}
           {tab === "audio" && (

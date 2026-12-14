@@ -16,6 +16,7 @@ mod access;
 mod actor;
 mod announce;
 mod audio_clock;
+pub mod crash;
 mod follow;
 mod http;
 mod media_manage;

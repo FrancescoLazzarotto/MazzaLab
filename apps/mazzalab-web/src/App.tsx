@@ -159,6 +159,16 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
     if (connectionState === "open") connection.presence(preferences.name, openCue).catch(() => undefined);
   }, [connection, connectionState, preferences.name, openCue]);
 
+  // A fault in an earlier session left a report: say so once, when connected.
+  useEffect(() => {
+    if (connectionState !== "open") return;
+    connection.crashes().then(
+      (reports) => reports.length > 0 && connection.toast("warning", t("crash.found")),
+      () => undefined,
+    );
+    // Once a session, not each time the link comes back.
+  }, [connection, connectionState === "open"]);
+
   const run = useCallback(
     (command: Command) => {
       // Failures come back as toasts.

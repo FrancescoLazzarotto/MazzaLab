@@ -4110,3 +4110,26 @@ kbd {
   font-size: 12px;
   color: var(--danger-ink);
 }
+
+.crash-reports ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.crash-reports li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.crash-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}

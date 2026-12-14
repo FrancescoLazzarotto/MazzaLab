@@ -538,11 +538,20 @@ Parità con QLab e poi oltre.
 - [ ] Server senza schermo per Linux ARM (Raspberry Pi e simili).
 - [x] Show recenti nel menu File (app desktop): gli ultimi dieci, salvati tra
       una sessione e l'altra; uno che non c'è più viene tolto.
-- [ ] Licenza e attivazione (modello di prezzo da decidere).
+- [ ] Licenza e attivazione. Decisione presa: il software resta proprietario
+      (tutti i diritti riservati, come da ADR) e **non ha attivazione né
+      controlli online**: uno show non deve mai dipendere da un server di
+      licenze. Resta da fare il testo della licenza d'uso e il prezzo, che sono
+      commerciali.
 
 ### Affidabilità
 - [ ] Suite di test su hardware vero, eseguita prima di ogni rilascio.
-- [ ] Segnalazione dei crash, solo con il consenso dell'utente.
+- [x] Segnalazione dei crash, solo con il consenso dell'utente: un guasto
+      (panic) scrive un rapporto di testo in `crashes/` accanto allo show
+      (versione, sistema, dove si è fermato, messaggio, stack; niente dello
+      show). Non parte mai nulla da solo: all'avvio un avviso dice che c'è un
+      rapporto, e Impostazioni, Generale lo elenca per scaricarlo o cancellarlo
+      (`/api/crashes`). Mandarlo è un gesto dell'operatore.
 - [ ] Misura in CI degli obiettivi della sezione "Cosa vuol dire meglio di
       QLab".
 

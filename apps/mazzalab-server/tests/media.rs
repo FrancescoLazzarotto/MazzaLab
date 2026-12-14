@@ -398,6 +398,20 @@ async fn midi_cues_report_missing_patches_and_ports() {
     let (status, serial) = get(&app, "/api/serial").await;
     assert_eq!(status, StatusCode::OK);
     assert!(serial["ports"].is_array());
+    // No fault has left a report (and a name that goes elsewhere is not one).
+    let (status, crashes) = get(&app, "/api/crashes").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(crashes["reports"].as_array().unwrap().is_empty());
+    let response = app
+        .clone()
+        .oneshot(
+            Request::get("/api/crashes/..%2Fshow.mazzalab")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
     // The device descriptions that ship with the server.
     let (status, devices) = get(&app, "/api/devices").await;

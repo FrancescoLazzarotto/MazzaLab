@@ -312,6 +312,58 @@ paths:
           description: The description is not sound.
         "409":
           description: The show has no file yet.
+  /api/crashes:
+    get:
+      tags: [devices]
+      summary: The crash reports left by a fault.
+      description: |
+        A fault (a panic) writes a text report to a `crashes` folder beside the
+        show: version, system, where it stopped, what it said and the stack. No
+        show data, no names. Nothing is sent anywhere: an operator who wants
+        the fault looked at reads the report and sends it. Newest first.
+      responses:
+        "200":
+          description: The reports.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reports]
+                properties:
+                  reports:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, bytes, summary]
+                      properties:
+                        name: { type: string }
+                        bytes: { type: integer }
+                        summary: { type: string }
+  /api/crashes/{name}:
+    get:
+      tags: [devices]
+      summary: A crash report, as text.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The report.
+          content:
+            text/plain:
+              schema: { type: string }
+        "404":
+          description: There is no such report.
+    delete:
+      tags: [devices]
+      summary: Deletes a crash report.
+      description: Needs `edit`.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Deleted.
+        "404":
+          description: There is no such report.
   /api/plugins:
     get:
       tags: [devices]
