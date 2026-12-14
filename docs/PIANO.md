@@ -218,8 +218,19 @@ Parità con QLab e poi oltre.
       ricampionate, con fade e canali di uscita attivi, occupano il 30% di un
       core in release (una macchina di sviluppo); il test in CI fallisce sopra
       il 60%. Il costo grosso era il calcolo del guadagno da dB a ogni frame.
-- [ ] Misura della latenza GO → suono su hardware vero.
-- [ ] Test di durata di 8 ore senza xrun.
+- [x] Misura in CI della parte software della latenza: da GO dato al server
+      a quando l'uscita riceve il cue che parte (`tests/latency.rs`): mediana
+      0,9 ms e 99° percentile 2,8 ms in una build di debug; il test fallisce
+      sopra 20 ms e 250 ms.
+- [ ] Misura della latenza GO → suono su hardware vero (a questa va aggiunto il
+      buffer della scheda: 2,7 ms a 128 campioni e 48 kHz).
+- [x] Prova di durata del motore (`crates/mazzalab-engine/tests/soak.rs`): 8 ore
+      dell'orologio dello show, 400 GO, tutto in meno di un secondo; a ogni
+      ciclo non resta niente in corso, programmato o caricato, e gli eventi si
+      svuotano, quindi nulla cresce con la durata. Due esecuzioni danno lo stesso
+      risultato.
+- [ ] Test di durata di 8 ore senza xrun su hardware vero (richiede la
+      scheda audio di riferimento).
 
 ## Fase 2 — Interfaccia operatore (XL)
 
@@ -553,7 +564,10 @@ Parità con QLab e poi oltre.
       rapporto, e Impostazioni, Generale lo elenca per scaricarlo o cancellarlo
       (`/api/crashes`). Mandarlo è un gesto dell'operatore.
 - [ ] Misura in CI degli obiettivi della sezione "Cosa vuol dire meglio di
-      QLab".
+      QLab". In CI ci sono: carico del mixer (128 voci), latenza del percorso
+      software, prova di durata del motore e failover del backup (test
+      `follow`). Mancano quelli che chiedono hardware: latenza fino al suono,
+      xrun in 8 ore, partenze allineate al campione su una scheda vera.
 
 ### Documentazione
 - [x] Guida utente in italiano e in inglese (`docs/user-guide`): descrive
