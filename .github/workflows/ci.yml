@@ -47,6 +47,29 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo test --release -p mazzalab-audio --lib hundred_and_twenty --locked -- --nocapture
 
+  linux-arm:
+    # The headless server and the command line tool on a 64-bit ARM Linux
+    # (Raspberry Pi 4 and 5, ARM servers), built and tested where they run.
+    # Only on main: it needs GitHub's ARM runners.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries for audio
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p mazzalab-engine -p mazzalab-plugin -p mazzalab-server --locked
+      - run: cargo build --release -p mazzalab-server -p mazzalab-cli --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mazzalab-linux-arm64
+          path: |
+            target/release/mazzalab-server
+            target/release/mazzalab
+          if-no-files-found: error
+
   asio:
     # ASIO drivers are a build option: cpal fetches the SDK, bindgen needs
     # the LLVM the Windows runners ship with.

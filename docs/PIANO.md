@@ -546,7 +546,11 @@ Parità con QLab e poi oltre.
       Linux (AppImage, deb, rpm, Flatpak).
 - [ ] Aggiornamento automatico con canali stable/beta e ritorno alla
       versione precedente; mai durante uno show.
-- [ ] Server senza schermo per Linux ARM (Raspberry Pi e simili).
+- [ ] Server senza schermo per Linux ARM (Raspberry Pi e simili): il job di CI
+      `linux-arm` (runner ARM nativo di GitHub, solo su `main`) compila e prova
+      `mazzalab-server` e `mazzalab`, e ne pubblica i binari come artefatto.
+      Da confermare alla prima esecuzione (il runner ARM è gratuito solo per i
+      repository pubblici) e da provare su un Raspberry vero.
 - [x] Show recenti nel menu File (app desktop): gli ultimi dieci, salvati tra
       una sessione e l'altra; uno che non c'è più viene tolto.
 - [ ] Licenza e attivazione. Decisione presa: il software resta proprietario
