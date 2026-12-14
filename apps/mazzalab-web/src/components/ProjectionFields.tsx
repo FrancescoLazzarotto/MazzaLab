@@ -1,6 +1,7 @@
 import { useI18n } from "../i18n";
 import { CORNER_NAMES, DEFAULT_GAMMA, EDGES, MAX_BLEND, MAX_CORNER, MIN_CORNER, cornersOf, percent, withBlend, withCorner, withGamma, withGrid, type Projection } from "../projection";
 import { CheckField, NumberField } from "./fields";
+import { ProjectionCanvas } from "./ProjectionCanvas";
 
 /** How a native stage lands on its projector: where its corners go, how its edges fade into a neighbour's, a grid to line up with. */
 export function ProjectionFields({ projection, onChange }: { projection: Projection | undefined; onChange: (projection: Projection | undefined) => void }) {
@@ -18,6 +19,8 @@ export function ProjectionFields({ projection, onChange }: { projection: Project
           </div>
         ))}
       </div>
+      <h4>{t("projection.mesh")}</h4>
+      <ProjectionCanvas projection={projection} onChange={onChange} />
       <h4>{t("projection.blend")}</h4>
       <div className="projection-blend">
         {EDGES.map((edge) => (

@@ -1,5 +1,6 @@
-//! Putting a finished stage frame on a projector: a corner pin, the fade of
-//! the edges that overlap a neighbouring projector, and an alignment grid.
+//! Putting a finished stage frame on a projector: a corner pin, a mesh that
+//! bends the picture further, masks, the fade of the edges that overlap a
+//! neighbouring projector, and an alignment grid.
 //!
 //! The pixels are worked out by the presenting shader (`present.wgsl`); the
 //! functions here make what it needs (the matrix that takes a point of the
@@ -7,7 +8,7 @@
 //! the shader can be checked against them.
 
 use bytemuck::{Pod, Zeroable};
-use mazzalab_core::{EdgeBlend, Projection};
+use mazzalab_core::{EdgeBlend, MAX_MASK_POINTS, MAX_MASKS, MESH_SIZE, Projection};
 
 /// The matrix that takes a point of the output, as a fraction of its width
 /// and height from the top left, to the point of the stage that lands on it
@@ -99,6 +100,52 @@ pub fn blend_weight(point: [f32; 2], blend: &EdgeBlend) -> f32 {
         * edge_weight(1.0 - point[1], width(blend.bottom), gamma)
 }
 
+/// How far the mesh pushes the picture at `uv` (fractions of the output): a
+/// Catmull-Rom spline through the control points, as the shader does it.
+/// `mesh` is `MESH_SIZE` squared pushes, row by row.
+pub fn mesh_push(mesh: &[[f32; 2]], uv: [f32; 2]) -> [f32; 2] {
+    let last = MESH_SIZE - 1;
+    let grid = uv.map(|value| value.clamp(0.0, 1.0) * last as f32);
+    let base = grid.map(|value| (value.floor() as usize).min(last - 1));
+    let f = [grid[0] - base[0] as f32, grid[1] - base[1] as f32];
+    let weights = |t: f32| {
+        let (t2, t3) = (t * t, t * t * t);
+        [
+            0.5 * (-t3 + 2.0 * t2 - t),
+            0.5 * (3.0 * t3 - 5.0 * t2 + 2.0),
+            0.5 * (-3.0 * t3 + 4.0 * t2 + t),
+            0.5 * (t3 - t2),
+        ]
+    };
+    let (wx, wy) = (weights(f[0]), weights(f[1]));
+    let at = |offset: usize, from: usize| (from + offset).saturating_sub(1).min(last);
+    let mut push = [0.0, 0.0];
+    for (j, wy) in wy.iter().enumerate() {
+        for (i, wx) in wx.iter().enumerate() {
+            let control = mesh[at(j, base[1]) * MESH_SIZE + at(i, base[0])];
+            push[0] += wx * wy * control[0];
+            push[1] += wx * wy * control[1];
+        }
+    }
+    push
+}
+
+/// Whether a point of the output is inside a mask (the even-odd rule).
+pub fn in_mask(corners: &[[f32; 2]], point: [f32; 2]) -> bool {
+    let mut inside = false;
+    let mut previous = corners.len() - 1;
+    for (i, a) in corners.iter().enumerate() {
+        let b = corners[previous];
+        if (a[1] > point[1]) != (b[1] > point[1])
+            && point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0]
+        {
+            inside = !inside;
+        }
+        previous = i;
+    }
+    inside
+}
+
 /// What the presenting shader is given.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -107,19 +154,39 @@ pub(crate) struct Uniform {
     inverse: [[f32; 4]; 3],
     /// The blend widths: left, right, top, bottom, as fractions.
     blend: [f32; 4],
-    /// The gamma, whether to show the grid, and two spare.
+    /// The gamma, whether to show the grid, whether there is a mesh, one spare.
     params: [f32; 4],
+    /// How many corners each mask has.
+    mask_sizes: [f32; 4],
+    /// The pushes of the mesh (xy of each).
+    mesh: [[f32; 4]; MESH_SIZE * MESH_SIZE],
+    /// The corners of the masks (xy of each), `MAX_MASK_POINTS` a mask.
+    masks: [[f32; 4]; MAX_MASKS * MAX_MASK_POINTS],
 }
 
 impl Uniform {
     pub(crate) fn new(projection: &Projection) -> Self {
-        let projection = projection.sanitized();
+        let projection = projection.clone().sanitized();
         let corners = projection
             .corners
             .map(|corner| corner.map(|thousandths| thousandths as f32 / 1000.0));
         // Corners that make no picture leave a black output, not a crash.
         let inverse = inverse_homography(corners).unwrap_or([[0.0; 3]; 3]);
         let width = |thousandths: u16| f32::from(thousandths) / 1000.0;
+        let fraction = |thousandths: i32| thousandths as f32 / 1000.0;
+        let mut mesh = [[0.0; 4]; MESH_SIZE * MESH_SIZE];
+        for (slot, push) in mesh.iter_mut().zip(&projection.mesh) {
+            *slot = [fraction(push[0]), fraction(push[1]), 0.0, 0.0];
+        }
+        let mut mask_sizes = [0.0; 4];
+        let mut masks = [[0.0; 4]; MAX_MASKS * MAX_MASK_POINTS];
+        for (m, mask) in projection.masks.iter().enumerate() {
+            mask_sizes[m] = mask.len() as f32;
+            for (c, corner) in mask.iter().enumerate() {
+                masks[m * MAX_MASK_POINTS + c] =
+                    [fraction(corner[0]), fraction(corner[1]), 0.0, 0.0];
+            }
+        }
         Self {
             inverse: inverse.map(|[a, b, c]| [a, b, c, 0.0]),
             blend: [
@@ -131,9 +198,12 @@ impl Uniform {
             params: [
                 f32::from(projection.blend.gamma) / 100.0,
                 if projection.grid { 1.0 } else { 0.0 },
-                0.0,
+                if projection.mesh.is_empty() { 0.0 } else { 1.0 },
                 0.0,
             ],
+            mask_sizes,
+            mesh,
+            masks,
         }
     }
 }
@@ -223,5 +293,37 @@ mod tests {
         assert_eq!(blend_weight([0.0, 0.5], &blend), 0.0);
         assert!(blend_weight([0.05, 0.05], &blend) < blend_weight([0.05, 0.5], &blend));
         assert_eq!(blend_weight([1.0, 0.5], &blend), 1.0);
+    }
+
+    #[test]
+    fn a_mesh_is_exact_at_its_points_and_smooth_between_them() {
+        let mut mesh = vec![[0.0_f32; 2]; MESH_SIZE * MESH_SIZE];
+        // Nothing pushed: nothing anywhere.
+        assert_eq!(mesh_push(&mesh, [0.37, 0.61]), [0.0, 0.0]);
+        // The middle point pushed right: exactly so at the middle, nothing at
+        // the corners, and something in between that does not jump.
+        mesh[2 * MESH_SIZE + 2] = [0.1, 0.0];
+        assert!((mesh_push(&mesh, [0.5, 0.5])[0] - 0.1).abs() < 1e-6);
+        assert_eq!(mesh_push(&mesh, [0.0, 0.0]), [0.0, 0.0]);
+        assert_eq!(mesh_push(&mesh, [1.0, 1.0]), [0.0, 0.0]);
+        let near = mesh_push(&mesh, [0.45, 0.5])[0];
+        assert!(near > 0.0 && near < 0.1, "{near}");
+        // Everything pushed the same way is a shift, exactly.
+        let shifted = vec![[0.2, -0.1]; MESH_SIZE * MESH_SIZE];
+        for uv in [[0.0, 0.0], [0.3, 0.9], [1.0, 0.5]] {
+            let push = mesh_push(&shifted, uv);
+            assert!((push[0] - 0.2).abs() < 1e-5 && (push[1] + 0.1).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn a_point_is_in_a_mask_when_it_is_inside_its_corners() {
+        let triangle = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
+        assert!(in_mask(&triangle, [0.2, 0.2]));
+        assert!(!in_mask(&triangle, [0.8, 0.8]));
+        // A shape that is not convex.
+        let arrow = [[0.0, 0.0], [1.0, 0.0], [0.5, 0.4], [1.0, 1.0], [0.0, 1.0]];
+        assert!(in_mask(&arrow, [0.1, 0.5]));
+        assert!(!in_mask(&arrow, [0.9, 0.5]));
     }
 }

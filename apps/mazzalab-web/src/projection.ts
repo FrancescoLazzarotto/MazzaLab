@@ -1,5 +1,6 @@
-/** How a stage is put on a projector: a corner pin, edge fades, a grid. All in thousandths. */
+/** How a stage is put on a projector: a corner pin, a mesh, masks, edge fades, a grid. All in thousandths. */
 export type Corners = [number, number][];
+export type Point = [number, number];
 
 export interface EdgeBlend {
   left?: number;
@@ -12,6 +13,10 @@ export interface EdgeBlend {
 
 export interface Projection {
   corners?: Corners;
+  /** MESH_SIZE x MESH_SIZE pushes from where each control point rests, row by row. */
+  mesh?: Point[];
+  /** Shapes of the output that stay black. */
+  masks?: Point[][];
   blend?: EdgeBlend;
   grid?: boolean;
 }
@@ -25,6 +30,11 @@ export const FILL: Corners = [
 export const MIN_CORNER = -500;
 export const MAX_CORNER = 1500;
 export const MAX_BLEND = 500;
+export const MESH_SIZE = 5;
+export const MAX_PUSH = 300;
+export const MAX_MASKS = 4;
+export const MAX_MASK_POINTS = 8;
+export const MIN_MASK_POINTS = 3;
 export const DEFAULT_GAMMA = 220;
 
 export const CORNER_NAMES = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
@@ -56,10 +66,75 @@ export function withGrid(projection: Projection | undefined, grid: boolean): Pro
   return tidy({ ...projection, grid });
 }
 
+/** Where a mesh control point rests, with nothing pushed: an even grid over the output. */
+export function restOf(index: number): Point {
+  return [Math.round(((index % MESH_SIZE) * 1000) / (MESH_SIZE - 1)), Math.round((Math.floor(index / MESH_SIZE) * 1000) / (MESH_SIZE - 1))];
+}
+
+export function meshOf(projection: Projection | undefined): Point[] {
+  return projection?.mesh ?? Array.from({ length: MESH_SIZE * MESH_SIZE }, () => [0, 0] as Point);
+}
+
+/** The projection with one control point of the mesh pushed to `push`, kept in range. */
+export function withPush(projection: Projection | undefined, index: number, push: Point): Projection | undefined {
+  const mesh = meshOf(projection).map((point) => [...point] as Point);
+  mesh[index] = [clamp(Math.round(push[0]), -MAX_PUSH, MAX_PUSH), clamp(Math.round(push[1]), -MAX_PUSH, MAX_PUSH)];
+  return tidy({ ...projection, mesh });
+}
+
+export function withoutMesh(projection: Projection | undefined): Projection | undefined {
+  return tidy({ ...projection, mesh: undefined });
+}
+
+const clampPoint = (point: Point): Point => [clamp(Math.round(point[0]), MIN_CORNER, MAX_CORNER), clamp(Math.round(point[1]), MIN_CORNER, MAX_CORNER)];
+
+/** A new mask: a rectangle over the middle of the output, to be dragged where it belongs. */
+export function withNewMask(projection: Projection | undefined): Projection | undefined {
+  const masks = projection?.masks ?? [];
+  if (masks.length >= MAX_MASKS) return projection;
+  const shape: Point[] = [[350, 350], [650, 350], [650, 650], [350, 650]];
+  return tidy({ ...projection, masks: [...masks, shape] });
+}
+
+export function withoutMask(projection: Projection | undefined, mask: number): Projection | undefined {
+  return tidy({ ...projection, masks: (projection?.masks ?? []).filter((_, i) => i !== mask) });
+}
+
+/** One corner of one mask moved to `point`, kept in range. */
+export function withMaskPoint(projection: Projection | undefined, mask: number, corner: number, point: Point): Projection | undefined {
+  const masks = (projection?.masks ?? []).map((shape) => shape.map((p) => [...p] as Point));
+  if (!masks[mask]?.[corner]) return projection;
+  masks[mask][corner] = clampPoint(point);
+  return tidy({ ...projection, masks });
+}
+
+/** A corner added to a mask half way along its last side. */
+export function withMaskCorner(projection: Projection | undefined, mask: number): Projection | undefined {
+  const masks = (projection?.masks ?? []).map((shape) => shape.map((p) => [...p] as Point));
+  const shape = masks[mask];
+  if (!shape || shape.length >= MAX_MASK_POINTS) return projection;
+  const last = shape[shape.length - 1];
+  const first = shape[0];
+  shape.push(clampPoint([(last[0] + first[0]) / 2, (last[1] + first[1]) / 2]));
+  return tidy({ ...projection, masks });
+}
+
+/** A corner taken off a mask, which keeps at least a triangle. */
+export function withoutMaskCorner(projection: Projection | undefined, mask: number, corner: number): Projection | undefined {
+  const masks = (projection?.masks ?? []).map((shape) => shape.map((p) => [...p] as Point));
+  const shape = masks[mask];
+  if (!shape || shape.length <= MIN_MASK_POINTS) return projection;
+  shape.splice(corner, 1);
+  return tidy({ ...projection, masks });
+}
+
 /** Drops what is the default, so that a stage that is not projected specially carries nothing. */
 export function tidy(projection: Projection): Projection | undefined {
   const out: Projection = {};
   if (projection.corners && projection.corners.some((point, i) => point[0] !== FILL[i][0] || point[1] !== FILL[i][1])) out.corners = projection.corners;
+  if (projection.mesh && projection.mesh.length === MESH_SIZE * MESH_SIZE && projection.mesh.some((push) => push[0] !== 0 || push[1] !== 0)) out.mesh = projection.mesh;
+  const masks = projection.masks?.filter((mask) => mask.length >= MIN_MASK_POINTS);
+  if (masks && masks.length > 0) out.masks = masks;
   const blend = projection.blend;
   if (blend && ((blend.left ?? 0) || (blend.right ?? 0) || (blend.top ?? 0) || (blend.bottom ?? 0))) {
     out.blend = {};

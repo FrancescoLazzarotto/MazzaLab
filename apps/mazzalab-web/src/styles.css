@@ -4019,3 +4019,60 @@ kbd {
   padding-bottom: 6px;
   min-width: 80px;
 }
+
+.projection-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.projection-canvas svg {
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 16 / 9;
+  touch-action: none;
+  border-radius: 4px;
+}
+.projection-output {
+  fill: var(--surface-0);
+  stroke: var(--border);
+  stroke-width: 2;
+}
+.projection-mesh-line {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 2;
+}
+.projection-mask {
+  fill: rgba(224, 82, 74, 0.28);
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+.projection-handle {
+  cursor: grab;
+  stroke-width: 3;
+  outline: none;
+}
+.projection-handle:active {
+  cursor: grabbing;
+}
+.projection-handle.mesh {
+  fill: var(--surface-3);
+  stroke: var(--text-2);
+}
+.projection-handle.mask {
+  fill: var(--danger);
+  stroke: var(--surface-0);
+}
+.projection-handle:hover,
+.projection-handle:focus-visible {
+  stroke: var(--focus);
+  stroke-width: 5;
+}
+.projection-canvas-actions,
+.projection-mask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}

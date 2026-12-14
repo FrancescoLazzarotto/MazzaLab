@@ -445,8 +445,12 @@ the native stage applies them all on the graphics card (its blur is a gaussian, 
 squares up a picture thrown at an angle (move each corner, in percent of the
 output), fades the edges where two projectors overlap (a share of the picture
 for each side, and the display's gamma so that the overlap does not show as a
-bright band) and can show an alignment grid in place of the picture. The browser
-stage ignores these.
+bright band) and can show an alignment grid in place of the picture. Under
+*Mesh and masks* a 5 by 5 grid of points can be dragged (or moved with the arrow
+keys, Shift for bigger steps) to bend the picture on top of the corners, for a
+curved screen or a wall that is not flat; up to four masks, each of 3 to 8
+corners, black out what the picture must not touch (a pillar, a window). The
+browser stage ignores these.
 
 ## 11. Triggers
 

@@ -32,7 +32,9 @@ pub use picture::{
     ColorTransform, PictureEffect, PictureEffectKind, blur_radius, color_transform,
     sanitized as sanitized_effects,
 };
-pub use projection::{Corners, EdgeBlend, Projection};
+pub use projection::{
+    Corners, EdgeBlend, MAX_MASK_POINTS, MAX_MASKS, MESH_SIZE, Mask, Mesh, Projection,
+};
 pub use slice::{Position, Segment, SliceMarker};
 pub use spatial::{
     MAX_DISTANCE_CM, MAX_SPEAKERS, Panner, Placement, Room, Speaker, effective_matrix,

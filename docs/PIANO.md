@@ -436,7 +436,11 @@ Parità con QLab e poi oltre.
       proiettore»): lo shader di presentazione riporta ogni pixel d'uscita al punto
       dello stage (omografia inversa) e sfuma i bordi come la luce sommata di due
       proiettori fa 1.
-- [ ] Warping oltre la prospettiva (lineare, Bézier, mesh) e maschere.
+- [x] Warping oltre la prospettiva: una griglia 5×5 di punti (spline di
+      Catmull-Rom, liscia e esatta in ogni punto) sopra la correzione degli
+      angoli, e fino a quattro maschere poligonali (3-8 angoli) che restano
+      nere; si trascinano su un disegno dell'uscita nelle Impostazioni.
+- [ ] Griglia con più punti, warping a curve di Bézier e maschere sfumate.
 
 ### Condivisione video
 - [ ] NDI in ingresso e in uscita, Syphon (macOS), Spout (Windows),

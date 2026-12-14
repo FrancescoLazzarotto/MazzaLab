@@ -320,7 +320,7 @@ impl Compositor {
         if projection == self.projection {
             return;
         }
-        self.projection = projection;
+        self.projection = projection.clone();
         if let Some(window) = &self.window {
             self.queue.write_buffer(
                 &window.uniform,
@@ -1176,6 +1176,37 @@ mod tests {
         assert!(close(pixel(&frame, 100, 50, 25), [255, 255, 255, 255]));
         assert!(close(pixel(&frame, 100, 55, 55), [0, 0, 0, 255]));
         assert!(close(pixel(&frame, 100, 0, 55), [255, 255, 255, 255]));
+    }
+
+    #[test]
+    fn a_mesh_moves_the_picture_and_a_mask_blacks_part_of_it_out() {
+        use mazzalab_core::{MESH_SIZE, Projection};
+        let Some((mut compositor, _turn)) = compositor(100, 100) else {
+            return;
+        };
+        // Every control point pushed a fifth to the right: the picture slides
+        // over, and the strip it leaves behind is black.
+        let frame = projected(
+            &mut compositor,
+            Projection {
+                mesh: vec![[200, 0]; MESH_SIZE * MESH_SIZE],
+                ..Projection::default()
+            },
+        );
+        assert!(close(pixel(&frame, 100, 10, 50), [0, 0, 0, 255]));
+        assert!(close(pixel(&frame, 100, 30, 50), [255, 255, 255, 255]));
+        assert!(close(pixel(&frame, 100, 90, 50), [255, 255, 255, 255]));
+
+        // A mask over the top left half: black there, picture elsewhere.
+        let frame = projected(
+            &mut compositor,
+            Projection {
+                masks: vec![vec![[0, 0], [1000, 0], [0, 1000]]],
+                ..Projection::default()
+            },
+        );
+        assert!(close(pixel(&frame, 100, 20, 20), [0, 0, 0, 255]));
+        assert!(close(pixel(&frame, 100, 80, 80), [255, 255, 255, 255]));
     }
 
     #[test]

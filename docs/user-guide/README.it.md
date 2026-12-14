@@ -461,7 +461,11 @@ proiettore* raddrizza un'immagine proiettata di sbieco (si sposta ogni angolo, i
 percentuale dell'uscita), sfuma i bordi dove due proiettori si sovrappongono (una
 parte dell'immagine per ogni lato, e il gamma del display perché la sovrapposizione
 non si veda come una banda più chiara) e può mostrare una griglia di allineamento al
-posto dell'immagine. Lo stage del browser le ignora.
+posto dell'immagine. Sotto *Griglia di deformazione e maschere* una griglia di 5 per
+5 punti si trascina (o si sposta con le frecce, Maiusc per passi più grandi) per
+piegare l'immagine sopra gli angoli, per uno schermo curvo o una parete non piana;
+fino a quattro maschere, ciascuna di 3-8 angoli, oscurano ciò che l'immagine non
+deve toccare (un pilastro, una finestra). Lo stage del browser le ignora.
 
 ## 11. Trigger
 
