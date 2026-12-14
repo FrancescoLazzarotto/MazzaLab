@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "hello",
+  "name": "Hello panel",
+  "version": "1.0.0",
+  "description": "Shows how many cues the show has, and tries to press GO.",
+  "author": "MazzaLab",
+  "panels": [{ "id": "main", "title": "Hello", "entry": "ui/index.html" }]
+}

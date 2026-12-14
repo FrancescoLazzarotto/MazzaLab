@@ -492,6 +492,95 @@ async fn devices_beside_the_show_are_listed_with_the_library() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[tokio::test]
+async fn a_plugin_beside_the_show_adds_a_panel_and_a_device_and_is_served_checked() {
+    let dir = show_dir("plugins");
+    let show = dir.join("show.mazzalab");
+    let plugin = dir.join("plugins").join("hello");
+    std::fs::create_dir_all(plugin.join("ui")).unwrap();
+    std::fs::create_dir_all(plugin.join("devices")).unwrap();
+    std::fs::write(plugin.join("ui/index.html"), "<p>hello</p>").unwrap();
+    std::fs::write(
+        plugin.join("devices/lamp.json"),
+        r#"{ "schema": 1, "id": "plugin-lamp", "name": "Plugin lamp", "protocol": "plain_udp", "port": 9000,
+             "commands": [ { "name": "On", "message": "on" } ] }"#,
+    )
+    .unwrap();
+    std::fs::write(
+        plugin.join("plugin.json"),
+        r#"{ "api": 1, "id": "hello", "name": "Hello", "version": "1.0.0",
+             "panels": [ { "id": "main", "title": "Hello", "entry": "ui/index.html" } ],
+             "devices": [ "devices/lamp.json" ] }"#,
+    )
+    .unwrap();
+    mazzalab_plugin::seal(&plugin, None).unwrap();
+    // One that was changed after it was sealed.
+    let tampered = dir.join("plugins").join("tampered");
+    std::fs::create_dir_all(tampered.join("ui")).unwrap();
+    std::fs::write(tampered.join("ui/index.html"), "<p>fine</p>").unwrap();
+    std::fs::write(
+        tampered.join("plugin.json"),
+        r#"{ "api": 1, "id": "tampered", "name": "T", "version": "1",
+             "panels": [ { "id": "main", "title": "T", "entry": "ui/index.html" } ] }"#,
+    )
+    .unwrap();
+    mazzalab_plugin::seal(&tampered, None).unwrap();
+    std::fs::write(tampered.join("ui/index.html"), "<script>evil()</script>").unwrap();
+
+    let server = server(Some(&show), empty_workspace(), false).await;
+    let app = mazzalab_server::router(server.handle.clone(), None);
+    let (status, listed) = get(&app, "/api/plugins").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listed["api"], 1);
+    let plugins = listed["plugins"].as_array().unwrap();
+    assert_eq!(plugins.len(), 1);
+    assert_eq!(plugins[0]["id"], "hello");
+    assert_eq!(plugins[0]["trust"], "unsigned");
+    assert_eq!(plugins[0]["control"], false);
+    let url = plugins[0]["panels"][0]["url"].as_str().unwrap().to_owned();
+    assert_eq!(listed["problems"][0]["folder"], "tampered");
+
+    // Its file comes with a sandbox of its own.
+    let response = app
+        .clone()
+        .oneshot(Request::get(&url).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()["content-security-policy"],
+        "sandbox allow-scripts"
+    );
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(&body[..], b"<p>hello</p>");
+    // A file that is not listed, one that goes up, and a plugin that was not loaded.
+    for missing in [
+        "/api/plugins/hello/files/plugin.json",
+        "/api/plugins/hello/files/..%2Fshow.mazzalab",
+        "/api/plugins/tampered/files/ui/index.html",
+    ] {
+        let response = app
+            .clone()
+            .oneshot(Request::get(missing).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{missing}");
+    }
+    // Its device is in the library.
+    let (_, devices) = get(&app, "/api/devices").await;
+    assert!(
+        devices
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|device| device["id"] == "plugin-lamp")
+    );
+    server.stop().await;
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 async fn post_json(app: &Router, uri: &str, body: &str) -> (StatusCode, Value) {
     let response = app
         .clone()

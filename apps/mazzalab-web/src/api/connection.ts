@@ -22,6 +22,7 @@ import type {
   Waveform,
 } from "./types";
 import { authHeaders, withPasscode, type AccessReply } from "../access";
+import type { PluginList } from "../pluginBridge";
 import type { Diagnostics } from "../diagnostics";
 import type { MediaFile, MediaMove, MediaReference } from "../mediaLibrary";
 import { ShowFileError, type FolderListing, type ShowFile } from "../showFiles";
@@ -324,6 +325,18 @@ export class ShowConnection {
     const response = await this.fetchApi("/api/media");
     if (!response.ok) throw new Error(await errorOf(response));
     return ((await response.json()) as { files: MediaFile[] }).files;
+  }
+
+  /** The plugins beside the show, what they add and how far each is trusted. */
+  async plugins(): Promise<PluginList> {
+    const response = await this.fetchApi("/api/plugins");
+    if (!response.ok) throw new Error(await errorOf(response));
+    return (await response.json()) as PluginList;
+  }
+
+  /** Where a plugin's page is fetched from (the address the server gave, with the passcode a browser frame cannot send as a header). */
+  pluginUrl(path: string): string {
+    return withPasscode(`${this.httpBase}${path}`, this.passcode);
   }
 
   async devices(): Promise<DeviceDescription[]> {

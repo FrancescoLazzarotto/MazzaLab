@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body { margin: 8px; font: 13px system-ui, sans-serif; color: #e8e8ea; background: #17181b; }
+  button { font: inherit; }
+</style>
+<p id="count">Waiting for the show…</p>
+<button id="go">GO</button>
+<p id="answer"></p>
+<script>
+  // The panel talks to the interface with messages, version 1:
+  //   to the interface   { mazzalab: 1, id, op: "snapshot" }  or  { mazzalab: 1, id, op: "command", command: { command: "go" } }
+  //   from the interface { mazzalab: 1, id, ok, result | error }, and { mazzalab: 1, event: "snapshot", snapshot } when the show changes
+  let next = 1;
+  const waiting = new Map();
+  const ask = (request) =>
+    new Promise((resolve) => {
+      const id = next++;
+      waiting.set(id, resolve);
+      parent.postMessage({ mazzalab: 1, id, ...request }, "*");
+    });
+  const show = (snapshot) => {
+    const lists = snapshot?.workspace?.cue_lists ?? [];
+    const cues = lists.reduce((total, list) => total + (list.cues?.length ?? 0), 0);
+    document.getElementById("count").textContent = `The show has ${cues} cues in ${lists.length} list(s).`;
+  };
+  addEventListener("message", (event) => {
+    const message = event.data;
+    if (message?.mazzalab !== 1) return;
+    if (message.event === "snapshot") show(message.snapshot);
+    else waiting.get(message.id)?.(message);
+  });
+  ask({ op: "snapshot" }).then((reply) => show(reply.result));
+  document.getElementById("go").onclick = async () => {
+    const reply = await ask({ op: "command", command: { command: "go" } });
+    document.getElementById("answer").textContent = reply.ok ? "GO sent." : `Refused: ${reply.error}`;
+  };
+</script>

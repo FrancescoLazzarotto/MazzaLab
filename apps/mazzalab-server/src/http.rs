@@ -75,6 +75,8 @@ pub fn router_with_screens(
         .route("/api/midi", get(midi))
         .route("/api/serial", get(serial))
         .route("/api/devices", get(devices).post(add_device))
+        .route("/api/plugins", get(list_plugins))
+        .route("/api/plugins/{id}/files/{*path}", get(plugin_file))
         .route("/api/midi/in", post(midi_in))
         .route("/api/outputs", get(list_outputs))
         .route("/api/outputs/{name}/restart", post(restart_output))
@@ -550,11 +552,122 @@ async fn devices(State(state): State<AppState>) -> Json<Vec<mazzalab_network::De
         .handle
         .path()
         .and_then(|path| path.parent().map(|parent| parent.join("devices")));
-    let (devices, problems) = mazzalab_network::library_with(folder.as_deref());
+    let (mut devices, problems) = mazzalab_network::library_with(folder.as_deref());
     for problem in problems {
         tracing::warn!(%problem, "a device description was not read");
     }
+    // A plugin's description never takes the place of one that is already
+    // there (a built-in one, or one in the show's own folder).
+    let (plugins, _) = plugins_of(&state).await;
+    for plugin in &plugins {
+        for path in &plugin.manifest.devices {
+            let described = plugin
+                .read(path)
+                .map_err(|error| error.to_string())
+                .and_then(|bytes| String::from_utf8(bytes).map_err(|error| error.to_string()))
+                .and_then(|text| {
+                    mazzalab_network::parse_device(&text).map_err(|error| error.to_string())
+                });
+            match described {
+                Ok(device) if devices.iter().any(|known| known.id == device.id) => {
+                    tracing::warn!(plugin = %plugin.manifest.id, id = %device.id, "a plugin's device description has an id that is taken");
+                }
+                Ok(device) => devices.push(device),
+                Err(problem) => {
+                    tracing::warn!(plugin = %plugin.manifest.id, %problem, "a plugin's device description was not read");
+                }
+            }
+        }
+    }
+    devices.sort_by(|a, b| a.name.cmp(&b.name));
     Json(devices)
+}
+
+/// The plugins in the `plugins` folder beside the show, and those that could
+/// not be loaded. Read again each time: a folder dropped in is seen at once.
+async fn plugins_of(
+    state: &AppState,
+) -> (Vec<mazzalab_plugin::Plugin>, Vec<mazzalab_plugin::Problem>) {
+    let Some(base) = state.handle.base_dir() else {
+        return (Vec::new(), Vec::new());
+    };
+    tokio::task::spawn_blocking(move || mazzalab_plugin::load_all(&base.join("plugins")))
+        .await
+        .unwrap_or_default()
+}
+
+/// The plugins, what they add and how far each is trusted.
+async fn list_plugins(State(state): State<AppState>) -> Json<Value> {
+    let (plugins, problems) = plugins_of(&state).await;
+    let listed: Vec<Value> = plugins
+        .iter()
+        .map(|plugin| {
+            let manifest = &plugin.manifest;
+            json!({
+                "id": manifest.id,
+                "name": manifest.name,
+                "version": manifest.version,
+                "description": manifest.description,
+                "author": manifest.author,
+                "trust": plugin.trust,
+                "control": plugin.may_control(),
+                "wants_control": manifest.permissions.contains(&mazzalab_plugin::Permission::Control),
+                "devices": manifest.devices.len(),
+                "panels": manifest.panels.iter().map(|panel| json!({
+                    "id": panel.id,
+                    "title": panel.title,
+                    "url": format!("/api/plugins/{}/files/{}", manifest.id, panel.entry),
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    Json(json!({ "api": mazzalab_plugin::API_VERSION, "plugins": listed, "problems": problems }))
+}
+
+/// A file of a plugin, checked against its hash, in a sandbox of its own: a
+/// page opened straight from its address cannot reach the interface either.
+async fn plugin_file(
+    State(state): State<AppState>,
+    axum::extract::Path((id, path)): axum::extract::Path<(String, String)>,
+) -> Response {
+    let (plugins, _) = plugins_of(&state).await;
+    let Some(plugin) = plugins.into_iter().find(|plugin| plugin.manifest.id == id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let found =
+        tokio::task::spawn_blocking(move || Some(plugin.read(&path)).map(|read| (path, read)))
+            .await
+            .ok()
+            .flatten();
+    match found {
+        None | Some((_, Err(_))) => StatusCode::NOT_FOUND.into_response(),
+        Some((path, Ok(bytes))) => {
+            let kind = match path.rsplit('.').next().unwrap_or("") {
+                "html" | "htm" => "text/html; charset=utf-8",
+                "js" | "mjs" => "text/javascript; charset=utf-8",
+                "css" => "text/css; charset=utf-8",
+                "json" => "application/json",
+                "svg" => "image/svg+xml",
+                "png" => "image/png",
+                "jpg" | "jpeg" => "image/jpeg",
+                "woff2" => "font/woff2",
+                _ => "application/octet-stream",
+            };
+            (
+                [
+                    (axum::http::header::CONTENT_TYPE, kind),
+                    (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                    (
+                        axum::http::header::CONTENT_SECURITY_POLICY,
+                        "sandbox allow-scripts",
+                    ),
+                    (axum::http::header::CACHE_CONTROL, "no-cache"),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
+    }
 }
 
 /// Adds a device description to the `devices` folder beside the show (the

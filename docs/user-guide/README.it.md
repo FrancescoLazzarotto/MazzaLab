@@ -532,6 +532,15 @@ libreria è un insieme di file JSON in un formato aperto e versionato
 descrivere un altro dispositivo, e mettilo in una cartella `devices` accanto al
 file dello show per averlo nei menu.
 
+**Plugin.** Una cartella in `plugins` accanto al file dello show può aggiungere un
+pannello alla barra laterale e descrizioni di dispositivi a quei menu
+([plugin](../protocols/plugins.md)). I file di un plugin sono controllati con gli
+hash del suo manifesto: uno modificato non si carica (compare tra i problemi nella
+barra laterale). Un pannello gira in una sandbox e può leggere lo show; solo un
+plugin firmato con una chiave elencata in `plugins/trusted-keys.txt` può premere
+pulsanti al posto tuo. `mazzalab plugin keygen`, `seal` e `check` li creano e
+verificano.
+
 **Patch MIDI** (Impostazioni, *MIDI*): un nome e una delle porte di uscita della
 macchina del server. Una **cue MIDI** manda una nota on o off, un controller, un
 program change, byte SysEx, o MIDI Show Control (device, formato del comando,

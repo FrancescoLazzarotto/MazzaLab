@@ -24,6 +24,7 @@ mazzalab-lighting.workspace = true
 mazzalab-midi.workspace = true
 mazzalab-network.workspace = true
 mazzalab-osc.workspace = true
+mazzalab-plugin.workspace = true
 mazzalab-project.workspace = true
 mazzalab-show.workspace = true
 mazzalab-timecode.workspace = true

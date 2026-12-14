@@ -22,6 +22,7 @@ mazzalab-lighting = { path = "crates/mazzalab-lighting" }
 mazzalab-midi = { path = "crates/mazzalab-midi" }
 mazzalab-network = { path = "crates/mazzalab-network" }
 mazzalab-osc = { path = "crates/mazzalab-osc" }
+mazzalab-plugin = { path = "crates/mazzalab-plugin" }
 mazzalab-project = { path = "crates/mazzalab-project" }
 mazzalab-render = { path = "crates/mazzalab-render" }
 mazzalab-script = { path = "crates/mazzalab-script" }

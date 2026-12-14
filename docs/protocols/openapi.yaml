@@ -312,6 +312,74 @@ paths:
           description: The description is not sound.
         "409":
           description: The show has no file yet.
+  /api/plugins:
+    get:
+      tags: [devices]
+      summary: The plugins beside the show.
+      description: |
+        Every folder of `plugins` next to the show file that loads (see
+        `plugins.md`): what it adds and how far it is trusted (`unsigned`,
+        `untrusted` for a signature by an unlisted key, `trusted`). A folder
+        that does not load, because a file was changed since it was sealed, the
+        signature does not match or it is for another API version, is under
+        `problems`.
+      responses:
+        "200":
+          description: The plugins and the problems.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [api, plugins, problems]
+                properties:
+                  api: { type: integer, description: The plugin API version this server speaks. }
+                  plugins:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, version, trust, control, panels]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        version: { type: string }
+                        description: { type: string }
+                        author: { type: string }
+                        trust: { type: string, enum: [unsigned, untrusted, trusted] }
+                        control: { type: boolean, description: Its panels may send commands. }
+                        wants_control: { type: boolean }
+                        devices: { type: integer }
+                        panels:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, title, url]
+                            properties:
+                              id: { type: string }
+                              title: { type: string }
+                              url: { type: string }
+                  problems:
+                    type: array
+                    items:
+                      type: object
+                      required: [folder, message]
+                      properties:
+                        folder: { type: string }
+                        message: { type: string }
+  /api/plugins/{id}/files/{*path}:
+    get:
+      tags: [devices]
+      summary: A file of a plugin.
+      description: |
+        Only a file the manifest lists, checked against its hash each time it is
+        served. Sent with `Content-Security-Policy: sandbox allow-scripts`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: path, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The file.
+        "404":
+          description: Not a plugin, not one of its files, or changed since it was sealed.
   /api/outputs:
     get:
       tags: [devices]

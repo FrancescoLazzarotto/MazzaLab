@@ -510,6 +510,14 @@ versioned format ([device descriptions](../protocols/devices.md)): copy one to
 describe another device, and put it in a `devices` folder beside the show file
 to have it in the menus.
 
+**Plugins.** A folder in `plugins` beside the show file can add a panel to the side
+bar and device descriptions to those menus ([plugins](../protocols/plugins.md)).
+A plugin's files are checked against the hashes in its manifest, so one that was
+changed does not load (it is listed as a problem in the side bar). A panel runs in
+a sandbox and can read the show; only a plugin signed with a key listed in
+`plugins/trusted-keys.txt` may press buttons for you. `mazzalab plugin keygen`,
+`seal` and `check` make and check them.
+
 **MIDI patches** (Settings, *MIDI*): a name and one of the server machine's
 output ports. A **MIDI cue** sends a note on or off, a controller, a program
 change, SysEx bytes, or MIDI Show Control (device, command format, command, cue

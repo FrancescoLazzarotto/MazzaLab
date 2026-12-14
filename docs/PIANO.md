@@ -503,9 +503,16 @@ Parità con QLab e poi oltre.
       se fallisce non ne esegue nessuna. Legge anche tipo,
       fase, tempo trascorso e durata di un cue e il playhead. Manca un modo di
       aspettare dentro lo script.
-- [ ] API per i plugin: nuovi tipi di cue, nuovi backend di uscita, nuovi
-      dispositivi, pannelli dell'interfaccia.
-- [ ] Versionamento dell'API dei plugin e firma dei pacchetti.
+- [x] API per i plugin, versione 1 (`docs/protocols/plugins.md`): una cartella
+      in `plugins/` accanto allo show con un manifesto; aggiunge pannelli
+      dell'interfaccia (in una sandbox, con un ponte di messaggi per leggere lo
+      show e, se il plugin è fidato, mandare comandi) e descrizioni di
+      dispositivi. Nuovi tipi di cue e backend di uscita non ci sono: un
+      programma che li vuole gira in un altro processo sull'API client, così un
+      suo guasto non tocca lo show (decisione).
+- [x] Versionamento dell'API dei plugin (`api` nel manifesto, un server carica
+      solo la sua versione) e firma: SHA-256 di ogni file, firma Ed25519,
+      `trusted-keys.txt`, e `mazzalab plugin keygen|seal|check`.
 - [ ] Catalogo di plugin e dispositivi.
 
 ## Fase 9 — Interoperabilità e documenti per la compagnia (M)

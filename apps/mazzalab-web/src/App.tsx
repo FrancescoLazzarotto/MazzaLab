@@ -48,6 +48,7 @@ import { cuesForHotkey, hotkeyOf } from "./hotkeys";
 import { actionFor } from "./keymap";
 import { useTitleLabels } from "./a11y";
 import { MediaPanel } from "./components/MediaPanel";
+import { PluginPanels } from "./components/PluginPanels";
 import { DiagnosticsDialog } from "./components/DiagnosticsDialog";
 import { NameDialog } from "./components/NameDialog";
 import { PinDialog } from "./components/PinDialog";
@@ -802,6 +803,7 @@ export function App({ connection, access, onChangePasscode }: { connection: Show
               onFadeOut={(cue) => run({ command: "fade_out", cue })}
             />
             <MediaPanel connection={connection} cues={allCues} editable={editable} showId={workspace.id} revision={snapshot.revision} />
+            <PluginPanels connection={connection} revision={snapshot.revision} />
           </aside>
         </main>
       )}

@@ -9,7 +9,8 @@
 // the show back from the server to see that what was typed is what is kept.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +41,13 @@ if (!existsSync(join(uiDir, "index.html"))) throw new Error("the UI is not built
 if (!chrome) throw new Error("no Chrome found: set CHROME_PATH");
 
 const show = join(mkdtempSync(join(tmpdir(), "mazzalab-e2e-")), "Show.mazzalab");
+// The example plugin, sealed the way `mazzalab plugin seal` does it (the
+// SHA-256 of each file in the manifest), beside the show.
+const pluginDir = join(show, "..", "plugins", "hello");
+cpSync(join(root, "examples/plugins/hello"), pluginDir, { recursive: true });
+const manifest = JSON.parse(readFileSync(join(pluginDir, "plugin.json"), "utf8"));
+manifest.files = { "ui/index.html": createHash("sha256").update(readFileSync(join(pluginDir, "ui/index.html"))).digest("hex") };
+writeFileSync(join(pluginDir, "plugin.json"), JSON.stringify(manifest, null, 2));
 const server = spawn(
   serverBin,
   [show, "--bind", "127.0.0.1", "--osc-port", String(port + 1), "--udp-reply-port", String(port + 2), "--http-port", String(port), "--ui-dir", uiDir, "--no-audio", "--no-announce"],
@@ -129,6 +137,15 @@ try {
   await eventually(async () => heard.at(-1)?.peers.some((peer) => peer.name === "Anna" && peer.editing), "Anna and her open cue seen by the other client");
   await page.keyboard.press("Escape");
   watcher.close();
+
+  // A plugin's panel: it sees the show, and is refused when it presses GO,
+  // being unsigned. It runs in a sandbox, apart from the page.
+  const panel = page.frameLocator('iframe[title="Hello panel: Hello"]');
+  await panel.getByText(/The show has \d+ cues/).waitFor({ timeout: 5000 });
+  await panel.getByRole("button", { name: "GO" }).click();
+  await panel.getByText(/Refused: this plugin may not control the show/).waitFor({ timeout: 5000 });
+  const sandbox = await page.locator('iframe[title="Hello panel: Hello"]').getAttribute("sandbox");
+  if (sandbox !== "allow-scripts") fail(`the plugin frame's sandbox is ${sandbox}`);
 
   // Locking: nobody can change the show until it is unlocked again.
   const access = async () => (await fetch(`${base}/api/access`)).json();

@@ -81,6 +81,9 @@ enum Command {
         #[arg(long, short)]
         output: Option<PathBuf>,
     },
+    /// Make and check plugins (see docs/protocols/plugins.md).
+    #[command(subcommand)]
+    Plugin(PluginCommand),
     /// Replay a recorded performance (a `.jsonl` from the show's `logs`
     /// folder) and print its timeline.
     Replay {
@@ -89,6 +92,82 @@ enum Command {
         #[arg(long)]
         until: Option<f64>,
     },
+}
+
+#[derive(Subcommand)]
+enum PluginCommand {
+    /// Make a key pair: the secret goes to `--out` (keep it private), the
+    /// public key is printed, to publish and to list in a show's
+    /// `plugins/trusted-keys.txt`.
+    Keygen {
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Write the hash of every file of a plugin folder into its manifest,
+    /// and sign it with the secret key in `--key`, if given.
+    Seal {
+        folder: PathBuf,
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Check a plugin folder: its manifest, every file's hash and its
+    /// signature. Exits 1 if anything is wrong.
+    Check {
+        folder: PathBuf,
+        /// A public key to trust, to see the plugin as a show that trusts it would.
+        #[arg(long)]
+        trust: Vec<String>,
+    },
+}
+
+fn plugin(command: PluginCommand) -> Result<ExitCode, String> {
+    match command {
+        PluginCommand::Keygen { out } => {
+            if out.exists() {
+                return Err(format!("{} already exists", out.display()));
+            }
+            let (secret, public) = mazzalab_plugin::generate_key().map_err(|e| e.to_string())?;
+            std::fs::write(
+                &out,
+                format!(
+                    "{secret}
+"
+                ),
+            )
+            .map_err(|e| e.to_string())?;
+            println!("secret key written to {} (keep it private)", out.display());
+            println!("public key: {public}");
+        }
+        PluginCommand::Seal { folder, key } => {
+            let secret = match key {
+                Some(path) => Some(std::fs::read_to_string(&path).map_err(|e| e.to_string())?),
+                None => None,
+            };
+            let manifest =
+                mazzalab_plugin::seal(&folder, secret.as_deref()).map_err(|e| e.to_string())?;
+            println!(
+                "{} {}: {} files sealed{}",
+                manifest.id,
+                manifest.version,
+                manifest.files.len(),
+                match &manifest.signature {
+                    Some(signed) => format!(", signed by {}", signed.key),
+                    None => ", not signed".to_owned(),
+                }
+            );
+        }
+        PluginCommand::Check { folder, trust } => match mazzalab_plugin::load(&folder, &trust) {
+            Ok(plugin) => println!(
+                "{} {}: ok ({:?})",
+                plugin.manifest.id, plugin.manifest.version, plugin.trust
+            ),
+            Err(error) => {
+                eprintln!("{}: {error}", folder.display());
+                return Ok(ExitCode::FAILURE);
+            }
+        },
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn main() -> ExitCode {
@@ -103,6 +182,7 @@ fn main() -> ExitCode {
 
 fn run(command: Command) -> Result<ExitCode, String> {
     match command {
+        Command::Plugin(command) => plugin(command),
         Command::New {
             path,
             force,
